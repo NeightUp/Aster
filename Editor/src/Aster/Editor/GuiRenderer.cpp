@@ -67,10 +67,10 @@ namespace Aster
 	{
 		if (!device)
 			throw std::invalid_argument("GUI requires a graphics device");
-		m_VertexShader = device->createShader(nvrhi::ShaderDesc(nvrhi::ShaderType::Vertex), AsterGuiVertexShader,
-											  sizeof(AsterGuiVertexShader));
-		m_PixelShader = device->createShader(nvrhi::ShaderDesc(nvrhi::ShaderType::Pixel), AsterGuiFragmentShader,
-											 sizeof(AsterGuiFragmentShader));
+		m_VertexShader = device->createShader(nvrhi::ShaderDesc().setShaderType(nvrhi::ShaderType::Vertex),
+											  AsterGuiVertexShader, sizeof(AsterGuiVertexShader));
+		m_PixelShader = device->createShader(nvrhi::ShaderDesc().setShaderType(nvrhi::ShaderType::Pixel),
+											 AsterGuiFragmentShader, sizeof(AsterGuiFragmentShader));
 		const std::array attributes{nvrhi::VertexAttributeDesc()
 										.setName("POSITION")
 										.setFormat(nvrhi::Format::RG32_FLOAT)
