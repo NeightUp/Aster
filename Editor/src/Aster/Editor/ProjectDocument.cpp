@@ -2,8 +2,12 @@
 #include "Aster/Assets/AssetPath.h"
 #include "Aster/Core/JsonDocument.h"
 #include "Aster/Core/UUID.h"
+#include <algorithm>
+#include <chrono>
 #include <fstream>
+#include <functional>
 #include <stdexcept>
+#include <thread>
 #ifdef _WIN32
 #define NOMINMAX
 #include <windows.h>
@@ -30,7 +34,8 @@ namespace Aster
 			return bytes;
 		}
 
-		void ReplaceText(const std::filesystem::path& destination, std::string_view bytes)
+		void ReplaceText(const std::filesystem::path& destination, std::string_view bytes,
+						 const std::function<void()>& validate)
 		{
 			// A uniquely reserved directory avoids clobbering another writer's temp file.
 			const auto directory = destination.parent_path() / (".aster-write-" + UUID::Generate().ToString());
@@ -61,10 +66,21 @@ namespace Aster
 			if (!stream)
 				throw std::runtime_error("Could not close scene save");
 #ifdef _WIN32
-			if (!ReplaceFileW(destination.c_str(), temporary.c_str(), nullptr, 0, nullptr, nullptr))
-				throw std::system_error(static_cast<int>(GetLastError()), std::system_category(),
-										"Could not replace scene save");
+			for (unsigned int attempt = 0;; ++attempt)
+			{
+				validate();
+				if (ReplaceFileW(destination.c_str(), temporary.c_str(), nullptr, 0, nullptr, nullptr))
+					break;
+				const auto failure = GetLastError();
+				if (attempt == 7 || (failure != ERROR_SHARING_VIOLATION && failure != ERROR_UNABLE_TO_REMOVE_REPLACED))
+					throw std::system_error(static_cast<int>(failure), std::system_category(),
+											"Could not replace scene save");
+				// File scanners may temporarily hold a new file without delete sharing.
+				// Revalidate the external-edit precondition on every bounded retry.
+				std::this_thread::sleep_for(std::chrono::milliseconds(std::min(10u << attempt, 100u)));
+			}
 #else
+			validate();
 			std::filesystem::permissions(temporary, std::filesystem::status(destination).permissions());
 			std::filesystem::rename(temporary, destination);
 #endif
@@ -78,6 +94,8 @@ namespace Aster
 		try
 		{
 			auto canonicalFile = std::filesystem::canonical(projectFile);
+			if (!std::filesystem::is_regular_file(canonicalFile))
+				throw std::invalid_argument("Project manifest must be a regular file");
 			auto root = canonicalFile.parent_path();
 			const auto manifest = Detail::ParseJsonDocument(ReadText(canonicalFile, 1024 * 1024), 1024 * 1024);
 			if (!manifest.is_object() || manifest.size() != 4 || manifest.value("format", "") != "aster.project" ||
@@ -127,12 +145,16 @@ namespace Aster
 			throw std::logic_error("Finish the scene transaction before saving");
 		if (!IsOpen())
 			throw std::logic_error("No project is open");
-		if (ResolveAsset(m_ScenePath) != m_SceneFile ||
-			ReadText(m_SceneFile, SceneSerializer::MaxDocumentBytes) != m_OriginalBytes)
-			throw std::runtime_error("Scene changed externally; reopen the project before saving");
+		auto validate = [&]
+		{
+			if (ResolveAsset(m_ScenePath) != m_SceneFile ||
+				ReadText(m_SceneFile, SceneSerializer::MaxDocumentBytes) != m_OriginalBytes)
+				throw std::runtime_error("Scene changed externally; reopen the project before saving");
+		};
+		validate();
 		auto bytes = m_Document.Save();
 		auto snapshot = bytes;
-		ReplaceText(m_SceneFile, bytes);
+		ReplaceText(m_SceneFile, bytes, validate);
 		m_OriginalBytes = std::move(bytes);
 		m_SavedSnapshot = std::move(snapshot);
 	}

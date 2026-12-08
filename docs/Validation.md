@@ -1,4 +1,4 @@
-# Foundation validation
+# Validation record
 
 ## Textured material preview and mip filtering — 2026-12-08
 
@@ -103,6 +103,30 @@ GPU CI and the remaining platform jobs were still pending when this entry was ma
   deferral, dependency pins/licenses, and CPU/GPU test separation. The first GPU
   test exposed an invalid resting texture state, which was fixed and retested.
   GLFW's Vulkan declarations are explicitly enabled so include sorting is safe.
+
+## Live editor agent control
+
+Windows Debug and Release pass 39 CTest entries each, including command dispatch, loopback
+transport and an actual editor process controlled over HTTP. The process test
+inspects/selects/edits a mesh, rejects a stale write and unsaved close, undoes and
+redoes, reframes/reloads assets, saves to a scratch project and closes cleanly.
+Transport checks cover authentication, Host/Origin checks, content types,
+editor-thread dispatch, cancellation before execution, uncertain in-flight
+completion and pending shutdown. Local runs used desktop/loopback permissions;
+local Khronos layers remain unavailable. Formatting and whitespace checks passed.
+Review covered authentication boundaries, main-thread ownership, queue/body
+budgets, deadlines, revision invalidation, protocol errors, client proxy/redirect
+handling, project-path discovery and orderly process shutdown.
+
+A transient Windows ReplaceFile sharing failure was reproduced during testing.
+Saving now retries only sharing/replace-removal failures, revalidating the external
+file precondition each time. Ten additional project persistence runs passed.
+Project manifests must be regular files; Unix CI includes a FIFO rejection check.
+
+CI at `98fbfb2` passed the complete workflow. At `749fb8e`, all jobs passed except
+a cancelled macOS Debug CPU job; that workflow was not green. Live-agent CI is
+pending and includes transport tests on all platforms plus a Khronos-validated
+Linux editor process test.
 
 ## Viewport picking
 

@@ -24,6 +24,11 @@ supersedes the example remote in the original specification.
 - `AsterGraphics` isolates GLFW/NVRHI/Vulkan. `AsterEditorCore` owns the shared
   transactional document model. Headless tooling must use that model rather than
   bypass validation/history. Select entities by UUID across document replacement.
+- Live agent commands run through `AgentController` on the editor thread. Keep
+  transport workers away from scene data, require revision preconditions for
+  mutations, and reject agent writes during GUI gestures. Agent networking is
+  opt-in, authenticated and loopback-only. UUID revisions are not security tokens;
+  callers supply fresh cryptographically random authentication tokens.
 - Follow Hazel naming: PascalCase types/functions/files/public data, camelCase
   parameters/locals, `m_PascalCase` private fields, `s_PascalCase` static fields,
   `ASTER_` macro prefix. Use tabs and Allman braces; `.clang-format` is authoritative.

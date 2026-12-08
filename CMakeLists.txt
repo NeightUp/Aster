@@ -60,7 +60,7 @@ add_executable(AsterSceneCheck Tests/ValidationScene.cpp)
 target_link_libraries(AsterSceneCheck PRIVATE Aster::Aster AsterBuildOptions)
 set_target_properties(AsterSceneCheck PROPERTIES CXX_EXTENSIONS OFF)
 
-add_library(AsterEditorCore STATIC Editor/src/Aster/Editor/SceneDocument.cpp Editor/src/Aster/Editor/ProjectDocument.cpp Editor/src/Aster/Editor/ScenePicking.cpp)
+add_library(AsterEditorCore STATIC Editor/src/Aster/Editor/SceneDocument.cpp Editor/src/Aster/Editor/ProjectDocument.cpp Editor/src/Aster/Editor/ScenePicking.cpp Editor/src/Aster/Editor/AgentController.cpp)
 target_include_directories(AsterEditorCore PUBLIC Editor/src)
 target_link_libraries(AsterEditorCore PUBLIC Aster::Aster PRIVATE AsterBuildOptions nlohmann_json::nlohmann_json)
 set_target_properties(AsterEditorCore PROPERTIES CXX_EXTENSIONS OFF)
@@ -69,6 +69,10 @@ target_link_libraries(AsterSceneTool PRIVATE AsterEditorCore AsterBuildOptions n
 set_target_properties(AsterSceneTool PROPERTIES CXX_EXTENSIONS OFF)
 
 if(ASTER_BUILD_GRAPHICS)
+    find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    add_library(AsterEditorAgent STATIC Editor/src/Aster/Editor/AgentServer.cpp)
+    target_link_libraries(AsterEditorAgent PUBLIC AsterEditorCore PRIVATE AsterBuildOptions httplib::httplib nlohmann_json::nlohmann_json)
+    set_target_properties(AsterEditorAgent PROPERTIES CXX_EXTENSIONS OFF)
     add_library(AsterGraphics STATIC
         Aster/src/Aster/Platform/Window.cpp
         Aster/src/Aster/Renderer/MeshPreview.cpp
@@ -87,7 +91,7 @@ if(ASTER_BUILD_GRAPHICS)
     target_include_directories(AsterEditorUI PRIVATE "${PROJECT_BINARY_DIR}/generated")
     add_executable(AsterEditor Editor/Main.cpp)
     set_target_properties(AsterEditor PROPERTIES CXX_EXTENSIONS OFF)
-    target_link_libraries(AsterEditor PRIVATE AsterEditorUI AsterBuildOptions nlohmann_json::nlohmann_json)
+    target_link_libraries(AsterEditor PRIVATE AsterEditorUI AsterEditorAgent AsterBuildOptions nlohmann_json::nlohmann_json)
     foreach(stage IN ITEMS vert frag)
         if(stage STREQUAL "vert")
             set(symbol AsterGuiVertexShader)

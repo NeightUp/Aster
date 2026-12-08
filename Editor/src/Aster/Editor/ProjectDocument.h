@@ -36,6 +36,14 @@ namespace Aster
 		{
 			return m_Root;
 		}
+		const std::filesystem::path& GetProjectFile() const
+		{
+			return m_ProjectFile;
+		}
+		const std::string& GetScenePath() const
+		{
+			return m_ScenePath;
+		}
 		std::filesystem::path ResolveAsset(std::string_view path) const;
 
 	private:

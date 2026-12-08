@@ -1,0 +1,128 @@
+#include "Aster/Editor/AgentController.h"
+#include <fstream>
+#include <iostream>
+#include <nlohmann/json.hpp>
+#include <source_location>
+
+namespace
+{
+	using Json = nlohmann::json;
+	void Check(bool condition, std::source_location location = std::source_location::current())
+	{
+		if (!condition)
+			throw std::runtime_error("Agent command check failed at line " + std::to_string(location.line()));
+	}
+	void Write(const std::filesystem::path& path, std::string_view bytes)
+	{
+		std::ofstream stream(path, std::ios::binary);
+		stream << bytes;
+		stream.close();
+		if (!stream)
+			throw std::runtime_error("Cannot write agent fixture");
+	}
+	Json Rename(std::string name)
+	{
+		return {{"format", "aster.commands"},
+				{"version", 1},
+				{"patch",
+				 Json::array(
+					 {{{"op", "replace"}, {"path", "/entities/0/components/Tag/name"}, {"value", std::move(name)}}})}};
+	}
+}
+
+int main(int argc, char** argv)
+{
+	try
+	{
+		if (argc != 2)
+			throw std::invalid_argument("Expected scratch directory");
+		const auto root = std::filesystem::absolute(argv[1]) / Aster::UUID::Generate().ToString();
+		std::filesystem::create_directories(root);
+		Aster::Scene source;
+		const auto entity = source.CreateEntity("Original");
+		const auto id = source.GetUUID(entity);
+		Write(root / "Scene.json", Aster::SceneSerializer::Serialize(source));
+		Write(root / "Game.asterproject",
+			  Json{{"format", "aster.project"}, {"version", 1}, {"name", "Agent test"}, {"startScene", "Scene.json"}}
+				  .dump());
+		Aster::ProjectDocument project;
+		std::string selection;
+		int frames = 0, reloads = 0;
+		Aster::AgentController controller(project, selection, {[&] { ++frames; }, [&] { ++reloads; }});
+		auto call = [&](std::string_view method, Json parameters = Json::object())
+		{
+			auto response = Json::parse(controller.Execute(
+				Json{{"version", 1}, {"id", "test"}, {"method", method}, {"params", std::move(parameters)}}.dump()));
+			Check(response["version"] == 1 && response["id"] == "test" && response["ok"].is_boolean());
+			return response;
+		};
+		auto revision = [&] { return call("editor.status")["result"]["revision"].get<std::string>(); };
+		Check(call("scene.get")["result"]["scene"]["entities"].empty());
+		const auto initialRevision = revision();
+		Check(call("project.open", {{"expectedRevision", initialRevision},
+									{"path", (root / "Game.asterproject").string()}})["ok"] == true);
+		const auto loadedRevision = revision();
+		Check(call("editor.status")["result"]["project"]["startScene"] == "Scene.json");
+		Check(project.GetProjectFile() == std::filesystem::canonical(root / "Game.asterproject"));
+		Check(loadedRevision != initialRevision);
+		Check(call("editor.select", {{"expectedRevision", loadedRevision}, {"entity", id.ToString()}})["ok"] == true &&
+			  selection == id.ToString());
+		Check(call("viewport.frame", {{"expectedRevision", loadedRevision}})["ok"] == true && frames == 1);
+		Check(call("assets.reload", {{"expectedRevision", loadedRevision}})["ok"] == true && reloads == 1);
+		Check(call("scene.apply", {{"expectedRevision", loadedRevision},
+								   {"commands", Rename("Changed")}})["result"]["changed"] == true);
+		const auto changedRevision = revision();
+		Check(changedRevision != loadedRevision);
+		const auto changedScene = project.GetDocument().Save();
+		Check(call("scene.apply", {{"expectedRevision", loadedRevision},
+								   {"commands", Rename("Stale")}})["error"]["code"] == "stale_revision");
+		Check(project.GetDocument().Save() == changedScene);
+		Check(call("scene.apply", {{"expectedRevision", changedRevision},
+								   {"commands", Rename("Changed")}})["result"]["changed"] == false &&
+			  revision() == changedRevision);
+		Check(call("scene.apply", {{"expectedRevision", changedRevision},
+								   {"commands", Json::object()}})["error"]["code"] == "invalid_params" &&
+			  revision() == changedRevision);
+		Check(call("scene.undo", {{"expectedRevision", changedRevision}})["result"]["changed"] == true);
+		Check(revision() != loadedRevision && revision() != changedRevision);
+		Check(call("scene.redo", {{"expectedRevision", revision()}})["result"]["changed"] == true);
+		Check(call("project.open", {{"expectedRevision", revision()},
+									{"path", (root / "Game.asterproject").string()}})["error"]["code"] ==
+			  "unsaved_changes");
+		project.GetDocument().BeginTransaction();
+		Check(call("editor.status")["result"]["busy"] == true);
+		Check(call("scene.get")["result"]["busy"] == true);
+		Check(call("scene.apply", {{"expectedRevision", revision()}, {"commands", Rename("Busy")}})["error"]["code"] ==
+			  "busy");
+		project.GetDocument().CancelTransaction();
+		Check(call("project.save", {{"expectedRevision", revision()}})["ok"] == true && !project.IsModified());
+		Aster::ProjectDocument reopened;
+		reopened.Open(root / "Game.asterproject");
+		Check(reopened.GetDocument().Save() == changedScene);
+		Check(call("scene.apply", {{"expectedRevision", revision()}, {"commands", Rename("Discard me")}})["ok"] ==
+			  true);
+		Check(call("project.open", {{"expectedRevision", revision()},
+									{"path", (root / "Game.asterproject").string()},
+									{"discardChanges", true}})["ok"] == true &&
+			  selection.empty());
+		Check(project.GetDocument().Save() == changedScene);
+		Check(call("editor.select", {{"expectedRevision", revision()},
+									 {"entity", Aster::UUID::Generate().ToString()}})["error"]["code"] == "not_found");
+		Check(call("unknown")["error"]["code"] == "unknown_method");
+		Check(call("scene.get", {{"extra", true}})["error"]["code"] == "invalid_params");
+		Check(call("scene.undo")["error"]["code"] == "invalid_params");
+		Check(Json::parse(controller.Execute("{\"version\":1,\"version\":1}"))["error"]["code"] == "invalid_request");
+		Check(Json::parse(controller.Execute("[]"))["ok"] == false);
+		Write(root / "Scene.json", "external");
+		const auto beforeConflict = revision();
+		Check(call("project.save", {{"expectedRevision", beforeConflict}})["error"]["code"] == "operation_failed" &&
+			  revision() == beforeConflict);
+		std::cout << "Agent revisions, commands, conflicts, history, selection and project control passed\n";
+		return 0;
+	}
+	catch (const std::exception& error)
+	{
+		std::cerr << error.what() << '\n';
+		return 1;
+	}
+}

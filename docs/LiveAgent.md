@@ -1,0 +1,102 @@
+# Live editor agent API
+
+The editor exposes an opt-in version-1 HTTP command endpoint. It uses the same
+validated scene document, project saving and history as the GUI. Network workers
+queue requests; only the editor thread reads or changes scene/editor state.
+The runtime executable contains no agent server or GUI dependencies.
+
+## Start and connect
+
+Generate a fresh 256-bit token with `secrets.token_hex(32)` in the controlling
+Python process. Pass it to the editor in the `ASTER_AGENT_TOKEN` environment
+variable, then launch:
+
+```sh
+AsterEditor --project Examples/Graphics.asterproject --agent-port 0
+```
+
+Port 0 selects an available port. The editor writes a version-1
+`aster.agent.endpoint` JSON event to stderr with the URL, such as
+`http://127.0.0.1:12345/v1/command`. It never prints the token. The controlling
+process retains the token and sends `Authorization: Bearer TOKEN` on each POST.
+The server is disabled unless `--agent-port` is supplied. It binds only IPv4
+loopback, rejects Origin headers and unexpected Host headers, and accepts
+uncompressed `application/json`. Tokens are supplied by the caller; persistent
+authentication/session files are not created.
+
+`tools/EditorAgent.py` is a standard-library client. Give the client the same
+token environment and the URL from the endpoint event:
+
+```sh
+python tools/EditorAgent.py --url http://127.0.0.1:12345/v1/command scene.get
+python tools/EditorAgent.py --url http://127.0.0.1:12345/v1/command --revision REVISION --params-file edit.json scene.apply
+```
+
+The helper disables proxies and redirects, bounds messages and rejects duplicate
+JSON keys. `Tests/AgentEditorSmoke.py` demonstrates launching an editor with a
+fresh private token and controlling its complete inspect/edit/save/close flow.
+
+## Requests and responses
+
+Every request contains exactly these fields:
+
+```json
+{
+  "version": 1,
+  "id": "caller-generated-correlation-id",
+  "method": "scene.get",
+  "params": {}
+}
+```
+
+The string ID is nonempty and at most 128 bytes. Success responses contain
+`version`, `id`, `ok: true`, and `result`. Command errors contain `ok: false` and
+`error: {"code": "...", "message": "..."}`. Invalid envelopes may have a null ID.
+Transport errors have a null ID and an error code, with an HTTP error status.
+Application responses use HTTP 200; check `ok` as well as HTTP status.
+
+`scene.get` returns the complete scene plus its ephemeral UUID revision token.
+`editor.status` returns revision, busy/modified/history flags, selection, available
+methods and project name/manifest/root/startScene information. All other methods
+require `expectedRevision` in params. A mismatch returns
+`stale_revision` without executing the command. Revisions change on effective
+edits, load, undo, redo and gesture cancellation; no-op edits preserve them.
+Revisions are document identities, not authentication secrets or saved scene data.
+
+| Method | Parameters beyond expectedRevision | Result / behavior |
+| --- | --- | --- |
+| `editor.status` | None; no revision required | Current editor/document status |
+| `scene.get` | None; no revision required | Scene, revision and busy flag |
+| `scene.apply` | `commands` | Apply a version-1 `aster.commands` object atomically; return changed/revision |
+| `scene.undo`, `scene.redo` | None | Shared GUI history; return changed/revision |
+| `editor.select` | `entity`: UUID string or null | Select an existing entity or clear selection |
+| `project.open` | `path`; optional `discardChanges` | Open a validated project; clear selection |
+| `project.save` | None | Save the active scene with external-edit detection |
+| `viewport.frame` | None | Refresh assets and frame scene bounds |
+| `assets.reload` | None | Clear the asset cache for reimport |
+| `editor.close` | Optional `discardChanges` | Close after responding |
+
+`project.open` and `editor.close` reject modified scenes unless `discardChanges`
+is explicitly true. Agent mutations return `busy` during a GUI gesture; reads can
+inspect its current preview. Unknown methods/fields and malformed parameters are
+rejected. Use JSON Patch `test` operations on entity UUIDs before indexed edits.
+IDs correlate responses; they do not provide a persistent deduplication journal.
+
+## Bounds and timeout handling
+
+Requests are limited to 16 MiB including their envelope; responses to 16 MiB plus
+64 KiB. The transport has four workers, a bounded socket queue, up to eight queued
+commands and a 32 MiB command-body queue budget. Header/body reading and writing
+have timeouts. The default command deadline is five seconds.
+
+`timeout_not_executed` means a pending command was cancelled and cannot run later.
+`execution_status_unknown` means execution started before the response deadline;
+it may already have completed. Read the current scene/status and resynchronize
+before sending another mutation. Do not blindly retry writes after timeouts,
+connection loss or unexpected transport failures after submission.
+Queue saturation/shutdown returns HTTP 503. This is a local
+trusted-agent interface; project paths intentionally grant control of the projects
+opened by that agent. Remote hosting and browser CORS access are not supported.
+
+Project creation UI, game export, simulation controls and frame capture remain
+pending and are not advertised as API capabilities.

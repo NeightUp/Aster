@@ -1,3 +1,5 @@
+#include "Aster/Editor/AgentController.h"
+#include "Aster/Editor/AgentServer.h"
 #include "Aster/Editor/GuiRenderer.h"
 #include "Aster/Editor/ProjectDocument.h"
 #include "Aster/Editor/SceneDocument.h"
@@ -7,7 +9,9 @@
 #include "Aster/Renderer/VulkanContext.h"
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <chrono>
+#include <cstdlib>
 #include <cstring>
 #include <imgui_impl_glfw.h>
 #include <iostream>
@@ -17,6 +21,20 @@
 
 namespace
 {
+	std::string ReadAgentToken()
+	{
+#ifdef _MSC_VER
+		char* value = nullptr;
+		size_t size = 0;
+		if (_dupenv_s(&value, &size, "ASTER_AGENT_TOKEN") != 0)
+			throw std::runtime_error("Cannot read agent token environment");
+		const std::unique_ptr<char, decltype(&std::free)> owner(value, &std::free);
+		return value ? value : "";
+#else
+		const char* value = std::getenv("ASTER_AGENT_TOKEN");
+		return value ? value : "";
+#endif
+	}
 	class GuiSession
 	{
 	public:
@@ -48,6 +66,8 @@ int main(int argc, char** argv)
 	try
 	{
 		bool smoke = false, validation = false;
+		bool enableAgent = false;
+		uint16_t agentPort = 0;
 		std::string projectPath;
 		for (int index = 1; index < argc; ++index)
 		{
@@ -58,8 +78,19 @@ int main(int argc, char** argv)
 				validation = true;
 			else if (argument == "--project" && index + 1 < argc)
 				projectPath = argv[++index];
+			else if (argument == "--agent-port" && index + 1 < argc)
+			{
+				const std::string_view portText(argv[++index]);
+				unsigned int port = 0;
+				const auto parsed = std::from_chars(portText.data(), portText.data() + portText.size(), port);
+				if (parsed.ec != std::errc{} || parsed.ptr != portText.data() + portText.size() || port > 65535)
+					throw std::invalid_argument("Agent port must be in [0,65535]");
+				agentPort = static_cast<uint16_t>(port);
+				enableAgent = true;
+			}
 			else
-				throw std::invalid_argument("Usage: AsterEditor [--smoke] [--require-validation] [--project manifest]");
+				throw std::invalid_argument(
+					"Usage: AsterEditor [--smoke] [--require-validation] [--project manifest] [--agent-port port]");
 		}
 		Aster::ProjectDocument project;
 		if (!projectPath.empty())
@@ -78,6 +109,33 @@ int main(int argc, char** argv)
 		if (projectPath.size() < projectInput.size())
 			std::memcpy(projectInput.data(), projectPath.data(), projectPath.size());
 		std::string selection;
+		bool agentCloseRequested = false;
+		Aster::AgentController agentController(
+			project, selection,
+			{[&]
+			 {
+				 sceneViewport.Update(document.GetScene(),
+									  project.IsOpen() ? project.GetRoot() : std::filesystem::current_path());
+				 sceneViewport.FrameAll();
+				 renderedSnapshot.clear();
+			 },
+			 [&]
+			 {
+				 sceneViewport.ReloadAssets();
+				 renderedSnapshot.clear();
+			 },
+			 [&] { agentCloseRequested = true; }});
+		std::unique_ptr<Aster::AgentServer> agentServer;
+		if (enableAgent)
+		{
+			agentServer = std::make_unique<Aster::AgentServer>(Aster::AgentServerSettings{agentPort, ReadAgentToken()});
+			std::cerr << nlohmann::json{{"format", "aster.agent.endpoint"},
+										{"version", 1},
+										{"url",
+										 "http://127.0.0.1:" + std::to_string(agentServer->GetPort()) + "/v1/command"}}
+							 .dump()
+					  << std::endl;
+		}
 		std::string meshDraftEntity, meshDraftSource;
 		std::array<char, 4097> meshDraft{};
 		uint32_t meshIndexDraft = 0;
@@ -110,6 +168,10 @@ int main(int argc, char** argv)
 		while (running)
 		{
 			window.PollEvents();
+			if (agentServer)
+				agentServer->PumpOne([&](std::string_view request) { return agentController.Execute(request); });
+			if (agentCloseRequested)
+				break;
 			const bool closeRequested = window.ShouldClose();
 			if (closeRequested && gizmo.IsActive())
 				gizmo.Cancel(document);
@@ -407,6 +469,8 @@ int main(int argc, char** argv)
 			place(0, 0.8f, 1, 0.2f);
 			ImGui::Begin("Diagnostics");
 			ImGui::TextUnformatted(graphics.GetDeviceName().c_str());
+			if (agentServer)
+				ImGui::Text("Local agent port: %u", static_cast<unsigned int>(agentServer->GetPort()));
 			ImGui::TextUnformatted(status.c_str());
 			ImGui::End();
 			gizmo.EndFrame(document);

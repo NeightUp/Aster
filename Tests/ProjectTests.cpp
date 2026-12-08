@@ -7,6 +7,9 @@
 #include <nlohmann/json.hpp>
 #include <source_location>
 #include <stdexcept>
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
 
 namespace
 {
@@ -99,6 +102,7 @@ int main(int argc, char** argv)
 		Write(root / "TooLarge.asterproject", std::string(1024 * 1024 + 1, ' '));
 		Reject([&] { project.Open(root / "TooLarge.asterproject"); });
 		Check(project.GetName() == "Test");
+		Reject([&] { project.Open(root); });
 		for (const auto& entry : std::filesystem::directory_iterator(root))
 			Check(!entry.path().filename().string().starts_with(".aster-write-"));
 		for (const auto& entry : std::filesystem::directory_iterator(root / "Scenes"))
@@ -116,6 +120,9 @@ int main(int argc, char** argv)
 		Write(root / "Bad.asterproject", "{\"format\":\"aster.project\",\"format\":\"aster.project\"}");
 		Reject([&] { project.Open(root / "Bad.asterproject"); });
 #ifndef _WIN32
+		const auto pipe = root / "Pipe.asterproject";
+		Check(mkfifo(pipe.c_str(), 0600) == 0);
+		Reject([&] { project.Open(pipe); });
 		const auto outside = root.parent_path() / ("outside-" + Aster::UUID::Generate().ToString() + ".json");
 		Write(outside, original);
 		std::filesystem::create_symlink(outside, root / "Escape.json");

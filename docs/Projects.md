@@ -35,6 +35,8 @@ same directory tree and atomically replaces the scene. External edits require
 reopening rather than silent overwrite. This detects cooperative external edits,
 not simultaneous-writer races; it is not a file lock or a power-loss durability
 guarantee. Project manifests themselves are not rewritten by Save scene.
+On Windows, transient delete-sharing locks receive bounded retries, with the
+external-edit precondition checked again before each replacement attempt.
 
 Opening a different project or closing a modified document asks the editor user
 before discarding changes. Inline tag and transform fields commit on Enter.

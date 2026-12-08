@@ -1,0 +1,124 @@
+"""Exercise authenticated commands against a real Aster editor process."""
+import argparse
+from collections import deque
+import json
+import os
+from pathlib import Path
+import queue
+import secrets
+import shutil
+import subprocess
+import sys
+import threading
+import uuid
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from EditorAgent import request_command
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("executable", type=Path)
+    parser.add_argument("scratch", type=Path)
+    parser.add_argument("--require-validation", action="store_true")
+    args = parser.parse_args()
+    root = args.scratch.resolve() / str(uuid.uuid4())
+    root.mkdir(parents=True)
+    entity_id = str(uuid.uuid4())
+    scene = {"format": "aster.scene", "version": 1, "entities": [{
+        "id": entity_id, "components": {"Tag": {"name": "Original"},
+        "Transform": {"position": [0, 0, 0], "rotation": [1, 0, 0, 0], "scale": [1, 1, 1]},
+        "MeshRenderer": {"asset": "Triangle.glb", "mesh": 0}}}]}
+    (root / "Scene.json").write_text(json.dumps(scene), encoding="utf-8")
+    manifest = root / "Game.asterproject"
+    manifest.write_text(json.dumps({"format": "aster.project", "version": 1,
+                                   "name": "Agent smoke", "startScene": "Scene.json"}), encoding="utf-8")
+    shutil.copyfile(Path(__file__).parent / "Fixtures" / "Triangle.glb", root / "Triangle.glb")
+    token = secrets.token_hex(32)
+    environment = os.environ.copy()
+    environment["ASTER_AGENT_TOKEN"] = token
+    command = [str(args.executable.resolve()), "--agent-port", "0", "--project", str(manifest)]
+    if args.require_validation:
+        command.append("--require-validation")
+    process = subprocess.Popen(command, env=environment, stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    endpoints = queue.Queue(maxsize=1)
+    diagnostics = deque(maxlen=200)
+
+    def read_errors():
+        for line in process.stderr:
+            diagnostics.append(line)
+            try:
+                packet = json.loads(line)
+                if isinstance(packet, dict) and packet.get("format") == "aster.agent.endpoint":
+                    endpoints.put_nowait(packet["url"])
+            except (ValueError, KeyError, queue.Full):
+                pass
+
+    reader = threading.Thread(target=read_errors, daemon=True)
+    reader.start()
+    try:
+        url = endpoints.get(timeout=20)
+
+        def call(method, parameters=None, expected_error=None):
+            response = request_command(url, token, method, parameters)
+            if expected_error:
+                if response["ok"] or response["error"]["code"] != expected_error:
+                    raise RuntimeError(f"Expected {expected_error}: {response}")
+                return response
+            if not response["ok"]:
+                raise RuntimeError(f"Agent command failed: {response}")
+            return response["result"]
+
+        def revision():
+            return call("editor.status")["revision"]
+
+        original = call("scene.get")
+        status = call("editor.status")
+        if Path(status["project"]["root"]).resolve() != root or "editor.close" not in status["methods"]:
+            raise RuntimeError("Incomplete editor project/capability status")
+        initial_revision = original["revision"]
+        if original["scene"]["entities"][0]["id"] != entity_id:
+            raise RuntimeError("Wrong editor scene")
+        call("editor.select", {"expectedRevision": initial_revision, "entity": entity_id})
+        commands = {"format": "aster.commands", "version": 1, "patch": [
+            {"op": "test", "path": "/entities/0/id", "value": entity_id},
+            {"op": "replace", "path": "/entities/0/components/Tag/name", "value": "Agent authored"},
+            {"op": "replace", "path": "/entities/0/components/Transform/position", "value": [1, 0, 0]}]}
+        call("scene.apply", {"expectedRevision": initial_revision, "commands": commands})
+        call("scene.apply", {"expectedRevision": initial_revision, "commands": commands}, "stale_revision")
+        call("editor.close", {"expectedRevision": revision()}, "unsaved_changes")
+        call("scene.undo", {"expectedRevision": revision()})
+        restored = call("scene.get")["scene"]["entities"][0]["components"]["Tag"]["name"]
+        if restored != "Original":
+            raise RuntimeError("Agent undo failed")
+        call("scene.redo", {"expectedRevision": revision()})
+        call("viewport.frame", {"expectedRevision": revision()})
+        call("assets.reload", {"expectedRevision": revision()})
+        call("project.save", {"expectedRevision": revision()})
+        saved = json.loads((root / "Scene.json").read_text(encoding="utf-8"))
+        if saved["entities"][0]["components"]["Tag"]["name"] != "Agent authored":
+            raise RuntimeError("Agent scene save failed")
+        call("editor.close", {"expectedRevision": revision()})
+        if process.wait(timeout=10) != 0:
+            raise RuntimeError("Editor exited with an error")
+        reader.join(timeout=2)
+        print(f"Live editor agent inspect/edit/conflict/undo/redo/save/close passed; scratch: {root}")
+    except Exception:
+        print("".join(diagnostics), file=sys.stderr)
+        raise
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
+        process.stdout.close()
+        reader.join(timeout=2)
+        process.stderr.close()
+
+
+if __name__ == "__main__":
+    main()

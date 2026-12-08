@@ -47,4 +47,5 @@ scene snapshot (16 MiB) beyond the history budget. Preview updates and cancellat
 invalidate scene references and runtime handles just like ordinary edits.
 
 The standalone GUI uses the same model for inspector edits and translation gizmos.
-The CLI remains file-based; live editor IPC and game export remain pending.
+The CLI remains file-based. The running editor also exposes opt-in authenticated
+commands documented in `docs/LiveAgent.md`. Game export remains pending.

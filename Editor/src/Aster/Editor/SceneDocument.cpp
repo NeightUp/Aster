@@ -19,7 +19,9 @@ namespace Aster
 		if (IsTransactionActive())
 			throw std::logic_error("Finish the active scene transaction before loading");
 		auto next = SceneSerializer::Deserialize(document);
+		const auto revision = UUID::Generate();
 		m_Scene = std::move(next);
+		m_Revision = revision;
 		m_Undo.clear();
 		m_Redo.clear();
 	}
@@ -40,12 +42,14 @@ namespace Aster
 			auto next = SceneSerializer::Deserialize(patched.dump());
 			if (SceneSerializer::Serialize(*next) == previous)
 				return false;
+			const auto revision = UUID::Generate();
 			if (!IsTransactionActive())
 			{
 				m_Undo.push_back(std::move(previous));
 				m_Redo.clear();
 			}
 			m_Scene = std::move(next);
+			m_Revision = revision;
 			TrimHistory();
 			return true;
 		}
@@ -62,9 +66,11 @@ namespace Aster
 		if (!CanUndo())
 			return false;
 		auto next = SceneSerializer::Deserialize(m_Undo.back());
+		const auto revision = UUID::Generate();
 		m_Redo.push_back(Save());
 		m_Undo.pop_back();
 		m_Scene = std::move(next);
+		m_Revision = revision;
 		TrimHistory();
 		return true;
 	}
@@ -76,9 +82,11 @@ namespace Aster
 		if (!CanRedo())
 			return false;
 		auto next = SceneSerializer::Deserialize(m_Redo.back());
+		const auto revision = UUID::Generate();
 		m_Undo.push_back(Save());
 		m_Redo.pop_back();
 		m_Scene = std::move(next);
+		m_Revision = revision;
 		TrimHistory();
 		return true;
 	}
@@ -110,7 +118,9 @@ namespace Aster
 		if (!IsTransactionActive())
 			return false;
 		auto restored = SceneSerializer::Deserialize(*m_TransactionStart);
+		const auto revision = UUID::Generate();
 		m_Scene = std::move(restored);
+		m_Revision = revision;
 		m_TransactionStart.reset();
 		return true;
 	}

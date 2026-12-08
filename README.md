@@ -48,6 +48,9 @@ Open a renderable project with `--project Examples/Graphics.asterproject`; see
 `docs/Projects.md` for the manifest, save behavior and viewport controls. Select an
 entity in the hierarchy or viewport to use its translation gizmo; each drag is one
 undo step.
+For live agent control, see `docs/LiveAgent.md` and `tools/EditorAgent.py`. The
+authenticated loopback endpoint is opt-in and uses the GUI's validated document
+operations and undo history.
 
 `AsterRuntime` opens a Vulkan 1.3 window with an optional textured material preview:
 
@@ -62,8 +65,10 @@ without a window. The windowed checks present eight frames and resize before clo
 Use `--model <file>` without `--smoke` to keep the asset preview open. Add `--require-validation` to
 require Khronos validation layers. NVRHI validation is always on. For LLVM-MinGW,
 put `.tools/llvm-mingw-20261202-ucrt-x86_64/bin` on the current process PATH before
-launching an executable directly. `Build.ps1 -GpuTests` registers and runs the
-hardware readback check in CTest. GPU tests are otherwise excluded from CPU suites.
+launching an executable directly. `Build.ps1 -GpuTests` registers GPU readback,
+gizmo gestures and a live editor integration check in CTest; it requires a working
+desktop session. Agent transport tests also require loopback networking. GPU tests
+are otherwise excluded from CPU suites.
 GLSL shaders compile to embedded SPIR-V using the pinned, source-built glslang
 tool; Python is needed for its build-time generated headers. CPU-only builds do
 not require that tool or Python. No compiled shader binaries are committed.

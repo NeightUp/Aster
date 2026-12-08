@@ -74,6 +74,13 @@ because edits replace the scene and invalidate runtime handles.
 graphics. It writes machine-readable results or complete scene JSON to stdout and
 never changes input files. See `docs/AgentCommands.md`.
 
+An opt-in authenticated loopback HTTP agent endpoint controls the running editor:
+scene reads/edits/history, UUID selection, project open/save, asset reload, framing
+and shutdown. It marshals bounded requests onto the editor thread and uses UUID
+revision preconditions to reject stale writes. GUI gestures exclude agent
+mutations. The separate `AsterEditorAgent` target owns the pinned HTTP dependency;
+the runtime does not link it. See `docs/LiveAgent.md` and `tools/EditorAgent.py`.
+
 `AsterEditor` uses pinned Dear ImGui with its GLFW platform adapter and an owned
 NVRHI renderer, including dynamic font textures, clipping and vertex offsets.
 The editor provides entity creation/deletion, UUID selection, tag, quaternion,

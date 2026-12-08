@@ -72,6 +72,8 @@ jobs:
         run: cmake -S . -B build/graphics -DCMAKE_BUILD_TYPE=Debug -DASTER_BUILD_GRAPHICS=ON
       - name: Build
         run: cmake --build build/graphics --config Debug --parallel 2
+      - name: Agent transport
+        run: ctest --test-dir build/graphics -C Debug --output-on-failure -R "^Editor.AgentTransport$"
       - name: Linux validated GPU readback
         if: runner.os == 'Linux'
         run: ./build/graphics/AsterRuntime --gpu-test --require-validation
@@ -84,3 +86,6 @@ jobs:
       - name: Linux validated gizmo gestures
         if: runner.os == 'Linux'
         run: ./build/graphics/Tests/AsterGizmoTests --require-validation
+      - name: Linux validated live editor agent
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python3 Tests/AgentEditorSmoke.py ./build/graphics/AsterEditor ./build/graphics/agent-editor-test-output --require-validation

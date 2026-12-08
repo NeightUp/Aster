@@ -18,6 +18,10 @@ namespace Aster
 			return *m_Scene;
 		}
 		std::string Save() const;
+		UUID GetRevision() const
+		{
+			return m_Revision;
+		}
 		void Load(std::string_view document);
 		bool Apply(std::string_view commands);
 		bool Undo();
@@ -46,6 +50,7 @@ namespace Aster
 		std::vector<std::string> m_Undo;
 		std::vector<std::string> m_Redo;
 		std::optional<std::string> m_TransactionStart;
+		UUID m_Revision = UUID::Generate();
 	};
 
 }

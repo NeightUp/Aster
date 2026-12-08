@@ -1,0 +1,215 @@
+#include "Aster/Editor/AgentController.h"
+#include "Aster/Core/JsonDocument.h"
+#include <algorithm>
+
+namespace Aster
+{
+	namespace
+	{
+		using Json = nlohmann::json;
+		std::string PathText(const std::filesystem::path& path)
+		{
+			std::string result;
+			for (char8_t byte : path.generic_u8string())
+				result.push_back(static_cast<char>(byte));
+			return result;
+		}
+		struct CommandError : std::runtime_error
+		{
+			std::string Code;
+			CommandError(std::string code, const std::string& message)
+				: std::runtime_error(message), Code(std::move(code))
+			{
+			}
+		};
+		void Fields(const Json& parameters, std::initializer_list<std::string_view> required,
+					std::initializer_list<std::string_view> optional = {})
+		{
+			for (auto field : required)
+				if (!parameters.contains(field))
+					throw CommandError("invalid_params", "Missing parameter: " + std::string(field));
+			for (const auto& [key, value] : parameters.items())
+			{
+				(void)value;
+				if (std::find(required.begin(), required.end(), key) == required.end() &&
+					std::find(optional.begin(), optional.end(), key) == optional.end())
+					throw CommandError("invalid_params", "Unknown parameter: " + key);
+			}
+		}
+	}
+
+	std::string AgentController::Execute(std::string_view input)
+	{
+		Json id = nullptr;
+		bool envelopeValid = false;
+		auto error = [&](std::string_view code, std::string_view message)
+		{
+			return Json{{"version", 1}, {"id", id}, {"ok", false}, {"error", {{"code", code}, {"message", message}}}}
+				.dump(-1, ' ', false, Json::error_handler_t::replace);
+		};
+		try
+		{
+			const auto request = Detail::ParseJsonDocument(input, SceneSerializer::MaxDocumentBytes);
+			if (request.is_object() && request.contains("id") && request["id"].is_string() &&
+				request["id"].get_ref<const std::string&>().size() <= 128)
+				id = request["id"];
+			if (!request.is_object() || request.size() != 4 || id.is_null() || id == "" ||
+				!request.contains("version") || !request["version"].is_number_integer() || request["version"] != 1 ||
+				!request.contains("method") || !request["method"].is_string() ||
+				request["method"].get_ref<const std::string&>().size() > 64 || !request.contains("params") ||
+				!request["params"].is_object())
+				throw CommandError("invalid_request", "Expected version, string id/method and object params");
+			envelopeValid = true;
+			const auto method = request["method"].get<std::string>();
+			const auto& parameters = request["params"];
+			auto& document = m_Project.GetDocument();
+			auto status = [&]
+			{
+				Json project = nullptr;
+				if (m_Project.IsOpen())
+					project = {{"name", m_Project.GetName()},
+							   {"file", PathText(m_Project.GetProjectFile())},
+							   {"root", PathText(m_Project.GetRoot())},
+							   {"startScene", m_Project.GetScenePath()}};
+				Json methods = Json::array({"editor.status", "scene.get", "scene.apply", "scene.undo", "scene.redo",
+											"editor.select", "project.open", "project.save"});
+				if (m_Actions.FrameViewport)
+					methods.push_back("viewport.frame");
+				if (m_Actions.ReloadAssets)
+					methods.push_back("assets.reload");
+				if (m_Actions.CloseEditor)
+					methods.push_back("editor.close");
+				Json selected = nullptr;
+				if (!m_Selection.empty() &&
+					document.GetScene().IsAlive(document.GetScene().FindEntity(UUID::Parse(m_Selection))))
+					selected = m_Selection;
+				return Json{{"revision", document.GetRevision().ToString()},
+							{"busy", document.IsTransactionActive()},
+							{"modified", m_Project.IsModified()},
+							{"canUndo", document.CanUndo()},
+							{"canRedo", document.CanRedo()},
+							{"selection", selected},
+							{"project", project},
+							{"methods", methods}};
+			};
+			auto ready = [&]
+			{
+				if (document.IsTransactionActive())
+					throw CommandError("busy", "A GUI gesture is in progress");
+				if (!parameters["expectedRevision"].is_string())
+					throw CommandError("invalid_params", "expectedRevision must be a UUID string");
+				if (UUID::Parse(parameters["expectedRevision"].get<std::string>()) != document.GetRevision())
+					throw CommandError("stale_revision", "Read the current scene before editing");
+			};
+			Json result;
+			if (method == "editor.status")
+			{
+				Fields(parameters, {});
+				result = status();
+			}
+			else if (method == "scene.get")
+			{
+				Fields(parameters, {});
+				result = {{"scene", Json::parse(document.Save())},
+						  {"revision", document.GetRevision().ToString()},
+						  {"busy", document.IsTransactionActive()}};
+			}
+			else if (method == "scene.apply")
+			{
+				Fields(parameters, {"expectedRevision", "commands"});
+				ready();
+				if (!parameters["commands"].is_object())
+					throw CommandError("invalid_params", "commands must be an aster.commands object");
+				const bool changed = document.Apply(parameters["commands"].dump());
+				result = {{"changed", changed}, {"revision", document.GetRevision().ToString()}};
+			}
+			else if (method == "scene.undo" || method == "scene.redo")
+			{
+				Fields(parameters, {"expectedRevision"});
+				ready();
+				const bool changed = method == "scene.undo" ? document.Undo() : document.Redo();
+				result = {{"changed", changed}, {"revision", document.GetRevision().ToString()}};
+			}
+			else if (method == "editor.select")
+			{
+				Fields(parameters, {"expectedRevision", "entity"});
+				ready();
+				if (parameters["entity"].is_null())
+					m_Selection.clear();
+				else
+				{
+					const auto entityID = UUID::Parse(parameters["entity"].get<std::string>());
+					if (!document.GetScene().IsAlive(document.GetScene().FindEntity(entityID)))
+						throw CommandError("not_found", "Entity is not in the active scene");
+					m_Selection = entityID.ToString();
+				}
+				result = status();
+			}
+			else if (method == "project.open")
+			{
+				Fields(parameters, {"expectedRevision", "path"}, {"discardChanges"});
+				ready();
+				const bool discard = parameters.value("discardChanges", false);
+				if (m_Project.IsModified() && !discard)
+					throw CommandError("unsaved_changes", "Set discardChanges explicitly to replace a modified scene");
+				const auto path = parameters["path"].get<std::string>();
+				if (path.empty() || path.size() > 4096 || path.find('\0') != std::string::npos)
+					throw CommandError("invalid_params", "Invalid project path");
+				std::u8string utf8;
+				for (char character : path)
+					utf8.push_back(static_cast<char8_t>(character));
+				m_Project.Open(std::filesystem::path(utf8));
+				m_Selection.clear();
+				result = status();
+			}
+			else if (method == "editor.close")
+			{
+				Fields(parameters, {"expectedRevision"}, {"discardChanges"});
+				ready();
+				const bool discard = parameters.value("discardChanges", false);
+				if (m_Project.IsModified() && !discard)
+					throw CommandError("unsaved_changes", "Save or explicitly discard changes before closing");
+				if (!m_Actions.CloseEditor)
+					throw CommandError("unavailable", "Editor shutdown is unavailable");
+				m_Actions.CloseEditor();
+				result = {{"closing", true}};
+			}
+			else if (method == "project.save")
+			{
+				Fields(parameters, {"expectedRevision"});
+				ready();
+				m_Project.SaveScene();
+				result = status();
+			}
+			else if (method == "viewport.frame" || method == "assets.reload")
+			{
+				Fields(parameters, {"expectedRevision"});
+				ready();
+				const auto& action = method == "viewport.frame" ? m_Actions.FrameViewport : m_Actions.ReloadAssets;
+				if (!action)
+					throw CommandError("unavailable", "This editor action is unavailable");
+				action();
+				result = status();
+			}
+			else
+				throw CommandError("unknown_method", "Unsupported editor method");
+			return Json{{"version", 1}, {"id", id}, {"ok", true}, {"result", result}}.dump();
+		}
+		catch (const CommandError& failure)
+		{
+			return error(failure.Code, failure.what());
+		}
+		catch (const Json::exception& failure)
+		{
+			return error(envelopeValid ? "invalid_params" : "invalid_request", failure.what());
+		}
+		catch (const std::invalid_argument& failure)
+		{
+			return error(envelopeValid ? "invalid_params" : "invalid_request", failure.what());
+		}
+		catch (const std::exception& failure)
+		{
+			return error("operation_failed", failure.what());
+		}
+	}
+}
