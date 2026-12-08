@@ -11,10 +11,39 @@
   not establish that those CI jobs passed.
 - Optional checksum-verified portable Windows toolchain, local to the workspace.
 
-No third-party runtime dependencies are included at this stage. No renderer,
-window, GUI editor, physics, audio, Lua binding, serialization, or export pipeline
-has been implemented. Names such as `Validation/Camera` in the validation scene
-are entity tags, not implemented camera or mesh components.
+## Graphics bootstrap and scene math
+
+- Immutable pins and retained notices for GLFW 3.4, GLM 1.0.1, NVRHI, and Vulkan
+  headers. Dependency cache is shared across configurations; existing checkouts
+  must match the pinned commit. No system Vulkan SDK is required to compile.
+- `AsterGraphics` static library, isolated from the headless scene core, and an
+  `AsterRuntime` executable with Vulkan 1.2 device/queue setup, timeline semaphore
+  support, NVRHI validation, optional Khronos validation, and orderly teardown.
+- GLFW windows, FIFO swapchain presentation, framebuffer resize recreation,
+  zero-size framebuffer deferral, and per-image presentation semaphores.
+- Headless GPU clear/readback verification and context recreation; an automated
+  window smoke test presents frames and resizes before exiting.
+- Transform and perspective camera components. World is right-handed, +Y up,
+  camera forward -Z. Matrices compose translation * normalized rotation * scale.
+  Projection maps depth to [0,1] and flips Y for a positive Vulkan viewport.
+
+Bootstrap rendering currently clears a window; it does not draw meshes. Frames
+are serialized with device-idle waits for lifecycle correctness. Frame pipelining
+and rendering passes remain work for the renderer milestone. One Vulkan context
+is supported per process because the static NVRHI backend uses a global dispatcher.
+The window must outlive its context, and all window operations use the main thread.
+Khronos validation is enabled when available; `--require-validation` fails clearly
+if it is absent. NVRHI validation is always enabled.
+
+`ASTER_BUILD_GRAPHICS=OFF` keeps the build display/driver-independent. GPU CTest
+registration is explicitly opt-in with `ASTER_RUN_GPU_TESTS=ON`; missing hardware
+is a test failure, not silently skipped. CI compiles graphics on all platforms
+and uses Mesa software Vulkan plus Khronos validation on Linux. macOS runtime
+validation still requires a MoltenVK-capable environment.
+
+No mesh renderer, GUI editor, physics, audio, Lua binding, serialization, or export
+pipeline is implemented yet. The validation scene exercises tag, transform, and
+camera components; it contains no mesh component.
 
 ## Scene contracts
 

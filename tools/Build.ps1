@@ -1,6 +1,8 @@
 param(
     [ValidateSet('debug', 'release')]
-    [string]$Preset = 'debug'
+    [string]$Preset = 'debug',
+    [switch]$Headless,
+    [switch]$GpuTests
 )
 
 $ErrorActionPreference = 'Stop'
@@ -18,7 +20,9 @@ $previousPath = $env:PATH
 Push-Location $projectRoot
 try {
     $env:PATH = "$compilerBin;$cmakeBin;$ninjaBin;$previousPath"
-    & "$cmakeBin\cmake.exe" --preset $Preset "-DCMAKE_CXX_COMPILER=$compilerBin/clang++.exe"
+    $graphics = if ($Headless) { 'OFF' } else { 'ON' }
+    $gpu = if ($GpuTests) { 'ON' } else { 'OFF' }
+    & "$cmakeBin\cmake.exe" --preset $Preset "-DCMAKE_CXX_COMPILER=$compilerBin/clang++.exe" "-DCMAKE_C_COMPILER=$compilerBin/clang.exe" "-DASTER_BUILD_GRAPHICS=$graphics" "-DASTER_RUN_GPU_TESTS=$gpu"
     if ($LASTEXITCODE -ne 0) { throw 'CMake configuration failed' }
     & "$cmakeBin\cmake.exe" --build --preset $Preset
     if ($LASTEXITCODE -ne 0) { throw 'Build failed' }

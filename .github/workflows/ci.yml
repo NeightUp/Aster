@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Configure
-        run: cmake -S . -B build/ci -DCMAKE_BUILD_TYPE=${{ matrix.preset == 'debug' && 'Debug' || 'Release' }} -DBUILD_TESTING=ON
+        run: cmake -S . -B build/ci -DCMAKE_BUILD_TYPE=${{ matrix.preset == 'debug' && 'Debug' || 'Release' }} -DBUILD_TESTING=ON -DASTER_BUILD_GRAPHICS=OFF
       - name: Build
         run: cmake --build build/ci --config ${{ matrix.preset == 'debug' && 'Debug' || 'Release' }} --parallel 2
       - name: Test
@@ -30,8 +30,34 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Configure
-        run: cmake --preset sanitized
+        run: cmake --preset sanitized -DASTER_BUILD_GRAPHICS=OFF
       - name: Build
         run: cmake --build --preset sanitized --parallel 2
       - name: Test
         run: ctest --preset sanitized
+
+  graphics:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux graphics dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxkbcommon-dev libwayland-dev mesa-vulkan-drivers vulkan-validationlayers xvfb
+      - name: Configure
+        run: cmake -S . -B build/graphics -DCMAKE_BUILD_TYPE=Debug -DASTER_BUILD_GRAPHICS=ON
+      - name: Build
+        run: cmake --build build/graphics --config Debug --parallel 2
+      - name: Linux validated GPU readback
+        if: runner.os == 'Linux'
+        env:
+          VK_DRIVER_FILES: /usr/share/vulkan/icd.d/lvp_icd.x86_64.json
+        run: ./build/graphics/AsterRuntime --gpu-test --require-validation
+      - name: Linux validated presentation and resize
+        if: runner.os == 'Linux'
+        env:
+          VK_DRIVER_FILES: /usr/share/vulkan/icd.d/lvp_icd.x86_64.json
+        run: xvfb-run -a ./build/graphics/AsterRuntime --smoke --require-validation

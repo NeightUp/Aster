@@ -1,0 +1,53 @@
+include(FetchContent)
+
+# A source cache shared by build configurations, with immutable Git identities.
+function(aster_dependency name repository revision)
+    set(source_dir "${PROJECT_SOURCE_DIR}/.cache/upstream/${name}")
+    if(EXISTS "${source_dir}/.git")
+        execute_process(COMMAND git -C "${source_dir}" rev-parse HEAD
+            OUTPUT_VARIABLE actual_revision OUTPUT_STRIP_TRAILING_WHITESPACE
+            COMMAND_ERROR_IS_FATAL ANY)
+        if(NOT actual_revision STREQUAL revision)
+            message(FATAL_ERROR "${name}: cached revision ${actual_revision} does not match ${revision}")
+        endif()
+        string(TOUPPER "${name}" upper_name)
+        set(FETCHCONTENT_SOURCE_DIR_${upper_name} "${source_dir}")
+    endif()
+    FetchContent_Declare(${name}
+        GIT_REPOSITORY "${repository}"
+        GIT_TAG "${revision}"
+        GIT_SUBMODULES ""
+        UPDATE_DISCONNECTED TRUE
+        SOURCE_DIR "${source_dir}"
+        SYSTEM
+    )
+    FetchContent_MakeAvailable(${name})
+    execute_process(COMMAND git -C "${source_dir}" rev-parse HEAD
+        OUTPUT_VARIABLE populated_revision OUTPUT_STRIP_TRAILING_WHITESPACE
+        COMMAND_ERROR_IS_FATAL ANY)
+    if(NOT populated_revision STREQUAL revision)
+        message(FATAL_ERROR "${name}: populated dependency does not match its immutable revision")
+    endif()
+endfunction()
+
+set(GLM_BUILD_LIBRARY OFF CACHE BOOL "" FORCE)
+set(GLM_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(GLM_BUILD_INSTALL OFF CACHE BOOL "" FORCE)
+aster_dependency(glm https://github.com/g-truc/glm.git 0af55ccecd98d4e5a8d1fad7de25ba429d60e863)
+
+if(ASTER_BUILD_GRAPHICS)
+    set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+    set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+    aster_dependency(glfw https://github.com/glfw/glfw.git 7b6aead9fb88b3623e3b3725ebb42670cbe4c579)
+    set(VULKAN_HEADERS_ENABLE_TESTS OFF CACHE BOOL "" FORCE)
+    set(VULKAN_HEADERS_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+    set(VULKAN_HEADERS_ENABLE_MODULE OFF CACHE BOOL "" FORCE)
+    aster_dependency(vulkan_headers https://github.com/KhronosGroup/Vulkan-Headers.git 015e25c3c91b70eb1a754d36fb14c4ba6ad9b0b9)
+    set(NVRHI_WITH_DX12 OFF CACHE BOOL "" FORCE)
+    set(NVRHI_WITH_NVAPI OFF CACHE BOOL "" FORCE)
+    set(NVRHI_WITH_VULKAN ON CACHE BOOL "" FORCE)
+    set(NVRHI_INSTALL OFF CACHE BOOL "" FORCE)
+    aster_dependency(nvrhi https://github.com/NVIDIA-RTX/NVRHI.git 648f745142a929a1a61c91799a3be1f6969bbcf8)
+endif()

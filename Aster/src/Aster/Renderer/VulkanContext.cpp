@@ -1,0 +1,472 @@
+#include "Aster/Renderer/VulkanContext.h"
+#include "Aster/Platform/Window.h"
+
+#include <GLFW/glfw3.h>
+#include <nvrhi/validation.h>
+#include <nvrhi/vulkan.h>
+#include <vulkan/vulkan.hpp>
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstring>
+#include <iostream>
+#include <limits>
+#include <stdexcept>
+#include <vector>
+
+VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
+
+namespace Aster
+{
+
+	namespace
+	{
+		std::atomic<bool> s_ContextActive{false};
+
+		struct ContextLease
+		{
+			ContextLease()
+			{
+				if (s_ContextActive.exchange(true))
+					throw std::logic_error("Only one Vulkan context may be active per process");
+			}
+			~ContextLease()
+			{
+				s_ContextActive.store(false);
+			}
+		};
+
+		bool HasExtension(const std::vector<vk::ExtensionProperties>& extensions, const char* name)
+		{
+			return std::any_of(extensions.begin(), extensions.end(), [name](const auto& extension)
+							   { return std::strcmp(extension.extensionName, name) == 0; });
+		}
+	}
+
+	class VulkanContext::Impl : public nvrhi::IMessageCallback
+	{
+	public:
+		Impl(Window* window, const GraphicsSettings& settings) : m_Window(window)
+		{
+			try
+			{
+				Initialize(settings);
+			}
+			catch (...)
+			{
+				Shutdown();
+				throw;
+			}
+		}
+
+		~Impl() override
+		{
+			Shutdown();
+		}
+
+		void message(nvrhi::MessageSeverity severity, const char* text) override
+		{
+			if (severity == nvrhi::MessageSeverity::Error || severity == nvrhi::MessageSeverity::Fatal)
+				++Errors;
+			std::cerr << "NVRHI: " << text << '\n';
+		}
+
+		static VKAPI_ATTR vk::Bool32 VKAPI_CALL DebugMessage(vk::DebugUtilsMessageSeverityFlagBitsEXT severity,
+															 vk::DebugUtilsMessageTypeFlagsEXT,
+															 const vk::DebugUtilsMessengerCallbackDataEXT* data,
+															 void* user)
+		{
+			auto* self = static_cast<Impl*>(user);
+			if (severity == vk::DebugUtilsMessageSeverityFlagBitsEXT::eError)
+				++self->Errors;
+			std::cerr << "Vulkan: " << data->pMessage << '\n';
+			return VK_FALSE;
+		}
+
+		void Initialize(const GraphicsSettings& settings)
+		{
+			auto getProc = m_Loader.getProcAddress<PFN_vkGetInstanceProcAddr>("vkGetInstanceProcAddr");
+			if (!getProc)
+				throw std::runtime_error("Vulkan loader unavailable; install a Vulkan-capable graphics driver");
+			VULKAN_HPP_DEFAULT_DISPATCHER.init(getProc);
+			if (!VULKAN_HPP_DEFAULT_DISPATCHER.vkEnumerateInstanceVersion ||
+				vk::enumerateInstanceVersion() < VK_API_VERSION_1_2)
+				throw std::runtime_error("Aster requires Vulkan 1.2 or newer");
+
+			auto availableExtensions = vk::enumerateInstanceExtensionProperties();
+			std::vector<const char*> extensions;
+			if (m_Window)
+			{
+				uint32_t count = 0;
+				const char** required = glfwGetRequiredInstanceExtensions(&count);
+				if (!required || count == 0)
+					throw std::runtime_error("GLFW cannot provide Vulkan presentation extensions");
+				extensions.assign(required, required + count);
+			}
+			vk::InstanceCreateFlags flags;
+			if (HasExtension(availableExtensions, VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME))
+			{
+				extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+				flags |= vk::InstanceCreateFlagBits::eEnumeratePortabilityKHR;
+			}
+			std::vector<const char*> layers;
+			for (const auto& layer : vk::enumerateInstanceLayerProperties())
+			{
+				if (std::strcmp(layer.layerName, "VK_LAYER_KHRONOS_validation") == 0)
+					ValidationEnabled = true;
+			}
+			ValidationEnabled =
+				ValidationEnabled && HasExtension(availableExtensions, VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+			if (settings.RequireValidation && !ValidationEnabled)
+				throw std::runtime_error(
+					"Khronos Vulkan validation layer and debug-utils extension are required but unavailable");
+			if (ValidationEnabled)
+			{
+				layers.push_back("VK_LAYER_KHRONOS_validation");
+				extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+			}
+			vk::DebugUtilsMessengerCreateInfoEXT debugInfo;
+			debugInfo
+				.setMessageSeverity(vk::DebugUtilsMessageSeverityFlagBitsEXT::eWarning |
+									vk::DebugUtilsMessageSeverityFlagBitsEXT::eError)
+				.setMessageType(vk::DebugUtilsMessageTypeFlagBitsEXT::eGeneral |
+								vk::DebugUtilsMessageTypeFlagBitsEXT::eValidation |
+								vk::DebugUtilsMessageTypeFlagBitsEXT::ePerformance)
+				.setPfnUserCallback(DebugMessage)
+				.setPUserData(this);
+			vk::ApplicationInfo app;
+			app.setPApplicationName("Aster").setPEngineName("Aster").setApiVersion(VK_API_VERSION_1_2);
+			vk::InstanceCreateInfo instanceInfo;
+			instanceInfo.setPApplicationInfo(&app)
+				.setPEnabledExtensionNames(extensions)
+				.setPEnabledLayerNames(layers)
+				.setFlags(flags);
+			if (ValidationEnabled)
+				instanceInfo.setPNext(&debugInfo);
+			m_Instance = vk::createInstanceUnique(instanceInfo);
+			VULKAN_HPP_DEFAULT_DISPATCHER.init(*m_Instance);
+			if (ValidationEnabled)
+				m_Debug = m_Instance->createDebugUtilsMessengerEXTUnique(debugInfo);
+			if (m_Window)
+			{
+				VkSurfaceKHR surface{};
+				if (glfwCreateWindowSurface(*m_Instance, m_Window->GetNativeHandle(), nullptr, &surface) != VK_SUCCESS)
+					throw std::runtime_error("Vulkan window surface creation failed");
+				m_Surface = vk::UniqueSurfaceKHR(surface, {*m_Instance});
+			}
+
+			for (auto physical : m_Instance->enumeratePhysicalDevices())
+			{
+				if (physical.getProperties().apiVersion < VK_API_VERSION_1_2)
+					continue;
+				auto features =
+					physical.getFeatures2<vk::PhysicalDeviceFeatures2, vk::PhysicalDeviceVulkan12Features>();
+				if (!features.get<vk::PhysicalDeviceVulkan12Features>().timelineSemaphore)
+					continue;
+				auto deviceExtensions = physical.enumerateDeviceExtensionProperties();
+				if (m_Surface && !HasExtension(deviceExtensions, VK_KHR_SWAPCHAIN_EXTENSION_NAME))
+					continue;
+				auto families = physical.getQueueFamilyProperties();
+				for (uint32_t index = 0; index < families.size(); ++index)
+				{
+					if (!(families[index].queueFlags & vk::QueueFlagBits::eGraphics))
+						continue;
+					if (m_Surface && !physical.getSurfaceSupportKHR(index, *m_Surface))
+						continue;
+					m_Physical = physical;
+					m_QueueFamily = index;
+					break;
+				}
+				if (m_Physical)
+					break;
+			}
+			if (!m_Physical)
+				throw std::runtime_error(
+					"No Vulkan 1.2 graphics device with timeline semaphores and required presentation support");
+			DeviceName = m_Physical.getProperties().deviceName.data();
+			std::vector<const char*> deviceExtensions;
+			if (m_Surface)
+				deviceExtensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+			if (HasExtension(m_Physical.enumerateDeviceExtensionProperties(), "VK_KHR_portability_subset"))
+				deviceExtensions.push_back("VK_KHR_portability_subset");
+			float priority = 1.0f;
+			vk::DeviceQueueCreateInfo queueInfo;
+			queueInfo.setQueueFamilyIndex(m_QueueFamily).setQueuePriorities(priority);
+			vk::PhysicalDeviceVulkan12Features features12;
+			features12.setTimelineSemaphore(true);
+			vk::DeviceCreateInfo deviceInfo;
+			deviceInfo.setQueueCreateInfos(queueInfo).setPEnabledExtensionNames(deviceExtensions).setPNext(&features12);
+			m_Device = m_Physical.createDeviceUnique(deviceInfo);
+			VULKAN_HPP_DEFAULT_DISPATCHER.init(*m_Device);
+			m_Queue = m_Device->getQueue(m_QueueFamily, 0);
+			nvrhi::vulkan::DeviceDesc desc{};
+			desc.instance = *m_Instance;
+			desc.physicalDevice = m_Physical;
+			desc.device = *m_Device;
+			desc.graphicsQueue = m_Queue;
+			desc.graphicsQueueIndex = static_cast<int>(m_QueueFamily);
+			desc.errorCB = this;
+			desc.instanceExtensions = extensions.data();
+			desc.numInstanceExtensions = extensions.size();
+			desc.deviceExtensions = deviceExtensions.data();
+			desc.numDeviceExtensions = deviceExtensions.size();
+			m_Backend = nvrhi::vulkan::createDevice(desc);
+			if (!m_Backend)
+				throw std::runtime_error("NVRHI Vulkan device creation failed");
+			m_RHI = nvrhi::validation::createValidationLayer(m_Backend);
+			if (!m_RHI)
+				throw std::runtime_error("NVRHI validation device creation failed");
+			if (m_Surface)
+				RecreateSwapchain();
+		}
+
+		void Shutdown() noexcept
+		{
+			if (m_Device)
+			{
+				try
+				{
+					m_Device->waitIdle();
+				}
+				catch (const std::exception& error)
+				{
+					std::cerr << "Vulkan shutdown: " << error.what() << '\n';
+				}
+			}
+			m_Targets.clear();
+			m_Finished.clear();
+			m_Acquire.reset();
+			m_Swapchain.reset();
+			m_RHI = nullptr;
+			m_Backend = nullptr;
+			m_Device.reset();
+			m_Surface.reset();
+			m_Debug.reset();
+			m_Instance.reset();
+		}
+
+		bool RecreateSwapchain()
+		{
+			auto [width, height] = m_Window->GetFramebufferSize();
+			if (width == 0 || height == 0)
+				return false;
+			m_Device->waitIdle();
+			auto caps = m_Physical.getSurfaceCapabilitiesKHR(*m_Surface);
+			m_Extent = caps.currentExtent;
+			if (m_Extent.width == std::numeric_limits<uint32_t>::max())
+			{
+				m_Extent.width =
+					std::clamp(static_cast<uint32_t>(width), caps.minImageExtent.width, caps.maxImageExtent.width);
+				m_Extent.height =
+					std::clamp(static_cast<uint32_t>(height), caps.minImageExtent.height, caps.maxImageExtent.height);
+			}
+			m_WindowSize = {width, height};
+			auto formats = m_Physical.getSurfaceFormatsKHR(*m_Surface);
+			auto format = std::find_if(formats.begin(), formats.end(),
+									   [](const auto& candidate)
+									   {
+										   return candidate.format == vk::Format::eB8G8R8A8Unorm &&
+												  candidate.colorSpace == vk::ColorSpaceKHR::eSrgbNonlinear;
+									   });
+			if (format == formats.end())
+				throw std::runtime_error("Surface does not support BGRA8 UNORM presentation");
+			auto usage = vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eTransferDst;
+			if ((caps.supportedUsageFlags & usage) != usage)
+				throw std::runtime_error("Surface lacks render/clear usage support");
+			uint32_t count = caps.minImageCount + 1;
+			if (caps.maxImageCount > 0)
+				count = std::min(count, caps.maxImageCount);
+			vk::CompositeAlphaFlagBitsKHR alpha = vk::CompositeAlphaFlagBitsKHR::eOpaque;
+			for (auto candidate :
+				 {vk::CompositeAlphaFlagBitsKHR::eOpaque, vk::CompositeAlphaFlagBitsKHR::ePreMultiplied,
+				  vk::CompositeAlphaFlagBitsKHR::ePostMultiplied, vk::CompositeAlphaFlagBitsKHR::eInherit})
+				if (caps.supportedCompositeAlpha & candidate)
+				{
+					alpha = candidate;
+					break;
+				}
+			vk::SwapchainCreateInfoKHR info;
+			info.setSurface(*m_Surface)
+				.setMinImageCount(count)
+				.setImageFormat(format->format)
+				.setImageColorSpace(format->colorSpace)
+				.setImageExtent(m_Extent)
+				.setImageArrayLayers(1)
+				.setImageUsage(usage)
+				.setImageSharingMode(vk::SharingMode::eExclusive)
+				.setPreTransform(caps.currentTransform)
+				.setCompositeAlpha(alpha)
+				.setPresentMode(vk::PresentModeKHR::eFifo)
+				.setClipped(true)
+				.setOldSwapchain(m_Swapchain ? *m_Swapchain : vk::SwapchainKHR{});
+			auto replacement = m_Device->createSwapchainKHRUnique(info);
+			m_Targets.clear();
+			m_Finished.clear();
+			m_Swapchain = std::move(replacement);
+			m_Acquire = m_Device->createSemaphoreUnique({});
+			for (auto image : m_Device->getSwapchainImagesKHR(*m_Swapchain))
+			{
+				nvrhi::TextureDesc texture;
+				texture.setWidth(m_Extent.width)
+					.setHeight(m_Extent.height)
+					.setFormat(nvrhi::Format::BGRA8_UNORM)
+					.setIsRenderTarget(true)
+					.setDebugName("Aster swapchain");
+				texture.isShaderResource = false;
+				m_Targets.push_back(m_RHI->createHandleForNativeTexture(
+					nvrhi::ObjectTypes::VK_Image, nvrhi::Object(static_cast<VkImage>(image)), texture));
+				if (!m_Targets.back())
+					throw std::runtime_error("Cannot wrap swapchain image");
+				m_Finished.push_back(m_Device->createSemaphoreUnique({}));
+			}
+			m_Initialized.assign(m_Targets.size(), false);
+			return true;
+		}
+
+		bool Present(const std::array<float, 4>& color)
+		{
+			if (!m_Window)
+				throw std::logic_error("Cannot present without a window");
+			for (float channel : color)
+				if (!std::isfinite(channel))
+					throw std::invalid_argument("Clear color must be finite");
+			auto size = m_Window->GetFramebufferSize();
+			if (size.first == 0 || size.second == 0)
+				return false;
+			if ((!m_Swapchain || size != m_WindowSize) && !RecreateSwapchain())
+				return false;
+			uint32_t index = 0;
+			auto acquired = m_Device->acquireNextImageKHR(*m_Swapchain, std::numeric_limits<uint64_t>::max(),
+														  *m_Acquire, {}, &index);
+			if (acquired == vk::Result::eErrorOutOfDateKHR)
+			{
+				RecreateSwapchain();
+				return false;
+			}
+			if (acquired != vk::Result::eSuccess && acquired != vk::Result::eSuboptimalKHR)
+				throw std::runtime_error("Swapchain image acquisition failed: " + vk::to_string(acquired));
+			m_Backend->queueWaitForSemaphore(nvrhi::CommandQueue::Graphics, *m_Acquire, 0);
+			auto commands = m_RHI->createCommandList();
+			if (!commands)
+				throw std::runtime_error("Cannot create graphics command list");
+			commands->open();
+			commands->beginTrackingTextureState(m_Targets[index], nvrhi::AllSubresources,
+												m_Initialized[index] ? nvrhi::ResourceStates::Present
+																	 : nvrhi::ResourceStates::Common);
+			commands->clearTextureFloat(m_Targets[index], nvrhi::AllSubresources,
+										nvrhi::Color(color[0], color[1], color[2], color[3]));
+			commands->setTextureState(m_Targets[index], nvrhi::AllSubresources, nvrhi::ResourceStates::Present);
+			commands->commitBarriers();
+			commands->close();
+			m_Backend->queueSignalSemaphore(nvrhi::CommandQueue::Graphics, *m_Finished[index], 0);
+			m_RHI->executeCommandList(commands);
+			m_Initialized[index] = true;
+			vk::PresentInfoKHR present;
+			present.setWaitSemaphores(*m_Finished[index]).setSwapchains(*m_Swapchain).setImageIndices(index);
+			auto result = m_Queue.presentKHR(&present);
+			// Serialized bootstrap frames prioritize lifetime correctness; pipelining comes with the renderer.
+			m_Device->waitIdle();
+			m_RHI->runGarbageCollection();
+			if (result == vk::Result::eErrorOutOfDateKHR || result == vk::Result::eSuboptimalKHR ||
+				acquired == vk::Result::eSuboptimalKHR)
+				RecreateSwapchain();
+			else if (result != vk::Result::eSuccess)
+				throw std::runtime_error("Presentation failed: " + vk::to_string(result));
+			return true;
+		}
+
+		void Readback()
+		{
+			nvrhi::TextureDesc desc;
+			desc.setWidth(17)
+				.setHeight(9)
+				.setFormat(nvrhi::Format::RGBA8_UNORM)
+				.setIsRenderTarget(true)
+				.setDebugName("Aster GPU verification")
+				.enableAutomaticStateTracking(nvrhi::ResourceStates::ShaderResource);
+			auto texture = m_RHI->createTexture(desc);
+			auto staging = m_RHI->createStagingTexture(desc, nvrhi::CpuAccessMode::Read);
+			auto commands = m_RHI->createCommandList();
+			if (!texture || !staging || !commands)
+				throw std::runtime_error("GPU verification resource allocation failed");
+			commands->open();
+			commands->clearTextureFloat(texture, nvrhi::AllSubresources, nvrhi::Color(0.25f, 0.5f, 0.75f, 1.0f));
+			commands->copyTexture(staging, {}, texture, {});
+			commands->close();
+			m_RHI->executeCommandList(commands);
+			m_Device->waitIdle();
+			size_t pitch = 0;
+			auto* data = static_cast<const unsigned char*>(
+				m_RHI->mapStagingTexture(staging, {}, nvrhi::CpuAccessMode::Read, &pitch));
+			if (!data)
+				throw std::runtime_error("GPU readback mapping failed");
+			bool correct = pitch >= 17 * 4;
+			for (size_t row = 0; correct && row < 9; ++row)
+				for (size_t column = 0; correct && column < 17; ++column)
+				{
+					const auto* pixel = data + row * pitch + column * 4;
+					correct = std::abs(static_cast<int>(pixel[0]) - 64) <= 1 &&
+							  std::abs(static_cast<int>(pixel[1]) - 128) <= 1 &&
+							  std::abs(static_cast<int>(pixel[2]) - 191) <= 1 && pixel[3] == 255;
+				}
+			m_RHI->unmapStagingTexture(staging);
+			if (!correct)
+				throw std::runtime_error("GPU clear/readback pixels differ from expected color");
+			if (Errors != 0)
+				throw std::runtime_error("GPU validation reported errors");
+		}
+
+		std::string DeviceName;
+		bool ValidationEnabled = false;
+		std::atomic<size_t> Errors{0};
+
+	private:
+		ContextLease m_Lease;
+		vk::detail::DynamicLoader m_Loader;
+		Window* m_Window;
+		vk::UniqueInstance m_Instance;
+		vk::UniqueDebugUtilsMessengerEXT m_Debug;
+		vk::UniqueSurfaceKHR m_Surface;
+		vk::PhysicalDevice m_Physical;
+		uint32_t m_QueueFamily = 0;
+		vk::UniqueDevice m_Device;
+		vk::Queue m_Queue;
+		nvrhi::vulkan::DeviceHandle m_Backend;
+		nvrhi::DeviceHandle m_RHI;
+		vk::UniqueSwapchainKHR m_Swapchain;
+		vk::UniqueSemaphore m_Acquire;
+		std::vector<vk::UniqueSemaphore> m_Finished;
+		std::vector<nvrhi::TextureHandle> m_Targets;
+		std::vector<bool> m_Initialized;
+		vk::Extent2D m_Extent;
+		std::pair<int, int> m_WindowSize{};
+	};
+
+	VulkanContext::VulkanContext(Window* window, const GraphicsSettings& settings)
+		: m_Impl(std::make_unique<Impl>(window, settings))
+	{
+	}
+	VulkanContext::~VulkanContext() = default;
+	const std::string& VulkanContext::GetDeviceName() const
+	{
+		return m_Impl->DeviceName;
+	}
+	bool VulkanContext::IsValidationEnabled() const
+	{
+		return m_Impl->ValidationEnabled;
+	}
+	size_t VulkanContext::GetErrorCount() const
+	{
+		return m_Impl->Errors.load();
+	}
+	bool VulkanContext::PresentClear(const std::array<float, 4>& color)
+	{
+		return m_Impl->Present(color);
+	}
+	void VulkanContext::VerifyReadback()
+	{
+		m_Impl->Readback();
+	}
+
+}

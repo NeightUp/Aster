@@ -1,8 +1,8 @@
 # Aster
 
 Aster is a C++20 3D game engine project targeting Windows, macOS, and Ubuntu 24+.
-This first milestone provides a tested, headless scene/entity core and build
-infrastructure. It is not yet an editor or a playable 3D runtime.
+The current implementation provides a tested scene/entity core, transform and
+camera math, and a GLFW/NVRHI Vulkan runtime bootstrap. It is not yet a game editor.
 
 ## Build and test
 
@@ -34,9 +34,26 @@ stops the script; remove only the reported archive before retrying. Build.ps1
 restores its temporary PATH after use. Build directories are specific to their
 compiler: use a fresh directory when switching toolchains.
 
-Run `build/debug/AsterSceneCheck` (`.exe` on Windows) to exercise the validation
-scene. It verifies the currently delivered scene core; rendering and scripting
-coverage will be added with those systems.
+Dependencies are fetched at their pinned Git commits on first configure. Graphics
+builds require the platform development libraries used by GLFW; on Ubuntu install
+the X11/Wayland development packages listed in `.github/workflows/ci.yml`. A
+Vulkan-capable driver is needed to run graphics, and macOS requires MoltenVK.
+For a CPU-only build use `-DASTER_BUILD_GRAPHICS=OFF`, or `Build.ps1 -Headless`.
+
+Run `build/debug/AsterSceneCheck` (`.exe` on Windows) to exercise the scene core.
+`AsterRuntime` opens a window with a clear-color Vulkan bootstrap:
+
+```powershell
+./build/debug/AsterRuntime.exe --gpu-test
+./build/debug/AsterRuntime.exe --smoke
+```
+
+The first verifies GPU pixels and context recreation without a window. The second
+presents eight frames and resizes before closing. Add `--require-validation` to
+require Khronos validation layers. NVRHI validation is always on. For LLVM-MinGW,
+put `.tools/llvm-mingw-20261202-ucrt-x86_64/bin` on the current process PATH before
+launching an executable directly. `Build.ps1 -GpuTests` registers and runs the
+hardware readback check in CTest. GPU tests are otherwise excluded from CPU suites.
 
 ## Scene example
 

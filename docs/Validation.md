@@ -1,5 +1,24 @@
 # Foundation validation
 
+## Graphics bootstrap and scene math — 2026-12-08
+
+- Windows Debug and Release: 25/25 CTest entries passed in each configuration,
+  including GPU pixel readback and context recreation on NVIDIA GeForce GTX 1660 SUPER.
+- Automated windowed Debug and Release smoke tests: eight presented frames and
+  framebuffer resize passed; NVRHI reported no validation errors.
+- Khronos validation layers are unavailable locally. CI now includes Linux Mesa
+  software Vulkan readback/presentation with required Khronos validation. Results
+  are pending until that workflow has run; macOS runtime remains unverified.
+- Transform/camera tests cover composition order, inverse, quaternion normalization,
+  Vulkan near/far depth mapping, aspect and Y conventions, and invalid inputs.
+- Review checked RAII teardown order, constructor rollback, dispatcher ownership,
+  image-state transitions, per-image presentation semaphores, resize/minimize
+  deferral, dependency pins/licenses, and CPU/GPU test separation. The first GPU
+  test exposed an invalid resting texture state, which was fixed and retested.
+  GLFW's Vulkan declarations are explicitly enabled so include sorting is safe.
+
+## Initial scene core
+
 Local checks on Windows, 2026-12-08, using LLVM-MinGW/Clang 23.1.7,
 CMake 4.5.1, and Ninja 1.13.2:
 

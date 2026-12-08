@@ -1,9 +1,12 @@
 cmake_minimum_required(VERSION 3.25)
-project(Aster VERSION 0.1.0 LANGUAGES CXX)
+project(Aster VERSION 0.1.0 LANGUAGES C CXX)
 
 include(CTest)
 option(ASTER_WARNINGS_AS_ERRORS "Treat Aster compiler warnings as errors" ON)
 option(ASTER_ENABLE_SANITIZERS "Enable address and undefined behavior sanitizers" OFF)
+option(ASTER_BUILD_GRAPHICS "Build GLFW/NVRHI Vulkan runtime" ON)
+option(ASTER_RUN_GPU_TESTS "Register hardware-dependent GPU tests" OFF)
+include(cmake/Dependencies.cmake)
 
 add_library(AsterBuildOptions INTERFACE)
 if(MSVC)
@@ -27,16 +30,36 @@ endif()
 
 add_library(Aster STATIC
     Aster/src/Aster/Scene/Scene.cpp
+    Aster/src/Aster/Scene/TransformComponent.cpp
+    Aster/src/Aster/Scene/CameraComponent.cpp
 )
 add_library(Aster::Aster ALIAS Aster)
 target_include_directories(Aster PUBLIC Aster/src)
 target_compile_features(Aster PUBLIC cxx_std_20)
+target_link_libraries(Aster PUBLIC glm::glm)
 target_link_libraries(Aster PRIVATE AsterBuildOptions)
 set_target_properties(Aster PROPERTIES CXX_EXTENSIONS OFF)
 
 add_executable(AsterSceneCheck Tests/ValidationScene.cpp)
 target_link_libraries(AsterSceneCheck PRIVATE Aster::Aster AsterBuildOptions)
 set_target_properties(AsterSceneCheck PROPERTIES CXX_EXTENSIONS OFF)
+
+if(ASTER_BUILD_GRAPHICS)
+    add_library(AsterGraphics STATIC
+        Aster/src/Aster/Platform/Window.cpp
+        Aster/src/Aster/Renderer/VulkanContext.cpp)
+    target_link_libraries(AsterGraphics PUBLIC Aster::Aster PRIVATE
+        AsterBuildOptions glfw nvrhi nvrhi_vk Vulkan::Headers ${CMAKE_DL_LIBS})
+    target_compile_definitions(AsterGraphics PRIVATE
+        VK_NO_PROTOTYPES VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1 GLFW_INCLUDE_VULKAN NOMINMAX)
+    set_target_properties(AsterGraphics PROPERTIES CXX_EXTENSIONS OFF)
+    add_executable(AsterRuntime Runtime/Main.cpp)
+    target_link_libraries(AsterRuntime PRIVATE AsterGraphics AsterBuildOptions)
+    if(BUILD_TESTING AND ASTER_RUN_GPU_TESTS)
+        add_test(NAME Graphics.Readback COMMAND AsterRuntime --gpu-test)
+        set_tests_properties(Graphics.Readback PROPERTIES LABELS "GPU" TIMEOUT 60)
+    endif()
+endif()
 
 if(BUILD_TESTING)
     add_subdirectory(Tests)

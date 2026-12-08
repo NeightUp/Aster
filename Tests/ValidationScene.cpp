@@ -1,4 +1,6 @@
+#include "Aster/Scene/CameraComponent.h"
 #include "Aster/Scene/Scene.h"
+#include "Aster/Scene/TransformComponent.h"
 
 #include <iostream>
 #include <stdexcept>
@@ -8,8 +10,12 @@ int main()
 	try
 	{
 		Aster::Scene scene;
-		scene.CreateEntity("Validation/Camera");
-		scene.CreateEntity("Validation/Mesh");
+		auto camera = scene.CreateEntity("Validation/Camera");
+		scene.AddComponent<Aster::TransformComponent>(camera).Position.z = 5.0f;
+		scene.AddComponent<Aster::CameraComponent>(camera).GetProjection(16.0f / 9.0f);
+		scene.GetComponent<Aster::TransformComponent>(camera).GetViewMatrix();
+		auto object = scene.CreateEntity("Validation/Object");
+		scene.AddComponent<Aster::TransformComponent>(object).GetMatrix();
 		auto temporary = scene.CreateEntity("Validation/Temporary");
 		if (!scene.DestroyEntity(temporary) || scene.IsAlive(temporary))
 			throw std::runtime_error("Entity destruction failed");
