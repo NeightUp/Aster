@@ -44,6 +44,7 @@ add_library(Aster STATIC
     Aster/src/Aster/Assets/GltfImporter.cpp
     Aster/src/Aster/Assets/ImageDecoder.cpp
     Aster/src/Aster/Assets/ImageMipChain.cpp
+    Aster/src/Aster/Assets/AssetPath.cpp
 )
 add_library(Aster::Aster ALIAS Aster)
 target_include_directories(Aster PUBLIC Aster/src)
@@ -58,7 +59,7 @@ add_executable(AsterSceneCheck Tests/ValidationScene.cpp)
 target_link_libraries(AsterSceneCheck PRIVATE Aster::Aster AsterBuildOptions)
 set_target_properties(AsterSceneCheck PROPERTIES CXX_EXTENSIONS OFF)
 
-add_library(AsterEditorCore STATIC Editor/src/Aster/Editor/SceneDocument.cpp)
+add_library(AsterEditorCore STATIC Editor/src/Aster/Editor/SceneDocument.cpp Editor/src/Aster/Editor/ProjectDocument.cpp)
 target_include_directories(AsterEditorCore PUBLIC Editor/src)
 target_link_libraries(AsterEditorCore PUBLIC Aster::Aster PRIVATE AsterBuildOptions nlohmann_json::nlohmann_json)
 set_target_properties(AsterEditorCore PROPERTIES CXX_EXTENSIONS OFF)

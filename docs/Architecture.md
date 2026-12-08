@@ -76,7 +76,9 @@ never changes input files. See `docs/AgentCommands.md`.
 NVRHI renderer, including dynamic font textures, clipping and vertex offsets.
 The initial shell provides entity creation/deletion, UUID selection, tag and
 position/scale inspection, shared undo/redo, and GPU diagnostics. Inline edits
-commit on Enter. Scene/project loading, persistent layouts, viewport/gizmos and
+commit on Enter. Versioned project loading, root-confined asset resolution and
+atomic scene saving with external-edit detection are implemented; see
+`docs/Projects.md`. Persistent layouts, viewport/gizmos and
 full component authoring remain pending; this shell is not the finished editor.
 `AsterEditor --smoke` exercises rendering, document history and window resize.
 

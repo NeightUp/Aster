@@ -1,0 +1,41 @@
+# Aster projects
+
+A version-1 manifest identifies the project root (the manifest's canonical parent
+directory), display name and initial scene:
+
+```json
+{
+  "format": "aster.project",
+  "version": 1,
+  "name": "My Game",
+  "startScene": "Scenes/Main.aster.json"
+}
+```
+
+Open it with `AsterEditor --project path/to/Game.asterproject`, or enter its path in
+the editor's Project file field and choose Open. The checked-in
+`Examples/Validation.asterproject` is a working example. Create a manifest and
+scene file to start a project; a project-creation wizard remains pending.
+
+Project and scene loading validate isolated data before replacing the session.
+Malformed manifests, unknown/duplicate fields, unsupported versions, oversized
+files and invalid scenes preserve the current document and history. Manifests
+are limited to 1 MiB; scenes use the scene format's 16 MiB limit.
+
+Assets and startScene use UTF-8, forward-slash, project-relative paths. Absolute,
+traversing, empty, control-character and Windows device-name segments are rejected.
+Files must exist and canonical resolution must remain beneath the project root,
+including through symlinks. These checks apply when resolving a file; an authored
+mesh reference can remain unresolved until the renderer loads it.
+
+Save scene preserves undo history and marks the current snapshot as saved. Undo
+and redo update the modified indicator against that snapshot. Saving checks the
+last-read file bytes and canonical target, then writes a temporary file in the
+same directory tree and atomically replaces the scene. External edits require
+reopening rather than silent overwrite. This detects cooperative external edits,
+not simultaneous-writer races; it is not a file lock or a power-loss durability
+guarantee. Project manifests themselves are not rewritten by Save scene.
+
+Opening a different project or closing a modified document asks the editor user
+before discarding changes. Inline tag and transform fields commit on Enter.
+Layout persistence, project creation UI, asset browser and export remain pending.

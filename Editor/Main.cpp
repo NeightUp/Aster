@@ -1,4 +1,5 @@
 #include "Aster/Editor/GuiRenderer.h"
+#include "Aster/Editor/ProjectDocument.h"
 #include "Aster/Editor/SceneDocument.h"
 #include "Aster/Platform/Window.h"
 #include "Aster/Renderer/VulkanContext.h"
@@ -44,6 +45,7 @@ int main(int argc, char** argv)
 	try
 	{
 		bool smoke = false, validation = false;
+		std::string projectPath;
 		for (int index = 1; index < argc; ++index)
 		{
 			std::string_view argument(argv[index]);
@@ -51,14 +53,22 @@ int main(int argc, char** argv)
 				smoke = true;
 			else if (argument == "--require-validation")
 				validation = true;
+			else if (argument == "--project" && index + 1 < argc)
+				projectPath = argv[++index];
 			else
-				throw std::invalid_argument("Usage: AsterEditor [--smoke] [--require-validation]");
+				throw std::invalid_argument("Usage: AsterEditor [--smoke] [--require-validation] [--project manifest]");
 		}
+		Aster::ProjectDocument project;
+		if (!projectPath.empty())
+			project.Open(projectPath);
 		Aster::Window window({1280, 800, "Aster Editor"});
 		Aster::VulkanContext graphics(&window, {validation});
 		GuiSession session(window.GetNativeHandle());
 		Aster::GuiRenderer renderer(graphics.GetRHIDevice());
-		Aster::SceneDocument document;
+		auto& document = project.GetDocument();
+		std::array<char, 4096> projectInput{};
+		if (projectPath.size() < projectInput.size())
+			std::memcpy(projectInput.data(), projectPath.data(), projectPath.size());
 		std::string selection;
 		std::string status = "Ready";
 		unsigned frame = 0;
@@ -85,11 +95,32 @@ int main(int argc, char** argv)
 				{"position", {0, 0, 0}}, {"rotation", {1, 0, 0, 0}}, {"scale", {1, 1, 1}}};
 			apply(nlohmann::json::array({{{"op", "add"}, {"path", "/entities/-"}, {"value", entity}}}));
 		};
-		while (!window.ShouldClose())
+		bool running = true;
+		while (running)
 		{
 			window.PollEvents();
+			const bool closeRequested = window.ShouldClose();
+			if (closeRequested && !project.IsModified())
+				break;
+			if (closeRequested)
+				window.SetShouldClose(false);
 			ImGui_ImplGlfw_NewFrame();
 			ImGui::NewFrame();
+			if (closeRequested)
+				ImGui::OpenPopup("Close without saving?");
+			if (ImGui::BeginPopupModal("Close without saving?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+			{
+				ImGui::TextUnformatted("The scene has unsaved changes.");
+				if (ImGui::Button("Discard and close"))
+				{
+					running = false;
+					ImGui::CloseCurrentPopup();
+				}
+				ImGui::SameLine();
+				if (ImGui::Button("Cancel"))
+					ImGui::CloseCurrentPopup();
+				ImGui::EndPopup();
+			}
 			ImGui::DockSpaceOverViewport();
 			const auto* viewport = ImGui::GetMainViewport();
 			auto place = [&](float x, float y, float width, float height)
@@ -100,9 +131,69 @@ int main(int argc, char** argv)
 				ImGui::SetNextWindowSize({width * viewport->WorkSize.x, height * viewport->WorkSize.y},
 										 ImGuiCond_FirstUseEver);
 			};
-			place(0, 0, 1, 0.17f);
+			place(0, 0, 1, 0.25f);
 			ImGui::Begin("Scene");
 			ImGui::TextUnformatted("Aster scene document");
+			ImGui::Text("Project: %s%s", project.IsOpen() ? project.GetName().c_str() : "Untitled",
+						project.IsModified() ? " *" : "");
+			ImGui::SetNextItemWidth(400);
+			ImGui::InputText("Project file", projectInput.data(), projectInput.size());
+			ImGui::SameLine();
+			if (ImGui::Button("Open"))
+			{
+				if (project.IsModified())
+					ImGui::OpenPopup("Discard unsaved changes?");
+				else
+				{
+					try
+					{
+						project.Open(projectInput.data());
+						selection.clear();
+						status = "Project opened";
+					}
+					catch (const std::exception& error)
+					{
+						status = error.what();
+					}
+				}
+			}
+			if (ImGui::BeginPopupModal("Discard unsaved changes?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+			{
+				ImGui::TextUnformatted("Opening another project will discard unsaved scene changes.");
+				if (ImGui::Button("Discard and open"))
+				{
+					try
+					{
+						project.Open(projectInput.data());
+						selection.clear();
+						status = "Project opened";
+					}
+					catch (const std::exception& error)
+					{
+						status = error.what();
+					}
+					ImGui::CloseCurrentPopup();
+				}
+				ImGui::SameLine();
+				if (ImGui::Button("Cancel"))
+					ImGui::CloseCurrentPopup();
+				ImGui::EndPopup();
+			}
+			ImGui::SameLine();
+			ImGui::BeginDisabled(!project.IsOpen());
+			if (ImGui::Button("Save scene"))
+			{
+				try
+				{
+					project.SaveScene();
+					status = "Scene saved";
+				}
+				catch (const std::exception& error)
+				{
+					status = error.what();
+				}
+			}
+			ImGui::EndDisabled();
 			ImGui::BeginDisabled(!document.CanUndo());
 			if (ImGui::Button("Undo"))
 				document.Undo();
@@ -117,7 +208,7 @@ int main(int argc, char** argv)
 				addEntity();
 			ImGui::End();
 			auto snapshot = nlohmann::json::parse(document.Save());
-			place(0, 0.17f, 0.25f, 0.63f);
+			place(0, 0.25f, 0.25f, 0.55f);
 			ImGui::Begin("Hierarchy");
 			for (const auto& entity : snapshot["entities"])
 			{
@@ -129,7 +220,7 @@ int main(int argc, char** argv)
 					selection = id;
 			}
 			ImGui::End();
-			place(0.7f, 0.17f, 0.3f, 0.63f);
+			place(0.7f, 0.25f, 0.3f, 0.55f);
 			ImGui::Begin("Inspector");
 			for (size_t index = 0; index < snapshot["entities"].size(); ++index)
 			{

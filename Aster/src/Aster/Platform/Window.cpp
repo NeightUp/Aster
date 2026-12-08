@@ -46,6 +46,10 @@ namespace Aster
 	{
 		return glfwWindowShouldClose(m_Handle) != 0;
 	}
+	void Window::SetShouldClose(bool close)
+	{
+		glfwSetWindowShouldClose(m_Handle, close ? GLFW_TRUE : GLFW_FALSE);
+	}
 
 	std::pair<int, int> Window::GetFramebufferSize() const
 	{

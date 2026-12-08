@@ -104,6 +104,18 @@ GPU CI and the remaining platform jobs were still pending when this entry was ma
   test exposed an invalid resting texture state, which was fixed and retested.
   GLFW's Vulkan declarations are explicitly enabled so include sorting is safe.
 
+## Project sessions
+
+Windows Debug and Release builds and all 33 CTest entries passed on 2026-12-08.
+Both editor configurations opened the example project and completed their GPU
+pixel/history/resize smoke. New project checks cover load/save round trips,
+modified state across undo/redo/save, preserved history, external-write conflicts,
+failed-open rollback, manifest bounds/versions/duplicate keys, portable asset
+names and temporary-file cleanup. Unix CI additionally exercises symlink escapes.
+Review checked file replacement, retained permissions, bounded reads, session
+exception safety and unsaved-change prompts. Cross-platform results for this
+increment remain pending.
+
 ## Standalone editor shell and Vulkan features
 
 Windows Debug and Release builds and all 32 CTest entries passed on 2026-12-08.

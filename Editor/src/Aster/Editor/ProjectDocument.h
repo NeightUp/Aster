@@ -1,0 +1,46 @@
+#pragma once
+#include "Aster/Editor/SceneDocument.h"
+#include <filesystem>
+#include <string>
+
+namespace Aster
+{
+	// Single-threaded project session. Opening is transactional. Saves detect
+	// external changes before atomically replacing the scene file; not a file lock.
+	class ProjectDocument
+	{
+	public:
+		ProjectDocument() : m_SavedSnapshot(m_Document.Save())
+		{
+		}
+		void Open(const std::filesystem::path& projectFile);
+		void SaveScene();
+		bool IsOpen() const
+		{
+			return !m_ProjectFile.empty();
+		}
+		bool IsModified() const;
+		SceneDocument& GetDocument()
+		{
+			return m_Document;
+		}
+		const SceneDocument& GetDocument() const
+		{
+			return m_Document;
+		}
+		const std::string& GetName() const
+		{
+			return m_Name;
+		}
+		const std::filesystem::path& GetRoot() const
+		{
+			return m_Root;
+		}
+		std::filesystem::path ResolveAsset(std::string_view path) const;
+
+	private:
+		SceneDocument m_Document;
+		std::filesystem::path m_ProjectFile, m_Root, m_SceneFile;
+		std::string m_Name, m_ScenePath, m_OriginalBytes, m_SavedSnapshot;
+	};
+}

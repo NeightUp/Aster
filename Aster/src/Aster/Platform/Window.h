@@ -27,6 +27,7 @@ namespace Aster
 		Window& operator=(const Window&) = delete;
 		void PollEvents();
 		bool ShouldClose() const;
+		void SetShouldClose(bool close);
 		std::pair<int, int> GetFramebufferSize() const;
 		void Resize(int width, int height);
 		GLFWwindow* GetNativeHandle() const
