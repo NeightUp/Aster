@@ -47,6 +47,14 @@ add_executable(AsterSceneCheck Tests/ValidationScene.cpp)
 target_link_libraries(AsterSceneCheck PRIVATE Aster::Aster AsterBuildOptions)
 set_target_properties(AsterSceneCheck PROPERTIES CXX_EXTENSIONS OFF)
 
+add_library(AsterEditorCore STATIC Editor/src/Aster/Editor/SceneDocument.cpp)
+target_include_directories(AsterEditorCore PUBLIC Editor/src)
+target_link_libraries(AsterEditorCore PUBLIC Aster::Aster PRIVATE AsterBuildOptions nlohmann_json::nlohmann_json)
+set_target_properties(AsterEditorCore PROPERTIES CXX_EXTENSIONS OFF)
+add_executable(AsterSceneTool Tools/SceneTool.cpp)
+target_link_libraries(AsterSceneTool PRIVATE AsterEditorCore AsterBuildOptions nlohmann_json::nlohmann_json)
+set_target_properties(AsterSceneTool PROPERTIES CXX_EXTENSIONS OFF)
+
 if(ASTER_BUILD_GRAPHICS)
     add_library(AsterGraphics STATIC
         Aster/src/Aster/Platform/Window.cpp
@@ -54,7 +62,7 @@ if(ASTER_BUILD_GRAPHICS)
     target_link_libraries(AsterGraphics PUBLIC Aster::Aster PRIVATE
         AsterBuildOptions glfw nvrhi nvrhi_vk Vulkan::Headers ${CMAKE_DL_LIBS})
     target_compile_definitions(AsterGraphics PRIVATE
-        VK_NO_PROTOTYPES VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1 GLFW_INCLUDE_VULKAN NOMINMAX)
+        VK_NO_PROTOTYPES VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1 GLFW_INCLUDE_VULKAN GLFW_INCLUDE_NONE NOMINMAX)
     set_target_properties(AsterGraphics PROPERTIES CXX_EXTENSIONS OFF)
     add_executable(AsterRuntime Runtime/Main.cpp)
     target_link_libraries(AsterRuntime PRIVATE AsterGraphics AsterBuildOptions)

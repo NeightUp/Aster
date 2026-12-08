@@ -74,3 +74,7 @@ Use the `Aster::Aster` CMake target to link the static engine library. See
 a separate owned scene, so a failed import does not damage the active scene. See
 `docs/Architecture.md` for API contracts and the implementation roadmap,
 `AGENTS.md` for development rules, and `GameEngineDoc.md` for the original brief.
+
+`AsterSceneTool inspect Examples/Validation.aster.json` inspects scenes without a
+GUI. It also validates files and applies versioned atomic command batches using
+the editor's shared undo/redo model. See `docs/AgentCommands.md`.

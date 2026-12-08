@@ -1,0 +1,89 @@
+#include "Aster/Editor/SceneDocument.h"
+#include "Aster/Scene/CameraComponent.h"
+#include "Aster/Scene/TransformComponent.h"
+
+#include <nlohmann/json.hpp>
+
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+
+namespace
+{
+
+	std::string ReadDocument(const std::filesystem::path& path)
+	{
+		auto size = std::filesystem::file_size(path);
+		if (size > Aster::SceneSerializer::MaxDocumentBytes)
+			throw std::invalid_argument("Input file exceeds document size limit");
+		std::ifstream input(path, std::ios::binary);
+		if (!input)
+			throw std::runtime_error("Cannot open input file: " + path.string());
+		std::string document(static_cast<size_t>(size), '\0');
+		if (!input.read(document.data(), static_cast<std::streamsize>(size)) ||
+			input.peek() != std::char_traits<char>::eof())
+			throw std::runtime_error("Input file could not be read completely or changed during read");
+		return document;
+	}
+
+}
+
+int main(int argc, char** argv)
+{
+	using Json = nlohmann::json;
+	try
+	{
+		if (argc < 2)
+			throw std::invalid_argument(
+				"Usage: AsterSceneTool new | validate/inspect/normalize <scene> | apply <scene> <commands>");
+		std::string command = argv[1];
+		Aster::SceneDocument document;
+		if (command == "new" && argc == 2)
+		{
+			std::cout << document.Save();
+			return 0;
+		}
+		if (argc != (command == "apply" ? 4 : 3))
+			throw std::invalid_argument("Incorrect command argument count");
+		if (command != "validate" && command != "inspect" && command != "normalize" && command != "apply")
+			throw std::invalid_argument("Unknown command: " + command);
+		document.Load(ReadDocument(argv[2]));
+		if (command == "apply")
+			document.Apply(ReadDocument(argv[3]));
+		if (command == "normalize" || command == "apply")
+		{
+			std::cout << document.Save();
+			return 0;
+		}
+		const auto& scene = document.GetScene();
+		Json result = {
+			{"format", "aster.result"}, {"version", 1}, {"ok", true}, {"entityCount", scene.GetEntityCount()}};
+		if (command == "inspect")
+		{
+			result["entities"] = Json::array();
+			for (auto entity : scene.GetEntities())
+			{
+				Json record = {{"id", scene.GetUUID(entity).ToString()}, {"components", Json::array()}};
+				if (scene.HasComponent<Aster::TagComponent>(entity))
+				{
+					record["name"] = scene.GetComponent<Aster::TagComponent>(entity).Tag;
+					record["components"].push_back("Tag");
+				}
+				if (scene.HasComponent<Aster::TransformComponent>(entity))
+					record["components"].push_back("Transform");
+				if (scene.HasComponent<Aster::CameraComponent>(entity))
+					record["components"].push_back("Camera");
+				result["entities"].push_back(std::move(record));
+			}
+		}
+		std::cout << result.dump(2) << '\n';
+		return 0;
+	}
+	catch (const std::exception& error)
+	{
+		std::cerr << Json({{"format", "aster.result"}, {"version", 1}, {"ok", false}, {"error", error.what()}}).dump()
+				  << '\n';
+		return 1;
+	}
+}

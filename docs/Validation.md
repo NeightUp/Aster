@@ -1,5 +1,19 @@
 # Foundation validation
 
+## Agent document model — 2026-12-08
+
+- Windows Debug and Release: 31/31 CTest entries passed with GPU tests enabled.
+- Added behavioral coverage for atomic command batches, failed preconditions,
+  rollback, UUID selection after scene replacement, undo/redo, redo invalidation,
+  no-op preservation, history limits, load failure, and CLI file operations.
+- Review checked exception boundaries before document/history mutation, read-only
+  access to active scenes, bounded input/history, structured CLI diagnostics, and
+  avoiding writes to input files.
+- CI confirmed MSVC and macOS graphics compilation after the include fix. Ubuntu
+  graphics compilation exposed GLFW's implicit OpenGL-header include; explicitly
+  setting both GLFW_INCLUDE_VULKAN and GLFW_INCLUDE_NONE removes that unwanted
+  dependency. Local retests passed; the next CI run will verify the Linux fix.
+
 ## Persistent scenes — 2026-12-08
 
 - Windows Debug and Release: 26/26 CTest entries passed, including hardware GPU

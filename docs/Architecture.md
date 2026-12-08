@@ -58,6 +58,18 @@ Unknown components/fields, invalid numbers, duplicate JSON keys/IDs and unsuppor
 versions are rejected. Saving unregistered component types fails to prevent data
 loss. See `docs/SceneFormat.md` for the schema and input bounds.
 
+## Editor document model and agent tools
+
+The standalone editor will depend on `AsterEditorCore`, which currently contains
+the headless `SceneDocument` model. Versioned command packets use JSON Patch with
+schema validation and transactional replacement. Bounded snapshot undo/redo is
+shared between future GUI operations and agent commands. Selection must use UUIDs
+because edits replace the scene and invalidate runtime handles.
+
+`AsterSceneTool` validates, inspects, normalizes and applies command files without
+graphics. It writes machine-readable results or complete scene JSON to stdout and
+never changes input files. See `docs/AgentCommands.md`. The GUI is not implemented.
+
 ## Scene contracts
 
 `Scene` owns all entities and components and is neither copyable nor movable.

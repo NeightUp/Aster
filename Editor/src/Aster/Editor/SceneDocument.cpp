@@ -1,0 +1,94 @@
+#include "Aster/Editor/SceneDocument.h"
+#include "Aster/Core/JsonDocument.h"
+
+#include <numeric>
+
+namespace Aster
+{
+
+	SceneDocument::SceneDocument() : m_Scene(std::make_unique<Scene>())
+	{
+	}
+	std::string SceneDocument::Save() const
+	{
+		return SceneSerializer::Serialize(*m_Scene);
+	}
+
+	void SceneDocument::Load(std::string_view document)
+	{
+		auto next = SceneSerializer::Deserialize(document);
+		m_Scene = std::move(next);
+		m_Undo.clear();
+		m_Redo.clear();
+	}
+
+	bool SceneDocument::Apply(std::string_view commands)
+	{
+		using Json = nlohmann::json;
+		try
+		{
+			auto packet = Detail::ParseJsonDocument(commands, SceneSerializer::MaxDocumentBytes);
+			if (!packet.is_object() || packet.size() != 3 || packet.value("format", "") != "aster.commands" ||
+				!packet.contains("version") || !packet["version"].is_number_integer() || packet["version"] != 1 ||
+				!packet.contains("patch") || !packet["patch"].is_array() || packet["patch"].size() > 1000)
+				throw std::invalid_argument(
+					"Expected a version-1 aster.commands packet with at most 1000 JSON Patch operations");
+			auto previous = Save();
+			auto patched = Json::parse(previous).patch(packet.at("patch"));
+			auto next = SceneSerializer::Deserialize(patched.dump());
+			if (SceneSerializer::Serialize(*next) == previous)
+				return false;
+			m_Undo.push_back(std::move(previous));
+			m_Redo.clear();
+			m_Scene = std::move(next);
+			TrimHistory();
+			return true;
+		}
+		catch (const Json::exception& error)
+		{
+			throw std::invalid_argument(std::string("Invalid scene command: ") + error.what());
+		}
+	}
+
+	bool SceneDocument::Undo()
+	{
+		if (!CanUndo())
+			return false;
+		auto next = SceneSerializer::Deserialize(m_Undo.back());
+		m_Redo.push_back(Save());
+		m_Undo.pop_back();
+		m_Scene = std::move(next);
+		TrimHistory();
+		return true;
+	}
+
+	bool SceneDocument::Redo()
+	{
+		if (!CanRedo())
+			return false;
+		auto next = SceneSerializer::Deserialize(m_Redo.back());
+		m_Undo.push_back(Save());
+		m_Redo.pop_back();
+		m_Scene = std::move(next);
+		TrimHistory();
+		return true;
+	}
+
+	void SceneDocument::TrimHistory()
+	{
+		constexpr size_t MaxBytes = 64 * 1024 * 1024;
+		auto bytes = [](const auto& history)
+		{
+			return std::accumulate(history.begin(), history.end(), size_t{0},
+								   [](size_t sum, const auto& snapshot) { return sum + snapshot.size(); });
+		};
+		while (m_Undo.size() > 64 || m_Redo.size() > 64 || bytes(m_Undo) + bytes(m_Redo) > MaxBytes)
+		{
+			if (!m_Undo.empty())
+				m_Undo.erase(m_Undo.begin());
+			else
+				m_Redo.erase(m_Redo.begin());
+		}
+	}
+
+}

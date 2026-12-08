@@ -1,0 +1,8 @@
+{
+  "format": "aster.commands",
+  "version": 1,
+  "patch": [
+    { "op": "test", "path": "/entities/0/id", "value": "0b4d5bb5-54e8-4e7d-9e00-000000000001" },
+    { "op": "replace", "path": "/entities/0/components/Tag/name", "value": "Main Camera" }
+  ]
+}
