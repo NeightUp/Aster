@@ -1,0 +1,21 @@
+{
+  "format": "aster.scene",
+  "version": 1,
+  "entities": [
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000001",
+      "components": {
+        "Tag": { "name": "Camera" },
+        "Transform": { "position": [0, 0, 5], "rotation": [1, 0, 0, 0], "scale": [1, 1, 1] },
+        "Camera": { "verticalFov": 1.0471976, "near": 0.1, "far": 1000 }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000002",
+      "components": {
+        "Tag": { "name": "Object" },
+        "Transform": { "position": [0, 0, 0], "rotation": [1, 0, 0, 0], "scale": [1, 1, 1] }
+      }
+    }
+  ]
+}

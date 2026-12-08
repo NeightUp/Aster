@@ -1,11 +1,13 @@
 #pragma once
 
+#include "Aster/Core/UUID.h"
 #include "Aster/Scene/Components.h"
 #include "Aster/Scene/Entity.h"
 
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -35,6 +37,10 @@ namespace Aster
 		Scene& operator=(Scene&&) = delete;
 
 		Entity CreateEntity(std::string name = "Entity");
+		Entity CreateEntityWithUUID(UUID id, std::string name = "Entity");
+		UUID GetUUID(Entity entity) const;
+		Entity FindEntity(UUID id) const;
+		std::vector<std::type_index> GetComponentTypes(Entity entity) const;
 		bool DestroyEntity(Entity entity);
 		bool IsAlive(Entity entity) const noexcept;
 		size_t GetEntityCount() const noexcept
@@ -106,12 +112,17 @@ namespace Aster
 		{
 			virtual ~Storage() = default;
 			virtual void Erase(uint64_t entityID) = 0;
+			virtual bool Contains(uint64_t entityID) const = 0;
 		};
 
 		template <SceneComponent T>
 		struct ComponentStorage final : Storage
 		{
 			std::unordered_map<uint64_t, std::unique_ptr<T>> Values;
+			bool Contains(uint64_t entityID) const override
+			{
+				return Values.contains(entityID);
+			}
 			void Erase(uint64_t entityID) override
 			{
 				Values.erase(entityID);
@@ -137,7 +148,8 @@ namespace Aster
 
 		uint64_t m_SceneID;
 		uint64_t m_NextEntityID = 1;
-		std::unordered_set<uint64_t> m_Entities;
+		std::unordered_map<uint64_t, UUID> m_Entities;
+		std::map<UUID, uint64_t> m_EntityByUUID;
 		std::unordered_map<std::type_index, std::unique_ptr<Storage>> m_Storages;
 	};
 

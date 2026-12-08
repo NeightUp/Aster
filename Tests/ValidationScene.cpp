@@ -1,5 +1,6 @@
 #include "Aster/Scene/CameraComponent.h"
 #include "Aster/Scene/Scene.h"
+#include "Aster/Scene/SceneSerializer.h"
 #include "Aster/Scene/TransformComponent.h"
 
 #include <iostream>
@@ -25,6 +26,10 @@ int main()
 			std::cout << readOnly.GetComponent<Aster::TagComponent>(entity).Tag << '\n';
 		if (readOnly.GetEntityCount() != 2)
 			throw std::runtime_error("Unexpected validation scene entity count");
+		auto serialized = Aster::SceneSerializer::Serialize(readOnly);
+		auto loaded = Aster::SceneSerializer::Deserialize(serialized);
+		if (Aster::SceneSerializer::Serialize(*loaded) != serialized)
+			throw std::runtime_error("Validation scene serialization did not round-trip");
 		std::cout << "Aster scene core validation passed (no rendering or scripting yet).\n";
 		return 0;
 	}

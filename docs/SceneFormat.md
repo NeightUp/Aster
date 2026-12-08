@@ -1,0 +1,30 @@
+# Aster scene format, version 1
+
+Scenes are UTF-8 JSON documents with `format: "aster.scene"`, integer `version: 1`,
+and an `entities` array in creation order. Each entity has a canonical `id` UUID
+string and a `components` object. See `Examples/Validation.aster.json`.
+
+Supported components are `Tag` (`name` string), `Transform` (`position` and `scale`
+three-number arrays, `rotation` quaternion array in **w, x, y, z** order), and
+`Camera` (`verticalFov` in radians, `near`, `far`). Components are optional, including
+Tag; names can be empty or duplicate. Entity UUIDs must be non-nil and unique in
+the scene. Identical UUIDs in separately loaded scenes are allowed; process-local
+Entity handles still cannot cross scene boundaries.
+
+Generated UUIDs use random version-4/variant bits, are unrelated to process-local
+handles, and are not security tokens. UUID parsing accepts upper/lowercase hex;
+writing uses canonical lowercase. UUID metadata is immutable during an entity's
+lifetime. Destroying an entity removes its UUID lookup. Restoring the same UUID
+creates a fresh runtime handle, leaving old handles stale.
+
+The serializer validates numeric ranges and component semantics, rejects unknown
+fields/components and duplicate JSON keys, and refuses to save scene components
+without a codec. This avoids silent data loss as formats evolve. Limits are
+16 MiB per document, 100,000 entities, and JSON nesting depth 64. Numbers must fit
+finite float values. Quaternion rotations must have nonzero finite length. Camera
+projection constraints match `CameraComponent::GetProjection`.
+
+`SceneSerializer::Deserialize` returns a newly owned scene. Replace the active
+`unique_ptr<Scene>` only after a successful return; exceptions leave the previous
+scene untouched. Serialization is deterministic for an unchanged scene. Schema
+migrations and additional codecs will be explicit changes as new systems arrive.

@@ -1,5 +1,25 @@
 # Foundation validation
 
+## Persistent scenes — 2026-12-08
+
+- Windows Debug and Release: 26/26 CTest entries passed, including hardware GPU
+  readback and the new UUID/persistence behavioral suite.
+- UUID tests verify canonical parsing, version/variant bits, 10,000 generated
+  identities, duplicate rejection, lookup cleanup, and stale runtime handles
+  after restoring a persistent ID.
+- Persistence tests verify all delivered components, deterministic round-trips,
+  missing tags, invalid schemas/numbers/versions, unknown codecs/fields,
+  duplicate keys/UUIDs, size/depth limits, and preserving an active scene after
+  load failure. Numeric conversion checks range before narrowing to float.
+- Pre-commit review checked identity-map rollback and destruction, format limits,
+  duplicate-key handling, error boundaries, unsupported-component data loss,
+  dependency pin/license, API lifetime contracts and Release behavior.
+
+Cross-platform feedback on the graphics commit found a missing explicit `<string>`
+include in the math test under MSVC; commit `0b9240d` fixes it. The graphics code
+compiled on macOS, and Ubuntu CPU/sanitizer tests passed. Required-validation Linux
+GPU CI and the remaining platform jobs were still pending when this entry was made.
+
 ## Graphics bootstrap and scene math — 2026-12-08
 
 - Windows Debug and Release: 25/25 CTest entries passed in each configuration,

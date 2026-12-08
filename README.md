@@ -69,5 +69,8 @@ scene.DestroyEntity(entity);
 ```
 
 Use the `Aster::Aster` CMake target to link the static engine library. See
+`docs/SceneFormat.md` and `Examples/Validation.aster.json` for persistent scenes.
+`SceneSerializer` saves all supported components with stable UUIDs and loads into
+a separate owned scene, so a failed import does not damage the active scene. See
 `docs/Architecture.md` for API contracts and the implementation roadmap,
 `AGENTS.md` for development rules, and `GameEngineDoc.md` for the original brief.

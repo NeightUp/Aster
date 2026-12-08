@@ -8,6 +8,7 @@ Retain these notices with distributed binaries and packaged source dependencies.
 | --- | --- | --- | --- |
 | GLFW | 3.4 / `7b6aead9fb88b3623e3b3725ebb42670cbe4c579` | zlib | `licenses/GLFW.txt` |
 | GLM | 1.0.1 / `0af55ccecd98d4e5a8d1fad7de25ba429d60e863` | MIT (dual-license choice) | `licenses/GLM.txt` |
+| nlohmann/json | 3.12.0 / `55f93686c01528224f448c19128836e7df245f72` | MIT | `licenses/nlohmann-json.txt` |
 | NVRHI | `648f745142a929a1a61c91799a3be1f6969bbcf8` | MIT | `licenses/NVRHI.txt` |
 | Vulkan-Headers and bundled Vulkan-Hpp | 1.4.352 / `015e25c3c91b70eb1a754d36fb14c4ba6ad9b0b9` | Apache-2.0 or MIT, per-file SPDX | `licenses/Vulkan-Headers.md`, `licenses/Apache-2.0.txt`, `licenses/Khronos-MIT.txt` |
 

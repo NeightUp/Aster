@@ -1,0 +1,171 @@
+#include "Aster/Scene/SceneSerializer.h"
+#include "Aster/Scene/CameraComponent.h"
+#include "Aster/Scene/TransformComponent.h"
+
+#include <nlohmann/json.hpp>
+
+#include <cmath>
+#include <initializer_list>
+#include <limits>
+#include <unordered_set>
+
+namespace Aster
+{
+
+	namespace
+	{
+		using Json = nlohmann::json;
+
+		void Fields(const Json& object, std::initializer_list<const char*> names)
+		{
+			if (!object.is_object() || object.size() != names.size())
+				throw std::invalid_argument("Scene object has missing or unknown fields");
+			for (const char* name : names)
+				if (!object.contains(name))
+					throw std::invalid_argument(std::string("Missing field: ") + name);
+		}
+
+		float Number(const Json& value)
+		{
+			if (!value.is_number())
+				throw std::invalid_argument("Expected a numeric component value");
+			double number = value.get<double>();
+			if (!std::isfinite(number) || number > std::numeric_limits<float>::max() ||
+				number < std::numeric_limits<float>::lowest())
+				throw std::invalid_argument("Component numbers must be finite float values");
+			return static_cast<float>(number);
+		}
+
+		glm::vec3 Vector(const Json& value)
+		{
+			if (!value.is_array() || value.size() != 3)
+				throw std::invalid_argument("Expected a three-element vector");
+			return {Number(value[0]), Number(value[1]), Number(value[2])};
+		}
+
+		Json Vector(glm::vec3 value)
+		{
+			return Json::array({value.x, value.y, value.z});
+		}
+	}
+
+	std::string SceneSerializer::Serialize(const Scene& scene)
+	{
+		if (scene.GetEntityCount() > MaxEntities)
+			throw std::invalid_argument("Scene exceeds entity limit");
+		Json entities = Json::array();
+		for (auto entity : scene.GetEntities())
+		{
+			for (auto type : scene.GetComponentTypes(entity))
+				if (type != typeid(TagComponent) && type != typeid(TransformComponent) &&
+					type != typeid(CameraComponent))
+					throw std::invalid_argument("Scene contains a component without a serialization codec");
+			Json components = Json::object();
+			if (scene.HasComponent<TagComponent>(entity))
+				components["Tag"] = {{"name", scene.GetComponent<TagComponent>(entity).Tag}};
+			if (scene.HasComponent<TransformComponent>(entity))
+			{
+				const auto& transform = scene.GetComponent<TransformComponent>(entity);
+				transform.GetMatrix();
+				components["Transform"] = {{"position", Vector(transform.Position)},
+										   {"scale", Vector(transform.Scale)},
+										   {"rotation", Json::array({transform.Rotation.w, transform.Rotation.x,
+																	 transform.Rotation.y, transform.Rotation.z})}};
+			}
+			if (scene.HasComponent<CameraComponent>(entity))
+			{
+				const auto& camera = scene.GetComponent<CameraComponent>(entity);
+				camera.GetProjection(1.0f);
+				components["Camera"] = {
+					{"verticalFov", camera.VerticalFovRadians}, {"near", camera.NearClip}, {"far", camera.FarClip}};
+			}
+			entities.push_back({{"id", scene.GetUUID(entity).ToString()}, {"components", std::move(components)}});
+		}
+		Json root = {{"format", "aster.scene"}, {"version", 1}, {"entities", std::move(entities)}};
+		auto result = root.dump(2) + "\n";
+		if (result.size() > MaxDocumentBytes)
+			throw std::invalid_argument("Scene document exceeds size limit");
+		return result;
+	}
+
+	std::unique_ptr<Scene> SceneSerializer::Deserialize(std::string_view document)
+	{
+		if (document.size() > MaxDocumentBytes)
+			throw std::invalid_argument("Scene document exceeds size limit");
+		try
+		{
+			std::vector<std::unordered_set<std::string>> keys;
+			auto callback = [&keys](int depth, Json::parse_event_t event, Json& value)
+			{
+				if (depth > 64)
+					throw std::invalid_argument("Scene document exceeds nesting limit");
+				if (event == Json::parse_event_t::object_start)
+					keys.emplace_back();
+				else if (event == Json::parse_event_t::object_end)
+					keys.pop_back();
+				else if (event == Json::parse_event_t::key && !keys.back().insert(value.get<std::string>()).second)
+					throw std::invalid_argument("Scene document contains duplicate object keys");
+				return true;
+			};
+			auto root = Json::parse(document.begin(), document.end(), callback);
+			Fields(root, {"format", "version", "entities"});
+			if (root.at("format") != "aster.scene" || !root.at("version").is_number_integer() ||
+				root.at("version") != 1)
+				throw std::invalid_argument("Unsupported scene format or version");
+			const auto& entities = root.at("entities");
+			if (!entities.is_array() || entities.size() > MaxEntities)
+				throw std::invalid_argument("Invalid entity array or count");
+			auto scene = std::make_unique<Scene>();
+			for (const auto& record : entities)
+			{
+				Fields(record, {"id", "components"});
+				auto id = UUID::Parse(record.at("id").get<std::string>());
+				const auto& components = record.at("components");
+				if (!components.is_object())
+					throw std::invalid_argument("Entity components must be an object");
+				auto entity = scene->CreateEntityWithUUID(id);
+				if (!components.contains("Tag"))
+					scene->RemoveComponent<TagComponent>(entity);
+				for (auto position = components.begin(); position != components.end(); ++position)
+				{
+					const auto& component = position.value();
+					if (position.key() == "Tag")
+					{
+						Fields(component, {"name"});
+						scene->GetComponent<TagComponent>(entity).Tag = component.at("name").get<std::string>();
+					}
+					else if (position.key() == "Transform")
+					{
+						Fields(component, {"position", "rotation", "scale"});
+						TransformComponent transform;
+						transform.Position = Vector(component.at("position"));
+						transform.Scale = Vector(component.at("scale"));
+						const auto& rotation = component.at("rotation");
+						if (!rotation.is_array() || rotation.size() != 4)
+							throw std::invalid_argument("Expected a four-element quaternion");
+						transform.Rotation = glm::quat(Number(rotation[0]), Number(rotation[1]), Number(rotation[2]),
+													   Number(rotation[3]));
+						transform.GetMatrix();
+						scene->AddComponent<TransformComponent>(entity, transform);
+					}
+					else if (position.key() == "Camera")
+					{
+						Fields(component, {"verticalFov", "near", "far"});
+						CameraComponent camera{Number(component.at("verticalFov")), Number(component.at("near")),
+											   Number(component.at("far"))};
+						camera.GetProjection(1.0f);
+						scene->AddComponent<CameraComponent>(entity, camera);
+					}
+					else
+						throw std::invalid_argument("Unknown scene component: " + position.key());
+				}
+			}
+			return scene;
+		}
+		catch (const Json::exception& error)
+		{
+			throw std::invalid_argument(std::string("Invalid scene JSON: ") + error.what());
+		}
+	}
+
+}

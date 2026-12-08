@@ -41,9 +41,22 @@ is a test failure, not silently skipped. CI compiles graphics on all platforms
 and uses Mesa software Vulkan plus Khronos validation on Linux. macOS runtime
 validation still requires a MoltenVK-capable environment.
 
-No mesh renderer, GUI editor, physics, audio, Lua binding, serialization, or export
+No mesh renderer, GUI editor, physics, audio, Lua binding, or export
 pipeline is implemented yet. The validation scene exercises tag, transform, and
 camera components; it contains no mesh component.
+
+## Scene persistence
+
+Entities have immutable persistent UUID metadata in addition to their opaque
+process-local handles. `GetUUID`/`FindEntity` map between them; loading or restoring
+a UUID never revives an old handle. UUIDs are random version 4 identifiers, not
+security tokens. Duplicate UUIDs are rejected within a scene.
+
+Versioned JSON serialization covers tag, transform and camera components. Loading
+constructs an isolated owned scene before callers replace their current scene.
+Unknown components/fields, invalid numbers, duplicate JSON keys/IDs and unsupported
+versions are rejected. Saving unregistered component types fails to prevent data
+loss. See `docs/SceneFormat.md` for the schema and input bounds.
 
 ## Scene contracts
 

@@ -29,15 +29,18 @@ if(ASTER_ENABLE_SANITIZERS)
 endif()
 
 add_library(Aster STATIC
+    Aster/src/Aster/Core/UUID.cpp
     Aster/src/Aster/Scene/Scene.cpp
     Aster/src/Aster/Scene/TransformComponent.cpp
     Aster/src/Aster/Scene/CameraComponent.cpp
+    Aster/src/Aster/Scene/SceneSerializer.cpp
 )
 add_library(Aster::Aster ALIAS Aster)
 target_include_directories(Aster PUBLIC Aster/src)
 target_compile_features(Aster PUBLIC cxx_std_20)
 target_link_libraries(Aster PUBLIC glm::glm)
 target_link_libraries(Aster PRIVATE AsterBuildOptions)
+target_link_libraries(Aster PRIVATE nlohmann_json::nlohmann_json)
 set_target_properties(Aster PROPERTIES CXX_EXTENSIONS OFF)
 
 add_executable(AsterSceneCheck Tests/ValidationScene.cpp)
