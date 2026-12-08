@@ -104,6 +104,22 @@ GPU CI and the remaining platform jobs were still pending when this entry was ma
   test exposed an invalid resting texture state, which was fixed and retested.
   GLFW's Vulkan declarations are explicitly enabled so include sorting is safe.
 
+## Viewport picking
+
+Picking tests cover nearest depth, camera near/far rejection, top-left image
+coordinates, triangle misses inside world bounds, mirrored/nonuniform/singular
+transforms, front/back/double-sided faces, stable equal-depth selection and invalid
+inputs. The Release editor was visually checked by clicking both example meshes
+and empty space; hierarchy selection, inspector contents and gizmos followed.
+Windows Debug and Release builds passed all 36 CTest entries, including both GPU
+tests. Both editor configurations passed the window/resize smoke. Formatting and
+whitespace checks passed. A hover regression ensures a hidden gizmo cannot block
+later viewport selection; the adapter uses ImGuizmo's current-operation hover
+query rather than its previous-frame aggregate.
+
+The complete CI workflow at `7914328` passed, including all platform CPU builds,
+sanitizers, graphics compilation and Linux Khronos-validated runtime/editor checks.
+
 ## Translation gizmos and grouped history
 
 The Windows editor was visually checked with real X/Y-axis drags, one-step undo,

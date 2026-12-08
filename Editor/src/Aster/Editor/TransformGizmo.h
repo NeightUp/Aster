@@ -18,10 +18,15 @@ namespace Aster
 		{
 			return !m_EntityID.empty();
 		}
+		bool IsHovered() const
+		{
+			return m_Hovered;
+		}
 
 	private:
 		std::string m_EntityID;
 		bool m_Drawn = false;
+		bool m_Hovered = false;
 		bool m_WaitForRelease = false;
 	};
 }

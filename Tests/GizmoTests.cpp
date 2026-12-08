@@ -67,7 +67,7 @@ int main(int argc, char** argv)
 		auto framebuffer = device->createFramebuffer(nvrhi::FramebufferDesc().addColorAttachment(image));
 		if (!framebuffer)
 			throw std::runtime_error("Cannot allocate gesture test framebuffer");
-		auto frame = [&](float x, float y, bool down, bool escape = false)
+		auto frame = [&](float x, float y, bool down, bool escape = false, bool showSelection = true)
 		{
 			io.AddMousePosEvent(x, y);
 			io.AddMouseButtonEvent(ImGuiMouseButton_Left, down);
@@ -78,7 +78,8 @@ int main(int argc, char** argv)
 			ImGui::SetNextWindowSize({512, 512});
 			ImGui::Begin("Canvas", nullptr,
 						 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
-			gizmo.Draw(document, selection, viewport, {0, 0}, {512, 512});
+			gizmo.Draw(document, showSelection ? std::string_view(selection) : std::string_view{}, viewport, {0, 0},
+					   {512, 512});
 			ImGui::End();
 			gizmo.EndFrame(document);
 			ImGui::Render();
@@ -116,6 +117,11 @@ int main(int argc, char** argv)
 		Check(document.Save() == baseline && !document.IsTransactionActive());
 		frame(340, 256, false);
 		Check(document.CanRedo() && document.Redo() && document.Save() == moved);
+		Check(document.Undo());
+		frame(280, 256, false);
+		Check(gizmo.IsHovered());
+		frame(280, 256, false, false, false);
+		Check(!gizmo.IsHovered());
 		Check(context.GetErrorCount() == 0);
 		std::cout << "Gizmo drag, grouped undo, signed transforms, Escape cancellation and redo preservation passed\n";
 		return 0;

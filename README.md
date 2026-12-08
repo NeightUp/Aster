@@ -46,8 +46,8 @@ Enter and share validated transactions and undo/redo with the agent tool. Run
 `./build/debug/AsterEditor.exe --smoke` for its UI pixel, history and resize checks.
 Open a renderable project with `--project Examples/Graphics.asterproject`; see
 `docs/Projects.md` for the manifest, save behavior and viewport controls. Select an
-entity to use its translation gizmo; each drag is one undo step. Viewport picking
-remains under development.
+entity in the hierarchy or viewport to use its translation gizmo; each drag is one
+undo step.
 
 `AsterRuntime` opens a Vulkan 1.3 window with an optional textured material preview:
 

@@ -52,5 +52,11 @@ gesture and preserves redo history. Other scene edits, project opening and savin
 are disabled until the drag finishes. Rotation and signed scale are preserved;
 their inspector fields remain available outside a drag.
 
-Layout persistence, viewport picking, project creation UI, asset browser
+Click a mesh in Viewport to select it, or click empty space to clear selection.
+Gizmo handles take priority over picking. Selection uses triangle geometry and
+respects depth, camera clipping, culling and mirrored transforms. Alpha-mask
+texel holes are not sampled. Picking rejects queries that exceed three million
+triangle tests rather than returning a partial result.
+
+Layout persistence, project creation UI, asset browser
 and export remain pending.

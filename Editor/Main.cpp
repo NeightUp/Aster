@@ -362,6 +362,7 @@ int main(int argc, char** argv)
 									 static_cast<uint32_t>(std::clamp(available.y * scale.y, 1.0f, 4096.0f)));
 				ImGui::Image(sceneViewport.GetImage(), available);
 				const bool imageHovered = ImGui::IsItemHovered();
+				const auto imageStart = ImGui::GetItemRectMin();
 				try
 				{
 					gizmo.Draw(document, selection, sceneViewport, ImGui::GetItemRectMin(), available);
@@ -370,6 +371,21 @@ int main(int argc, char** argv)
 				{
 					gizmo.Cancel(document);
 					status = error.what();
+				}
+				if (imageHovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !gizmo.IsActive() &&
+					!gizmo.IsHovered())
+				{
+					const auto mouse = ImGui::GetMousePos();
+					try
+					{
+						const auto picked = sceneViewport.Pick(
+							{(mouse.x - imageStart.x) / available.x, (mouse.y - imageStart.y) / available.y});
+						selection = picked ? picked->ToString() : "";
+					}
+					catch (const std::exception& error)
+					{
+						status = error.what();
+					}
 				}
 				if (imageHovered && !gizmo.IsActive())
 				{

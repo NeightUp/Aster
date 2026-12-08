@@ -11,6 +11,7 @@ namespace Aster
 		if (IsActive() && document.IsTransactionActive())
 			document.CancelTransaction();
 		m_EntityID.clear();
+		m_Hovered = false;
 		m_WaitForRelease = ImGui::IsMouseDown(ImGuiMouseButton_Left);
 		ImGuizmo::Enable(false);
 	}
@@ -19,6 +20,7 @@ namespace Aster
 	{
 		ImGuizmo::BeginFrame();
 		m_Drawn = false;
+		m_Hovered = false;
 		if (IsActive() && !document.IsTransactionActive())
 			Cancel(document);
 		if (!ImGui::IsMouseDown(ImGuiMouseButton_Left))
@@ -55,6 +57,7 @@ namespace Aster
 		ImGuizmo::Enable(true);
 		const bool changed = ImGuizmo::Manipulate(glm::value_ptr(view), glm::value_ptr(projection), ImGuizmo::TRANSLATE,
 												  ImGuizmo::WORLD, glm::value_ptr(world));
+		m_Hovered = ImGuizmo::IsOver(ImGuizmo::TRANSLATE);
 		if (ImGuizmo::IsUsing() && !IsActive())
 		{
 			m_EntityID = selection;

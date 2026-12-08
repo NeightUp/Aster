@@ -43,6 +43,7 @@ namespace Aster
 		glm::mat4 GetViewProjection() const;
 		glm::mat4 GetView() const;
 		glm::mat4 GetProjection() const;
+		std::optional<UUID> Pick(glm::vec2 coordinates) const;
 
 	private:
 		glm::vec3 GetEye() const;

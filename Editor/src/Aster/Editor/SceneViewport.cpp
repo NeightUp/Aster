@@ -1,4 +1,5 @@
 #include "Aster/Editor/SceneViewport.h"
+#include "Aster/Editor/ScenePicking.h"
 #include "Aster/Scene/CameraComponent.h"
 #include <algorithm>
 #include <cmath>
@@ -6,6 +7,10 @@
 
 namespace Aster
 {
+	std::optional<UUID> SceneViewport::Pick(glm::vec2 coordinates) const
+	{
+		return PickSceneMesh(m_Meshes, GetViewProjection(), coordinates);
+	}
 	SceneViewport::~SceneViewport()
 	{
 		if (m_Color)

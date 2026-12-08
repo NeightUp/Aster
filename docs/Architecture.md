@@ -85,7 +85,11 @@ frame-all, explicit asset reload, mirrored transforms and shared GPU assets.
 The selected entity has a world-space translation gizmo, with one undo entry per
 drag and Escape cancellation. Rotation and signed scale remain unchanged during
 translation. Pinned ImGuizmo and the `AsterEditorUI` library are editor-only.
-Persistent layouts, viewport picking and full component authoring remain
+Viewport clicks select the nearest triangle within the camera clip range and
+clear selection on empty space. Picking accounts for face culling and mirrored
+transforms; alpha-mask texel holes are not sampled. Queries are bounded to three
+million triangles, with world bounds used for rejection and nearest-first pruning.
+Persistent layouts and full component authoring remain
 pending; this is not the finished editor.
 `AsterEditor --smoke` exercises rendering, document history and window resize.
 
