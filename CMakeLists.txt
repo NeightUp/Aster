@@ -51,7 +51,7 @@ add_library(AsterEditorCore STATIC Editor/src/Aster/Editor/SceneDocument.cpp)
 target_include_directories(AsterEditorCore PUBLIC Editor/src)
 target_link_libraries(AsterEditorCore PUBLIC Aster::Aster PRIVATE AsterBuildOptions nlohmann_json::nlohmann_json)
 set_target_properties(AsterEditorCore PROPERTIES CXX_EXTENSIONS OFF)
-add_executable(AsterSceneTool Tools/SceneTool.cpp)
+add_executable(AsterSceneTool tools/SceneTool.cpp)
 target_link_libraries(AsterSceneTool PRIVATE AsterEditorCore AsterBuildOptions nlohmann_json::nlohmann_json)
 set_target_properties(AsterSceneTool PROPERTIES CXX_EXTENSIONS OFF)
 
