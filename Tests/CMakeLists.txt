@@ -54,6 +54,12 @@ add_test(NAME Tool.ApplyCommands COMMAND AsterSceneTool apply ${PROJECT_SOURCE_D
 add_test(NAME Tool.RejectMissingInput COMMAND AsterSceneTool validate ${PROJECT_SOURCE_DIR}/Examples/DoesNotExist.aster.json)
 set_tests_properties(Tool.RejectMissingInput PROPERTIES WILL_FAIL TRUE)
 
+add_executable(AsterEnvironmentTests EnvironmentTests.cpp)
+target_link_libraries(AsterEnvironmentTests PRIVATE Aster::Aster AsterBuildOptions)
+set_target_properties(AsterEnvironmentTests PROPERTIES CXX_EXTENSIONS OFF)
+add_test(NAME Assets.EnvironmentLighting COMMAND AsterEnvironmentTests)
+set_tests_properties(Assets.EnvironmentLighting PROPERTIES TIMEOUT 30)
+
 add_executable(AsterTangentTests TangentTests.cpp)
 target_link_libraries(AsterTangentTests PRIVATE Aster::Aster AsterBuildOptions)
 set_target_properties(AsterTangentTests PROPERTIES CXX_EXTENSIONS OFF)

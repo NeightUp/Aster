@@ -124,6 +124,10 @@ Material-map sampling and the HDR/display pass are implemented; IBL, shadows and
 SSAO remain pending.
 See `docs/Assets.md`.
 
+`EnvironmentMap` owns HDR radiance, samples lat-long images and prepares diffuse
+SH coefficients with exact spherical-texel integration. It is CPU preparation,
+not yet scene/GPU environment lighting; see `docs/EnvironmentLighting.md`.
+
 ## Scene contracts
 
 `Scene` owns all entities and components and is neither copyable nor movable.

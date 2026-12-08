@@ -1,5 +1,20 @@
 # Validation record
 
+## HDR environment preparation — 2026-12-08
+
+Windows Debug and Release pass 41/41 CTest entries, including the existing GPU,
+gizmo and live editor checks. New CPU tests preserve constant radiance/diffuse
+energy at 1x1, even and odd resolutions, reproduce exact hemispherical Lambert
+response and independent quarter-sphere coefficients, and check cardinal/polar
+orientation, seam filtering and invalid values/shapes. This is CPU preparation;
+it does not yet establish GPU environment lighting.
+
+The material (`2bab4e9`) and HDR (`b6b3524`) CI runs passed all Windows, Linux,
+sanitizer and strict Linux graphics checks. Each workflow had cancelled macOS
+jobs and therefore was not fully green. The preceding tangent workflow
+(`d4755ea`) completed successfully on all jobs. Local formatting/whitespace
+checks pass. macOS GPU runtime and local Unix sanitizer limitations remain.
+
 ## HDR scene pass and glTF material maps — 2026-12-08
 
 Windows Debug and Release pass all 40 CTest entries on GTX 1660 SUPER, including
