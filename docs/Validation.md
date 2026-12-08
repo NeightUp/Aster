@@ -104,6 +104,29 @@ GPU CI and the remaining platform jobs were still pending when this entry was ma
   test exposed an invalid resting texture state, which was fixed and retested.
   GLFW's Vulkan declarations are explicitly enabled so include sorting is safe.
 
+## Translation gizmos and grouped history
+
+The Windows editor was visually checked with real X/Y-axis drags, one-step undo,
+restored saved-state indicators and a mirrored instance retaining its negative
+scale. The GPU-enabled deterministic gesture test additionally drives ImGui input
+through drag/release, Escape cancellation while held, release suppression after
+cancellation and redo preservation. It verifies rotation and signed scale remain
+unchanged and renders each frame through NVRHI without a desktop window.
+
+Document tests cover 80 validated previews collapsing into one undo entry, no-op
+gestures, cancellation, failed previews, nested-transaction rejection and blocked
+load/undo/redo. Project tests reject open/save during an active gesture.
+Windows Debug and Release builds passed all 35 CTest entries, including GPU
+readback and deterministic gizmo gestures. Both editor configurations passed the
+window/resize smoke. Formatting and whitespace checks passed. Review covered
+transaction exception safety, reference invalidation, gesture cancellation,
+mirrored/singular transform handling and editor-only dependency isolation.
+
+CI at `31bb670` passed Linux Khronos-validated GPU readback, presentation/resize
+and editor smoke, all three graphics builds, sanitizers and all CPU jobs except
+a cancelled macOS Debug job. The complete workflow therefore was not green.
+Newer viewport/gizmo CI results remain pending.
+
 ## Scene viewport and asset ownership
 
 The viewport increment adds CPU checks for immutable shared assets, entity UUID

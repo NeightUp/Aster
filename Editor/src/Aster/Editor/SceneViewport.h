@@ -41,6 +41,8 @@ namespace Aster
 			return m_Meshes.size();
 		}
 		glm::mat4 GetViewProjection() const;
+		glm::mat4 GetView() const;
+		glm::mat4 GetProjection() const;
 
 	private:
 		glm::vec3 GetEye() const;

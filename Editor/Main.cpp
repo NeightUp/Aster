@@ -2,6 +2,7 @@
 #include "Aster/Editor/ProjectDocument.h"
 #include "Aster/Editor/SceneDocument.h"
 #include "Aster/Editor/SceneViewport.h"
+#include "Aster/Editor/TransformGizmo.h"
 #include "Aster/Platform/Window.h"
 #include "Aster/Renderer/VulkanContext.h"
 #include <algorithm>
@@ -68,6 +69,7 @@ int main(int argc, char** argv)
 		GuiSession session(window.GetNativeHandle());
 		Aster::GuiRenderer renderer(graphics.GetRHIDevice());
 		Aster::SceneViewport sceneViewport(graphics.GetRHIDevice(), renderer);
+		Aster::TransformGizmo gizmo;
 		std::string renderedSnapshot;
 		std::string viewportError;
 		std::filesystem::path renderedRoot;
@@ -109,12 +111,15 @@ int main(int argc, char** argv)
 		{
 			window.PollEvents();
 			const bool closeRequested = window.ShouldClose();
+			if (closeRequested && gizmo.IsActive())
+				gizmo.Cancel(document);
 			if (closeRequested && !project.IsModified())
 				break;
 			if (closeRequested)
 				window.SetShouldClose(false);
 			ImGui_ImplGlfw_NewFrame();
 			ImGui::NewFrame();
+			gizmo.BeginFrame(document);
 			if (closeRequested)
 				ImGui::OpenPopup("Close without saving?");
 			if (ImGui::BeginPopupModal("Close without saving?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
@@ -142,6 +147,7 @@ int main(int argc, char** argv)
 			};
 			place(0, 0, 1, 0.25f);
 			ImGui::Begin("Scene");
+			ImGui::BeginDisabled(document.IsTransactionActive());
 			ImGui::TextUnformatted("Aster scene document");
 			ImGui::Text("Project: %s%s", project.IsOpen() ? project.GetName().c_str() : "Untitled",
 						project.IsModified() ? " *" : "");
@@ -215,10 +221,12 @@ int main(int argc, char** argv)
 			ImGui::Text("Entities: %zu", document.GetScene().GetEntities().size());
 			if (ImGui::Button("Add entity"))
 				addEntity();
+			ImGui::EndDisabled();
 			ImGui::End();
 			auto snapshot = nlohmann::json::parse(document.Save());
 			place(0, 0.25f, 0.25f, 0.55f);
 			ImGui::Begin("Hierarchy");
+			ImGui::BeginDisabled(document.IsTransactionActive());
 			for (const auto& entity : snapshot["entities"])
 			{
 				const auto id = entity["id"].get<std::string>();
@@ -228,9 +236,11 @@ int main(int argc, char** argv)
 				if (ImGui::Selectable((name + "##" + id).c_str(), selection == id))
 					selection = id;
 			}
+			ImGui::EndDisabled();
 			ImGui::End();
 			place(0.7f, 0.25f, 0.3f, 0.55f);
 			ImGui::Begin("Inspector");
+			ImGui::BeginDisabled(document.IsTransactionActive());
 			for (size_t index = 0; index < snapshot["entities"].size(); ++index)
 			{
 				const auto& entity = snapshot["entities"][index];
@@ -302,11 +312,13 @@ int main(int argc, char** argv)
 				}
 				break;
 			}
+			ImGui::EndDisabled();
 			ImGui::End();
 			place(0.25f, 0.25f, 0.45f, 0.55f);
 			ImGui::Begin("Viewport");
 			const auto currentSnapshot = document.Save();
 			const auto currentRoot = project.IsOpen() ? project.GetRoot() : std::filesystem::current_path();
+			ImGui::BeginDisabled(gizmo.IsActive());
 			if (ImGui::Button("Reload assets"))
 			{
 				sceneViewport.ReloadAssets();
@@ -340,7 +352,8 @@ int main(int argc, char** argv)
 					status = error.what();
 				}
 			}
-			ImGui::TextUnformatted("Right drag: orbit | Middle drag: pan | Wheel: zoom");
+			ImGui::EndDisabled();
+			ImGui::TextUnformatted("Right: orbit | Middle: pan | Wheel: zoom | Esc: cancel drag");
 			const auto available = ImGui::GetContentRegionAvail();
 			if (available.x >= 1 && available.y >= 1)
 			{
@@ -348,7 +361,17 @@ int main(int argc, char** argv)
 				sceneViewport.Resize(static_cast<uint32_t>(std::clamp(available.x * scale.x, 1.0f, 4096.0f)),
 									 static_cast<uint32_t>(std::clamp(available.y * scale.y, 1.0f, 4096.0f)));
 				ImGui::Image(sceneViewport.GetImage(), available);
-				if (ImGui::IsItemHovered())
+				const bool imageHovered = ImGui::IsItemHovered();
+				try
+				{
+					gizmo.Draw(document, selection, sceneViewport, ImGui::GetItemRectMin(), available);
+				}
+				catch (const std::exception& error)
+				{
+					gizmo.Cancel(document);
+					status = error.what();
+				}
+				if (imageHovered && !gizmo.IsActive())
 				{
 					const auto& io = ImGui::GetIO();
 					const glm::vec2 delta{io.MouseDelta.x, io.MouseDelta.y};
@@ -370,6 +393,7 @@ int main(int argc, char** argv)
 			ImGui::TextUnformatted(graphics.GetDeviceName().c_str());
 			ImGui::TextUnformatted(status.c_str());
 			ImGui::End();
+			gizmo.EndFrame(document);
 			ImGui::Render();
 			graphics.Present({0.035f, 0.04f, 0.055f, 1},
 							 [&](auto* commands, auto* framebuffer)

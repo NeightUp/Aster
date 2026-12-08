@@ -82,7 +82,10 @@ commit on Enter. Versioned project loading, root-confined asset resolution and
 atomic scene saving with external-edit detection are implemented; see
 `docs/Projects.md`. A dedicated color/depth scene viewport supports orbit/pan/zoom,
 frame-all, explicit asset reload, mirrored transforms and shared GPU assets.
-Persistent layouts, viewport picking/gizmos and full component authoring remain
+The selected entity has a world-space translation gizmo, with one undo entry per
+drag and Escape cancellation. Rotation and signed scale remain unchanged during
+translation. Pinned ImGuizmo and the `AsterEditorUI` library are editor-only.
+Persistent layouts, viewport picking and full component authoring remain
 pending; this is not the finished editor.
 `AsterEditor --smoke` exercises rendering, document history and window resize.
 

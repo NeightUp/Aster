@@ -26,7 +26,7 @@ Use `test` operations on UUIDs or expected values before indexed edits to detect
 stale scene snapshots. See `Examples/RenameCamera.commands.json` for a full packet.
 
 `SceneDocument` in the separate `AsterEditorCore` library is the shared mutation
-model for agents and the future GUI. It validates an entire batch in an isolated
+model for agents and the GUI. It validates an entire batch in an isolated
 scene before replacing the active scene. A malformed command, failed precondition,
 or invalid resulting scene leaves the current scene and history unchanged.
 
@@ -38,5 +38,13 @@ runtime Entity handles; store selection as UUID and resolve it from `GetScene()`
 after each change. This correctness-first document model will be profiled before
 introducing more granular history or incremental scene mutation.
 
-This is the editor's headless model and CLI, not a GUI editor. Viewport rendering,
-selection, inspectors, gizmos, project files and export remain under development.
+`BeginTransaction` groups validated `Apply` updates into a preview gesture.
+`CommitTransaction` creates one undo entry if the final scene differs from the
+baseline; `CancelTransaction` restores the baseline and preserves redo. No-op
+gestures also preserve redo. Nested transactions, Load, Undo, Redo and project
+open/save are rejected during an active gesture. The baseline adds at most one
+scene snapshot (16 MiB) beyond the history budget. Preview updates and cancellation
+invalidate scene references and runtime handles just like ordinary edits.
+
+The standalone GUI uses the same model for inspector edits and translation gizmos.
+The CLI remains file-based; live editor IPC and game export remain pending.

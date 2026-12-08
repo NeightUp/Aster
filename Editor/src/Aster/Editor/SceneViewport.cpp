@@ -71,12 +71,22 @@ namespace Aster
 
 	glm::mat4 SceneViewport::GetViewProjection() const
 	{
+		return GetProjection() * GetView();
+	}
+
+	glm::mat4 SceneViewport::GetView() const
+	{
+		return glm::lookAtRH(GetEye(), m_Center, glm::vec3(0, 1, 0));
+	}
+
+	glm::mat4 SceneViewport::GetProjection() const
+	{
 		CameraComponent camera;
 		camera.NearClip = std::max(m_Distance * 0.001f, 0.00001f);
 		camera.FarClip = std::max(m_Distance * 100, 100.0f);
 		const float aspect =
 			m_Color ? static_cast<float>(m_Color->getDesc().width) / static_cast<float>(m_Color->getDesc().height) : 1;
-		return camera.GetProjection(aspect) * glm::lookAtRH(GetEye(), m_Center, glm::vec3(0, 1, 0));
+		return camera.GetProjection(aspect);
 	}
 
 	void SceneViewport::FrameAll()

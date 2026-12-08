@@ -2,6 +2,7 @@
 
 #include "Aster/Scene/SceneSerializer.h"
 
+#include <optional>
 #include <vector>
 
 namespace Aster
@@ -21,6 +22,15 @@ namespace Aster
 		bool Apply(std::string_view commands);
 		bool Undo();
 		bool Redo();
+		// Validated Apply calls inside a gesture update the preview but create one
+		// history entry on commit. Cancel restores the baseline and preserves redo.
+		void BeginTransaction();
+		bool CommitTransaction();
+		bool CancelTransaction();
+		bool IsTransactionActive() const
+		{
+			return m_TransactionStart.has_value();
+		}
 		bool CanUndo() const
 		{
 			return !m_Undo.empty();
@@ -35,6 +45,7 @@ namespace Aster
 		std::unique_ptr<Scene> m_Scene;
 		std::vector<std::string> m_Undo;
 		std::vector<std::string> m_Redo;
+		std::optional<std::string> m_TransactionStart;
 	};
 
 }

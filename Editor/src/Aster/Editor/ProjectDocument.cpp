@@ -73,6 +73,8 @@ namespace Aster
 
 	void ProjectDocument::Open(const std::filesystem::path& projectFile)
 	{
+		if (m_Document.IsTransactionActive())
+			throw std::logic_error("Finish the scene transaction before opening a project");
 		try
 		{
 			auto canonicalFile = std::filesystem::canonical(projectFile);
@@ -121,6 +123,8 @@ namespace Aster
 
 	void ProjectDocument::SaveScene()
 	{
+		if (m_Document.IsTransactionActive())
+			throw std::logic_error("Finish the scene transaction before saving");
 		if (!IsOpen())
 			throw std::logic_error("No project is open");
 		if (ResolveAsset(m_ScenePath) != m_SceneFile ||

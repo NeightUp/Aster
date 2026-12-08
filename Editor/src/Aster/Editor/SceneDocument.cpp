@@ -16,6 +16,8 @@ namespace Aster
 
 	void SceneDocument::Load(std::string_view document)
 	{
+		if (IsTransactionActive())
+			throw std::logic_error("Finish the active scene transaction before loading");
 		auto next = SceneSerializer::Deserialize(document);
 		m_Scene = std::move(next);
 		m_Undo.clear();
@@ -38,8 +40,11 @@ namespace Aster
 			auto next = SceneSerializer::Deserialize(patched.dump());
 			if (SceneSerializer::Serialize(*next) == previous)
 				return false;
-			m_Undo.push_back(std::move(previous));
-			m_Redo.clear();
+			if (!IsTransactionActive())
+			{
+				m_Undo.push_back(std::move(previous));
+				m_Redo.clear();
+			}
 			m_Scene = std::move(next);
 			TrimHistory();
 			return true;
@@ -52,6 +57,8 @@ namespace Aster
 
 	bool SceneDocument::Undo()
 	{
+		if (IsTransactionActive())
+			throw std::logic_error("Finish the active scene transaction before undo");
 		if (!CanUndo())
 			return false;
 		auto next = SceneSerializer::Deserialize(m_Undo.back());
@@ -64,6 +71,8 @@ namespace Aster
 
 	bool SceneDocument::Redo()
 	{
+		if (IsTransactionActive())
+			throw std::logic_error("Finish the active scene transaction before redo");
 		if (!CanRedo())
 			return false;
 		auto next = SceneSerializer::Deserialize(m_Redo.back());
@@ -71,6 +80,38 @@ namespace Aster
 		m_Redo.pop_back();
 		m_Scene = std::move(next);
 		TrimHistory();
+		return true;
+	}
+
+	void SceneDocument::BeginTransaction()
+	{
+		if (IsTransactionActive())
+			throw std::logic_error("A scene transaction is already active");
+		m_TransactionStart = Save();
+	}
+
+	bool SceneDocument::CommitTransaction()
+	{
+		if (!IsTransactionActive())
+			return false;
+		const bool changed = Save() != *m_TransactionStart;
+		if (changed)
+		{
+			m_Undo.push_back(*m_TransactionStart);
+			m_Redo.clear();
+		}
+		m_TransactionStart.reset();
+		TrimHistory();
+		return changed;
+	}
+
+	bool SceneDocument::CancelTransaction()
+	{
+		if (!IsTransactionActive())
+			return false;
+		auto restored = SceneSerializer::Deserialize(*m_TransactionStart);
+		m_Scene = std::move(restored);
+		m_TransactionStart.reset();
 		return true;
 	}
 

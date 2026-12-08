@@ -106,6 +106,47 @@ int main()
 		Check(redos == 64);
 		current = document.GetScene().FindEntity(id);
 		Check(document.GetScene().GetComponent<Aster::TagComponent>(current).Tag == "70");
+		document.Load(original);
+		Check(!document.CommitTransaction() && !document.CancelTransaction());
+		document.BeginTransaction();
+		for (int index = 0; index < 80; ++index)
+			document.Apply(Rename("Gesture" + std::to_string(index)));
+		Check(document.IsTransactionActive() && !document.CanUndo());
+		Check(document.CommitTransaction() && !document.IsTransactionActive());
+		const auto gesture = document.Save();
+		Check(document.Undo() && document.Save() == original && !document.CanUndo());
+		Check(document.Redo() && document.Save() == gesture);
+		Check(document.Undo());
+		document.BeginTransaction();
+		document.Apply(Rename("Preview"));
+		Reject([&] { document.Apply(invalidBatch); });
+		Check(document.Save() != original && document.IsTransactionActive());
+		Check(document.CancelTransaction() && document.Save() == original && document.CanRedo());
+		Check(document.Redo() && document.Save() == gesture);
+		Check(document.Undo());
+		document.BeginTransaction();
+		document.Apply(Rename("Temporary"));
+		document.Apply(Rename("Original"));
+		Check(!document.CommitTransaction() && document.CanRedo());
+		document.BeginTransaction();
+		auto rejectsDuringTransaction = [&](auto&& function)
+		{
+			bool rejected = false;
+			try
+			{
+				function();
+			}
+			catch (const std::logic_error&)
+			{
+				rejected = true;
+			}
+			Check(rejected && document.IsTransactionActive());
+		};
+		rejectsDuringTransaction([&] { document.BeginTransaction(); });
+		rejectsDuringTransaction([&] { document.Undo(); });
+		rejectsDuringTransaction([&] { document.Redo(); });
+		rejectsDuringTransaction([&] { document.Load(original); });
+		Check(document.CancelTransaction());
 		std::cout << "Atomic scene commands, UUID selection, undo/redo, branch history and history limits passed\n";
 		return 0;
 	}

@@ -46,5 +46,11 @@ files. Missing/unsupported assets clear the drawn scene and report the error;
 they do not silently retain an old rendering. Mesh indices address raw glTF
 meshes before glTF node transforms. Instances share immutable CPU and GPU assets.
 
-Layout persistence, viewport picking/gizmos, project creation UI, asset browser
+Select an entity in Hierarchy to show its translation gizmo. Drag an axis or plane
+to move it; release commits one undo step. Escape during a drag cancels the whole
+gesture and preserves redo history. Other scene edits, project opening and saving
+are disabled until the drag finishes. Rotation and signed scale are preserved;
+their inspector fields remain available outside a drag.
+
+Layout persistence, viewport picking, project creation UI, asset browser
 and export remain pending.

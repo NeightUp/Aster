@@ -59,6 +59,10 @@ int main(int argc, char** argv)
 		project.Open(root / "Test.asterproject");
 		Check(project.IsOpen() && !project.IsModified() && project.GetName() == "Test");
 		Check(project.GetRoot() == std::filesystem::canonical(root));
+		project.GetDocument().BeginTransaction();
+		Reject([&] { project.SaveScene(); });
+		Reject([&] { project.Open(root / "Test.asterproject"); });
+		Check(project.GetDocument().CancelTransaction() && !project.IsModified());
 		Check(project.ResolveAsset("Scenes/Main.json") == std::filesystem::canonical(root / "Scenes/Main.json"));
 		auto& document = project.GetDocument();
 		const auto command =
