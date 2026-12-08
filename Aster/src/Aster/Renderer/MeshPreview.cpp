@@ -39,7 +39,7 @@ namespace Aster
 		static_assert(std::is_standard_layout_v<MeshVertex>);
 	}
 
-	MeshPreview::MeshPreview(nvrhi::IDevice* device, const ModelAsset& model) : m_Device(device)
+	MeshPreview::MeshPreview(nvrhi::IDevice* device, const ModelAsset& model, bool useAssetHierarchy) : m_Device(device)
 	{
 		if (!device)
 			throw std::invalid_argument("Mesh preview requires a device");
@@ -149,7 +149,7 @@ namespace Aster
 		for (const auto& sampler : m_Samplers)
 			if (!sampler)
 				throw std::runtime_error("Preview sampler creation failed");
-		std::vector<size_t> meshOffsets;
+		auto& meshOffsets = m_MeshOffsets;
 		size_t vertexBudget = 0, indexBudget = 0;
 		for (const auto& mesh : model.Meshes)
 		{
@@ -238,6 +238,7 @@ namespace Aster
 				m_Primitives.push_back(std::move(primitive));
 			}
 		}
+		meshOffsets.push_back(m_Primitives.size());
 		glm::vec3 minimum(std::numeric_limits<float>::max()), maximum(std::numeric_limits<float>::lowest());
 		auto addMesh = [&](size_t meshIndex, const glm::mat4& world)
 		{
@@ -268,7 +269,7 @@ namespace Aster
 				}
 			}
 		};
-		if (model.Nodes.empty())
+		if (!useAssetHierarchy || model.Nodes.empty())
 			for (size_t mesh = 0; mesh < model.Meshes.size(); ++mesh)
 				addMesh(mesh, glm::mat4(1));
 		else
@@ -331,6 +332,39 @@ namespace Aster
 	void MeshPreview::Draw(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
 						   const glm::mat4& viewProjection, glm::vec3 cameraPosition)
 	{
+		DrawInstances(commands, framebuffer, viewProjection, cameraPosition, m_Instances);
+	}
+
+	void MeshPreview::DrawMesh(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer, size_t meshIndex,
+							   const glm::mat4& world, const glm::mat4& viewProjection, glm::vec3 cameraPosition)
+	{
+		const std::array meshes{MeshInstance{meshIndex, world}};
+		DrawMeshes(commands, framebuffer, meshes, viewProjection, cameraPosition);
+	}
+
+	void MeshPreview::DrawMeshes(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
+								 std::span<const MeshInstance> meshes, const glm::mat4& viewProjection,
+								 glm::vec3 cameraPosition)
+	{
+		std::vector<Instance> instances;
+		for (const auto& mesh : meshes)
+		{
+			if (mesh.MeshIndex >= m_MeshOffsets.size() - 1)
+				throw std::out_of_range("Unknown scene mesh index");
+			for (size_t index = m_MeshOffsets[mesh.MeshIndex]; index < m_MeshOffsets[mesh.MeshIndex + 1]; ++index)
+			{
+				if (instances.size() >= 100000)
+					throw std::invalid_argument("Scene draw budget exceeded");
+				instances.push_back({index, mesh.World});
+			}
+		}
+		DrawInstances(commands, framebuffer, viewProjection, cameraPosition, instances);
+	}
+
+	void MeshPreview::DrawInstances(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
+									const glm::mat4& viewProjection, glm::vec3 cameraPosition,
+									std::span<const Instance> instances)
+	{
 		auto format = framebuffer->getDesc().colorAttachments.at(0).texture->getDesc().format;
 		auto depthFormat = framebuffer->getFramebufferInfo().depthFormat;
 		FrameConstants frame;
@@ -342,11 +376,19 @@ namespace Aster
 			if (!std::isfinite(cameraPosition[channel]))
 				throw std::invalid_argument("Preview camera position must be finite");
 		frame.ViewProjection = viewProjection;
+		// Public camera matrices target a positive Vulkan viewport. NVRHI uses
+		// a negative viewport height to emulate DirectX coordinates.
+		for (int column = 0; column < 4; ++column)
+			frame.ViewProjection[column][1] *= -1;
 		frame.CameraPosition = glm::vec4(cameraPosition, 1);
 		commands->writeBuffer(m_FrameConstants, &frame, sizeof(frame));
 		const auto& info = framebuffer->getFramebufferInfo();
-		for (const auto& instance : m_Instances)
+		for (const auto& instance : instances)
 		{
+			for (int column = 0; column < 4; ++column)
+				for (int row = 0; row < 4; ++row)
+					if (!std::isfinite(instance.World[column][row]))
+						throw std::invalid_argument("Scene world transform must be finite");
 			const auto& primitive = m_Primitives[instance.PrimitiveIndex];
 			const auto& material = primitive.Material;
 			bool mirrored = glm::determinant(glm::mat3(instance.World)) < 0;
@@ -360,7 +402,7 @@ namespace Aster
 					.addBindingLayout(m_BindingLayout);
 				desc.renderState.rasterState
 					.setCullMode(material.DoubleSided ? nvrhi::RasterCullMode::None : nvrhi::RasterCullMode::Back)
-					.setFrontCounterClockwise(mirrored)
+					.setFrontCounterClockwise(!mirrored)
 					.enableDepthClip();
 				desc.renderState.depthStencilState.setDepthTestEnable(depthFormat != nvrhi::Format::UNKNOWN)
 					.setDepthWriteEnable(depthFormat != nvrhi::Format::UNKNOWN);

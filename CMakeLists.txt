@@ -45,6 +45,7 @@ add_library(Aster STATIC
     Aster/src/Aster/Assets/ImageDecoder.cpp
     Aster/src/Aster/Assets/ImageMipChain.cpp
     Aster/src/Aster/Assets/AssetPath.cpp
+    Aster/src/Aster/Assets/SceneAssets.cpp
 )
 add_library(Aster::Aster ALIAS Aster)
 target_include_directories(Aster PUBLIC Aster/src)
@@ -80,7 +81,7 @@ if(ASTER_BUILD_GRAPHICS)
     set_target_properties(AsterGraphics PROPERTIES CXX_EXTENSIONS OFF)
     add_executable(AsterRuntime Runtime/Main.cpp)
     target_link_libraries(AsterRuntime PRIVATE AsterGraphics AsterBuildOptions)
-    add_executable(AsterEditor Editor/Main.cpp Editor/src/Aster/Editor/GuiRenderer.cpp)
+    add_executable(AsterEditor Editor/Main.cpp Editor/src/Aster/Editor/GuiRenderer.cpp Editor/src/Aster/Editor/SceneViewport.cpp)
     set_target_properties(AsterEditor PROPERTIES CXX_EXTENSIONS OFF)
     target_link_libraries(AsterEditor PRIVATE AsterGraphics AsterEditorCore AsterImGui nvrhi AsterBuildOptions nlohmann_json::nlohmann_json)
     target_include_directories(AsterEditor PRIVATE "${PROJECT_BINARY_DIR}/generated")

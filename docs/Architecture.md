@@ -26,6 +26,8 @@
 - Transform and perspective camera components. World is right-handed, +Y up,
   camera forward -Z. Matrices compose translation * normalized rotation * scale.
   Projection maps depth to [0,1] and flips Y for a positive Vulkan viewport.
+  The NVRHI adapter compensates for its negative viewport height so these public
+  camera matrices preserve image orientation. GPU tests use asymmetric geometry.
 
 Rendering includes an indexed-mesh preview with sRGB base-color textures/mips,
 vertex/material factors, metallic/roughness direct lighting, alpha masking, and
@@ -74,12 +76,14 @@ never changes input files. See `docs/AgentCommands.md`.
 
 `AsterEditor` uses pinned Dear ImGui with its GLFW platform adapter and an owned
 NVRHI renderer, including dynamic font textures, clipping and vertex offsets.
-The initial shell provides entity creation/deletion, UUID selection, tag and
-position/scale inspection, shared undo/redo, and GPU diagnostics. Inline edits
+The editor provides entity creation/deletion, UUID selection, tag, quaternion,
+position/scale and mesh-reference inspection, shared undo/redo, and GPU diagnostics. Inline edits
 commit on Enter. Versioned project loading, root-confined asset resolution and
 atomic scene saving with external-edit detection are implemented; see
-`docs/Projects.md`. Persistent layouts, viewport/gizmos and
-full component authoring remain pending; this shell is not the finished editor.
+`docs/Projects.md`. A dedicated color/depth scene viewport supports orbit/pan/zoom,
+frame-all, explicit asset reload, mirrored transforms and shared GPU assets.
+Persistent layouts, viewport picking/gizmos and full component authoring remain
+pending; this is not the finished editor.
 `AsterEditor --smoke` exercises rendering, document history and window resize.
 
 ## Static asset import
@@ -90,8 +94,13 @@ allocation and geometry limits are checked; external resources stay beneath the
 source asset directory. HDR float decoding is also available for later IBL work.
 `MeshRendererComponent` references a model path/mesh index and participates in
 scene validation, serialization and agent inspection. GPU mesh upload and an unlit
-preview pass are implemented. Tangent generation, additional material-map sampling, PBR scene
-rendering and the asset cache remain pending. See `docs/Assets.md`.
+preview pass are implemented. `SceneAssets` shares immutable models, resolves
+references beneath the project root, computes transformed mesh bounds and checks
+scene draw budgets. Its cache retains at most 16 models / 256 MiB of payload;
+reload is explicit. MeshRenderer selects a raw glTF mesh in entity-local space;
+glTF node transforms apply to whole-model previews, not to this mesh reference.
+Tangent generation, additional material-map sampling and complete PBR scene
+rendering remain pending. See `docs/Assets.md`.
 
 ## Scene contracts
 

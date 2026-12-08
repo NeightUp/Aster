@@ -31,7 +31,8 @@ namespace Aster
 			Minified,
 			Lit,
 			Masked,
-			Mirrored
+			Mirrored,
+			SceneInstance
 		};
 
 		struct ContextLease
@@ -468,6 +469,7 @@ namespace Aster
 			VerifyMesh(MeshVerification::Lit);
 			VerifyMesh(MeshVerification::Masked);
 			VerifyMesh(MeshVerification::Mirrored);
+			VerifyMesh(MeshVerification::SceneInstance);
 			if (Errors != 0)
 				throw std::runtime_error("GPU validation reported errors");
 		}
@@ -552,7 +554,17 @@ namespace Aster
 			commands->clearDepthStencilTexture(depth, nvrhi::AllSubresources, true, 1.0f, false, 0);
 			glm::mat4 projection(1);
 			projection[1][1] = -1;
-			preview.Draw(commands, framebuffer, projection);
+			if (mode == MeshVerification::SceneInstance)
+			{
+				glm::mat4 world(1);
+				world[3][0] = 0.125f;
+				// More than 16 instances exercise batched frame constants without
+				// exhausting the volatile constant-buffer version count.
+				std::vector<MeshPreview::MeshInstance> instances(32, {0, world});
+				preview.DrawMeshes(commands, framebuffer, instances, projection, {0, 0, 5});
+			}
+			else
+				preview.Draw(commands, framebuffer, projection);
 			commands->copyTexture(staging, {}, texture, {});
 			recording.Close();
 			recording.Submit();
@@ -589,6 +601,19 @@ namespace Aster
 			{
 				const auto* center = pixels + 32 * pitch + 32 * 4;
 				correct = matchesColor(center) && pixels[0] == 0 && covered >= 800 && covered <= 1600;
+				if (correct && mode == MeshVerification::SceneInstance)
+				{
+					correct = matchesColor(pixels + 54 * pitch + 57 * 4) && pixels[54 * pitch + 10 * 4] == 0;
+					if (!correct)
+						for (size_t row : {size_t(9), size_t(32), size_t(54)})
+						{
+							std::cerr << "Scene instance row " << row << ':';
+							for (size_t x = 0; x < 64; ++x)
+								if (matchesColor(pixels + row * pitch + x * 4))
+									std::cerr << ' ' << x;
+							std::cerr << '\n';
+						}
+				}
 				if (!correct)
 					std::cerr << "Triangle readback: " << covered << " matching pixels, center "
 							  << static_cast<int>(center[0]) << ',' << static_cast<int>(center[1]) << ','

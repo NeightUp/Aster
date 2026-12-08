@@ -38,4 +38,13 @@ guarantee. Project manifests themselves are not rewritten by Save scene.
 
 Opening a different project or closing a modified document asks the editor user
 before discarding changes. Inline tag and transform fields commit on Enter.
-Layout persistence, project creation UI, asset browser and export remain pending.
+The graphics example is `Examples/Graphics.asterproject`. Select an entity in
+Hierarchy, edit its transform or mesh reference in Inspector, and view the result
+in Viewport. Right drag orbits, middle drag pans and the wheel zooms. Frame all
+fits scene bounds. Reload assets discards the bounded asset cache and reimports
+files. Missing/unsupported assets clear the drawn scene and report the error;
+they do not silently retain an old rendering. Mesh indices address raw glTF
+meshes before glTF node transforms. Instances share immutable CPU and GPU assets.
+
+Layout persistence, viewport picking/gizmos, project creation UI, asset browser
+and export remain pending.

@@ -47,4 +47,7 @@ binary += bytes((-len(binary)) % 4)
 body = struct.pack("<II", len(encoded_json), 0x4E4F534A) + encoded_json
 body += struct.pack("<II", len(binary), 0x004E4942) + binary
 (root / "Triangle.glb").write_bytes(struct.pack("<III", 0x46546C67, 2, 12 + len(body)) + body)
+example_assets = root.parents[1] / "Examples" / "Assets"
+example_assets.mkdir(parents=True, exist_ok=True)
+(example_assets / "Triangle.glb").write_bytes((root / "Triangle.glb").read_bytes())
 print(f"Generated glTF, external-buffer, and GLB fixtures in {root}")

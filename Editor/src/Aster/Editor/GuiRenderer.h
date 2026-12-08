@@ -16,6 +16,8 @@ namespace Aster
 		GuiRenderer& operator=(const GuiRenderer&) = delete;
 		void Draw(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer, ImDrawData& data);
 		void VerifyReadback();
+		ImTextureRef RegisterTexture(nvrhi::ITexture* texture);
+		void UnregisterTexture(ImTextureRef texture);
 
 	private:
 		struct Texture

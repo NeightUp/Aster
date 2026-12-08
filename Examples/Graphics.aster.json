@@ -1,0 +1,22 @@
+{
+  "format": "aster.scene",
+  "version": 1,
+  "entities": [
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000003",
+      "components": {
+        "Tag": { "name": "Triangle" },
+        "Transform": { "position": [-0.7, -0.4, 0], "rotation": [1, 0, 0, 0], "scale": [1, 1, 1] },
+        "MeshRenderer": { "asset": "Assets/Triangle.glb", "mesh": 0 }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000004",
+      "components": {
+        "Tag": { "name": "Mirrored triangle" },
+        "Transform": { "position": [0.9, 0, -0.25], "rotation": [1, 0, 0, 0], "scale": [-0.6, 0.6, 0.6] },
+        "MeshRenderer": { "asset": "Assets/Triangle.glb", "mesh": 0 }
+      }
+    }
+  ]
+}

@@ -49,3 +49,8 @@ target_link_libraries(AsterAssetTests PRIVATE Aster::Aster AsterBuildOptions nlo
 set_target_properties(AsterAssetTests PROPERTIES CXX_EXTENSIONS OFF)
 add_test(NAME Assets.GltfImport COMMAND AsterAssetTests ${PROJECT_SOURCE_DIR}/Tests/Fixtures ${PROJECT_BINARY_DIR}/asset-test-output)
 set_tests_properties(Assets.GltfImport PROPERTIES TIMEOUT 30)
+add_executable(AsterSceneAssetsTests SceneAssetsTests.cpp)
+target_link_libraries(AsterSceneAssetsTests PRIVATE Aster::Aster AsterBuildOptions)
+set_target_properties(AsterSceneAssetsTests PROPERTIES CXX_EXTENSIONS OFF)
+add_test(NAME Assets.SceneOwnership COMMAND AsterSceneAssetsTests ${PROJECT_SOURCE_DIR}/Tests/Fixtures ${PROJECT_BINARY_DIR}/scene-assets-test-output)
+set_tests_properties(Assets.SceneOwnership PROPERTIES TIMEOUT 30)

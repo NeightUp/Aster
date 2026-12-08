@@ -1,0 +1,59 @@
+#pragma once
+#include "Aster/Assets/SceneAssets.h"
+#include "Aster/Editor/GuiRenderer.h"
+#include "Aster/Renderer/MeshPreview.h"
+
+namespace Aster
+{
+	// Context and GUI renderer outlive the viewport. Update/Resize run between
+	// serialized frames; Draw only records into the current frame's command list.
+	class SceneViewport
+	{
+	public:
+		SceneViewport(nvrhi::IDevice* device, GuiRenderer& gui) : m_Device(device), m_Gui(gui)
+		{
+		}
+		~SceneViewport();
+		SceneViewport(const SceneViewport&) = delete;
+		SceneViewport& operator=(const SceneViewport&) = delete;
+		void Update(const Scene& scene, const std::filesystem::path& root);
+		void Resize(uint32_t width, uint32_t height);
+		void Draw(nvrhi::ICommandList* commands);
+		void FrameAll();
+		void ClearScene()
+		{
+			m_Meshes.clear();
+		}
+		void ReloadAssets()
+		{
+			m_Meshes.clear();
+			m_Models.clear();
+			m_Assets.reset();
+			m_Root.clear();
+		}
+		void Navigate(glm::vec2 orbit, glm::vec2 pan, float zoom);
+		ImTextureRef GetImage() const
+		{
+			return m_Image;
+		}
+		size_t GetMeshCount() const
+		{
+			return m_Meshes.size();
+		}
+		glm::mat4 GetViewProjection() const;
+
+	private:
+		glm::vec3 GetEye() const;
+		nvrhi::IDevice* m_Device;
+		GuiRenderer& m_Gui;
+		std::filesystem::path m_Root;
+		std::unique_ptr<SceneAssets> m_Assets;
+		std::vector<SceneMesh> m_Meshes;
+		std::map<const ModelAsset*, std::unique_ptr<MeshPreview>> m_Models;
+		nvrhi::TextureHandle m_Color, m_Depth;
+		nvrhi::FramebufferHandle m_Framebuffer;
+		ImTextureRef m_Image;
+		glm::vec3 m_Center{0};
+		float m_Distance = 5, m_Yaw = 0, m_Pitch = 0;
+	};
+}

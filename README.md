@@ -44,9 +44,9 @@ Run `build/debug/AsterSceneCheck` (`.exe` on Windows) to exercise the scene core
 `AsterEditor` opens the initial standalone scene editor. Entity edits commit on
 Enter and share validated transactions and undo/redo with the agent tool. Run
 `./build/debug/AsterEditor.exe --smoke` for its UI pixel, history and resize checks.
-Open a project with `--project Examples/Validation.asterproject`; see
-`docs/Projects.md` for the manifest and save behavior. Viewport/gizmo authoring
-remains under development.
+Open a renderable project with `--project Examples/Graphics.asterproject`; see
+`docs/Projects.md` for the manifest, save behavior and viewport controls. Transform
+gizmos and viewport picking remain under development.
 
 `AsterRuntime` opens a Vulkan 1.3 window with an optional textured material preview:
 

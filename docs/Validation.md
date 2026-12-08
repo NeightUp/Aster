@@ -104,6 +104,26 @@ GPU CI and the remaining platform jobs were still pending when this entry was ma
   test exposed an invalid resting texture state, which was fixed and retested.
   GLFW's Vulkan declarations are explicitly enabled so include sorting is safe.
 
+## Scene viewport and asset ownership
+
+The viewport increment adds CPU checks for immutable shared assets, entity UUID
+snapshots, transformed/mirrored bounds, missing files/mesh indices and cache entry
+limits. GPU readback covers 32 batched instances with a translated asymmetric
+triangle. The asymmetric UI alpha/scissor test also checks vertical orientation.
+These checks caught and corrected double Y inversion: NVRHI uses negative Vulkan
+viewport height, requiring conversion from Aster's positive-viewport matrices.
+
+The Windows editor was visually inspected through the computer-use skill:
+hierarchy selection populated the inspector, an Enter-committed position edit
+moved the rendered mesh, and Undo restored its geometry and clean saved state.
+The example includes two shared-asset instances, including a mirrored transform.
+Windows Debug and Release builds passed all 34 CTest entries, including GPU
+readback. Both editor configurations passed the graphics-project smoke with
+navigation, frame-all and resize. Formatting and whitespace checks passed.
+Review covered immutable asset ownership, failed reloads, cache/draw budgets,
+batched constants, viewport resize/texture lifetimes, camera bounds and image
+orientation. Cross-platform results remain pending.
+
 ## Project sessions
 
 Windows Debug and Release builds and all 33 CTest entries passed on 2026-12-08.

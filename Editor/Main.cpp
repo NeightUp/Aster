@@ -1,8 +1,10 @@
 #include "Aster/Editor/GuiRenderer.h"
 #include "Aster/Editor/ProjectDocument.h"
 #include "Aster/Editor/SceneDocument.h"
+#include "Aster/Editor/SceneViewport.h"
 #include "Aster/Platform/Window.h"
 #include "Aster/Renderer/VulkanContext.h"
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstring>
@@ -65,11 +67,18 @@ int main(int argc, char** argv)
 		Aster::VulkanContext graphics(&window, {validation});
 		GuiSession session(window.GetNativeHandle());
 		Aster::GuiRenderer renderer(graphics.GetRHIDevice());
+		Aster::SceneViewport sceneViewport(graphics.GetRHIDevice(), renderer);
+		std::string renderedSnapshot;
+		std::string viewportError;
+		std::filesystem::path renderedRoot;
 		auto& document = project.GetDocument();
 		std::array<char, 4096> projectInput{};
 		if (projectPath.size() < projectInput.size())
 			std::memcpy(projectInput.data(), projectPath.data(), projectPath.size());
 		std::string selection;
+		std::string meshDraftEntity, meshDraftSource;
+		std::array<char, 4097> meshDraft{};
+		uint32_t meshIndexDraft = 0;
 		std::string status = "Ready";
 		unsigned frame = 0;
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
@@ -246,6 +255,7 @@ int main(int argc, char** argv)
 						ImGui::TextUnformatted("Name exceeds inline editor capacity");
 				}
 				if (components.contains("Transform"))
+				{
 					for (const char* field : {"position", "scale"})
 					{
 						auto value = components["Transform"][field].get<std::array<float, 3>>();
@@ -254,6 +264,37 @@ int main(int argc, char** argv)
 														  {"path", prefix + "/components/Transform/" + field},
 														  {"value", value}}}));
 					}
+					auto rotation = components["Transform"]["rotation"].get<std::array<float, 4>>();
+					if (ImGui::InputFloat4("Rotation (wxyz)", rotation.data(), "%.3f",
+										   ImGuiInputTextFlags_EnterReturnsTrue))
+						apply(nlohmann::json::array({{{"op", "replace"},
+													  {"path", prefix + "/components/Transform/rotation"},
+													  {"value", rotation}}}));
+				}
+				const auto source = components.contains("MeshRenderer") ? components["MeshRenderer"].dump() : "";
+				if (meshDraftEntity != selection || meshDraftSource != source)
+				{
+					meshDraft.fill(0);
+					meshIndexDraft = 0;
+					if (components.contains("MeshRenderer"))
+					{
+						const auto asset = components["MeshRenderer"]["asset"].get<std::string>();
+						std::memcpy(meshDraft.data(), asset.data(), asset.size());
+						meshIndexDraft = components["MeshRenderer"]["mesh"].get<uint32_t>();
+					}
+					meshDraftEntity = selection;
+					meshDraftSource = source;
+				}
+				ImGui::SeparatorText("Mesh renderer");
+				ImGui::InputText("Asset path", meshDraft.data(), meshDraft.size());
+				ImGui::InputScalar("Mesh index", ImGuiDataType_U32, &meshIndexDraft);
+				if (ImGui::Button("Set mesh"))
+					apply(
+						nlohmann::json::array({{{"op", "add"},
+												{"path", prefix + "/components/MeshRenderer"},
+												{"value", {{"asset", meshDraft.data()}, {"mesh", meshIndexDraft}}}}}));
+				if (components.contains("MeshRenderer") && ImGui::Button("Remove mesh"))
+					apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/MeshRenderer"}}}));
 				if (ImGui::Button("Delete entity"))
 				{
 					apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix}}}));
@@ -262,17 +303,85 @@ int main(int argc, char** argv)
 				break;
 			}
 			ImGui::End();
+			place(0.25f, 0.25f, 0.45f, 0.55f);
+			ImGui::Begin("Viewport");
+			const auto currentSnapshot = document.Save();
+			const auto currentRoot = project.IsOpen() ? project.GetRoot() : std::filesystem::current_path();
+			if (ImGui::Button("Reload assets"))
+			{
+				sceneViewport.ReloadAssets();
+				renderedSnapshot.clear();
+			}
+			if (currentSnapshot != renderedSnapshot || currentRoot != renderedRoot)
+			{
+				try
+				{
+					sceneViewport.Update(document.GetScene(), currentRoot);
+					viewportError.clear();
+				}
+				catch (const std::exception& error)
+				{
+					sceneViewport.ClearScene();
+					status = error.what();
+					viewportError = error.what();
+				}
+				renderedSnapshot = currentSnapshot;
+				renderedRoot = currentRoot;
+			}
+			ImGui::SameLine();
+			if (ImGui::Button("Frame all"))
+			{
+				try
+				{
+					sceneViewport.FrameAll();
+				}
+				catch (const std::exception& error)
+				{
+					status = error.what();
+				}
+			}
+			ImGui::TextUnformatted("Right drag: orbit | Middle drag: pan | Wheel: zoom");
+			const auto available = ImGui::GetContentRegionAvail();
+			if (available.x >= 1 && available.y >= 1)
+			{
+				const auto scale = ImGui::GetIO().DisplayFramebufferScale;
+				sceneViewport.Resize(static_cast<uint32_t>(std::clamp(available.x * scale.x, 1.0f, 4096.0f)),
+									 static_cast<uint32_t>(std::clamp(available.y * scale.y, 1.0f, 4096.0f)));
+				ImGui::Image(sceneViewport.GetImage(), available);
+				if (ImGui::IsItemHovered())
+				{
+					const auto& io = ImGui::GetIO();
+					const glm::vec2 delta{io.MouseDelta.x, io.MouseDelta.y};
+					try
+					{
+						sceneViewport.Navigate(ImGui::IsMouseDown(ImGuiMouseButton_Right) ? delta : glm::vec2(0),
+											   ImGui::IsMouseDown(ImGuiMouseButton_Middle) ? delta : glm::vec2(0),
+											   io.MouseWheel);
+					}
+					catch (const std::exception& error)
+					{
+						status = error.what();
+					}
+				}
+			}
+			ImGui::End();
 			place(0, 0.8f, 1, 0.2f);
 			ImGui::Begin("Diagnostics");
 			ImGui::TextUnformatted(graphics.GetDeviceName().c_str());
 			ImGui::TextUnformatted(status.c_str());
 			ImGui::End();
 			ImGui::Render();
-			graphics.Present({0.035f, 0.04f, 0.055f, 1}, [&](auto* commands, auto* framebuffer)
-							 { renderer.Draw(commands, framebuffer, *ImGui::GetDrawData()); });
+			graphics.Present({0.035f, 0.04f, 0.055f, 1},
+							 [&](auto* commands, auto* framebuffer)
+							 {
+								 sceneViewport.Draw(commands);
+								 renderer.Draw(commands, framebuffer, *ImGui::GetDrawData());
+							 });
 			++frame;
 			if (smoke)
 			{
+				if (!viewportError.empty())
+					throw std::runtime_error(viewportError);
 				if (frame == 1)
 					renderer.VerifyReadback();
 				if (frame == 1)
@@ -280,7 +389,12 @@ int main(int argc, char** argv)
 				if (frame == 2 && (!document.CanUndo() || !document.Undo() || !document.Redo()))
 					throw std::runtime_error("Editor history smoke failed");
 				if (frame == 3)
+				{
 					window.Resize(960, 640);
+					sceneViewport.Navigate({2, 1}, {1, -1}, 0.5f);
+				}
+				if (frame == 4)
+					sceneViewport.FrameAll();
 				if (frame == 8)
 					break;
 				if (std::chrono::steady_clock::now() > deadline)

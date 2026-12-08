@@ -10,6 +10,29 @@
 
 namespace Aster
 {
+	ImTextureRef GuiRenderer::RegisterTexture(nvrhi::ITexture* texture)
+	{
+		if (!texture)
+			throw std::invalid_argument("Cannot register a null GUI texture");
+		Texture resource;
+		resource.Image = texture;
+		resource.Bindings = m_Device->createBindingSet(nvrhi::BindingSetDesc()
+														   .addItem(nvrhi::BindingSetItem::PushConstants(0, 16))
+														   .addItem(nvrhi::BindingSetItem::Texture_SRV(0, texture))
+														   .addItem(nvrhi::BindingSetItem::Sampler(0, m_Sampler)),
+													   m_BindingLayout);
+		if (!resource.Bindings)
+			throw std::runtime_error("GUI image binding failed");
+		const auto id = m_NextTexture++;
+		m_Textures.emplace(id, std::move(resource));
+		return ImTextureRef(id);
+	}
+
+	void GuiRenderer::UnregisterTexture(ImTextureRef texture)
+	{
+		m_Textures.erase(texture.GetTexID());
+	}
+
 	void GuiRenderer::VerifyReadback()
 	{
 		nvrhi::TextureDesc desc;
@@ -27,8 +50,8 @@ namespace Aster
 		ImDrawList list(ImGui::GetDrawListSharedData());
 		list._ResetForNewFrame();
 		list.PushTexture(ImGui::GetIO().Fonts->TexRef);
-		list.PushClipRect({16, 16}, {48, 48});
-		list.AddRectFilled({8, 8}, {56, 56}, IM_COL32(255, 0, 0, 128));
+		list.PushClipRect({16, 12}, {48, 20});
+		list.AddRectFilled({8, 8}, {56, 24}, IM_COL32(255, 0, 0, 128));
 		list.PopClipRect();
 		list.PopTexture();
 		ImDrawData data;
@@ -54,7 +77,7 @@ namespace Aster
 			for (size_t x = 0; correct && x < 64; ++x)
 			{
 				const auto* pixel = pixels + y * pitch + x * 4;
-				const int expected = x >= 16 && x < 48 && y >= 16 && y < 48 ? 128 : 0;
+				const int expected = x >= 16 && x < 48 && y >= 12 && y < 20 ? 128 : 0;
 				correct = std::abs(static_cast<int>(pixel[0]) - expected) <= 1 && pixel[1] == 0 && pixel[2] == 0 &&
 						  pixel[3] == 255;
 			}
@@ -211,9 +234,9 @@ namespace Aster
 			if (!pipeline)
 				throw std::runtime_error("GUI pipeline creation failed");
 		}
-		const std::array<float, 4> constants{2 / data.DisplaySize.x, 2 / data.DisplaySize.y,
+		const std::array<float, 4> constants{2 / data.DisplaySize.x, -2 / data.DisplaySize.y,
 											 -1 - data.DisplayPos.x * 2 / data.DisplaySize.x,
-											 -1 - data.DisplayPos.y * 2 / data.DisplaySize.y};
+											 1 + data.DisplayPos.y * 2 / data.DisplaySize.y};
 		uint32_t vertexOffset = 0, indexOffset = 0;
 		for (const auto* list : data.CmdLists)
 		{

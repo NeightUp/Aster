@@ -5,18 +5,30 @@
 #include <nvrhi/nvrhi.h>
 
 #include <map>
+#include <span>
 #include <tuple>
 
 namespace Aster
 {
 
-	// Internal asset preview pass. The owning Vulkan context outlives all resources.
+	// Indexed material pass for asset previews and explicit scene mesh instances.
+	// The owning Vulkan context outlives all resources.
 	class MeshPreview
 	{
 	public:
-		MeshPreview(nvrhi::IDevice* device, const ModelAsset& model);
+		struct MeshInstance
+		{
+			size_t MeshIndex = 0;
+			glm::mat4 World{1};
+		};
+		MeshPreview(nvrhi::IDevice* device, const ModelAsset& model, bool useAssetHierarchy = true);
 		void Draw(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer, const glm::mat4& viewProjection,
 				  glm::vec3 cameraPosition = {0, 0, 5});
+		void DrawMesh(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer, size_t meshIndex,
+					  const glm::mat4& world, const glm::mat4& viewProjection, glm::vec3 cameraPosition);
+		void DrawMeshes(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
+						std::span<const MeshInstance> meshes, const glm::mat4& viewProjection,
+						glm::vec3 cameraPosition);
 		glm::mat4 GetPreviewCamera(float aspect) const;
 		glm::vec3 GetPreviewCameraPosition(float aspect) const;
 
@@ -34,6 +46,9 @@ namespace Aster
 			size_t PrimitiveIndex = 0;
 			glm::mat4 World{1};
 		};
+		void DrawInstances(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
+						   const glm::mat4& viewProjection, glm::vec3 cameraPosition,
+						   std::span<const Instance> instances);
 		nvrhi::DeviceHandle m_Device;
 		nvrhi::ShaderHandle m_VertexShader, m_FragmentShader;
 		nvrhi::InputLayoutHandle m_InputLayout;
@@ -43,6 +58,7 @@ namespace Aster
 		std::vector<nvrhi::SamplerHandle> m_Samplers;
 		std::map<std::tuple<nvrhi::Format, nvrhi::Format, bool, bool>, nvrhi::GraphicsPipelineHandle> m_Pipelines;
 		std::vector<Primitive> m_Primitives;
+		std::vector<size_t> m_MeshOffsets;
 		std::vector<Instance> m_Instances;
 		glm::vec3 m_Center{0};
 		float m_Radius = 1;
