@@ -32,7 +32,19 @@ namespace Aster
 			Lit,
 			Masked,
 			Mirrored,
-			SceneInstance
+			SceneInstance,
+			RoughnessMap,
+			MetallicMap,
+			NormalY,
+			NormalNegativeY,
+			NormalX,
+			NormalMirroredX,
+			NormalMirroredY,
+			NormalScaleZero,
+			OcclusionMap,
+			OcclusionDirect,
+			EmissiveMap,
+			SharedColorData
 		};
 
 		struct ContextLease
@@ -470,6 +482,12 @@ namespace Aster
 			VerifyMesh(MeshVerification::Masked);
 			VerifyMesh(MeshVerification::Mirrored);
 			VerifyMesh(MeshVerification::SceneInstance);
+			for (auto mode :
+				 {MeshVerification::RoughnessMap, MeshVerification::MetallicMap, MeshVerification::NormalY,
+				  MeshVerification::NormalNegativeY, MeshVerification::NormalX, MeshVerification::NormalMirroredX,
+				  MeshVerification::NormalMirroredY, MeshVerification::NormalScaleZero, MeshVerification::OcclusionMap,
+				  MeshVerification::OcclusionDirect, MeshVerification::EmissiveMap, MeshVerification::SharedColorData})
+				VerifyMesh(mode);
 			if (Errors != 0)
 				throw std::runtime_error("GPU validation reported errors");
 		}
@@ -484,7 +502,8 @@ namespace Aster
 		void VerifyMesh(MeshVerification mode)
 		{
 			bool minified = mode == MeshVerification::Minified;
-			bool lit = mode == MeshVerification::Lit;
+			bool materialMap = mode >= MeshVerification::RoughnessMap;
+			bool lit = mode == MeshVerification::Lit || materialMap;
 			ModelAsset model;
 			MeshPrimitive primitive;
 			primitive.Vertices.resize(3);
@@ -516,6 +535,87 @@ namespace Aster
 					ImagePixels{2, 2, {255, 0, 0, 255, 0, 0, 255, 255, 255, 0, 0, 255, 0, 0, 255, 255}};
 				model.Materials.back().BaseColorTexture->UVScale = {64, 64};
 			}
+			// Quantized reference colors for the center pixel (world position
+			// 1/64, -1/64, 0.5), evaluated independently with linear glTF channels,
+			// GGX direct light and the documented tone/sRGB curves. A three-code
+			// tolerance accommodates shader and texture-conversion precision.
+			std::array<int, 3> expectedMap{};
+			if (materialMap)
+			{
+				auto& material = model.Materials[0];
+				model.Images.emplace_back().Pixels = ImagePixels{1, 1, {0, 128, 0, 255}};
+				model.Textures.emplace_back().Image = 1;
+				if (mode == MeshVerification::RoughnessMap || mode == MeshVerification::MetallicMap)
+				{
+					material.Metallic = 1;
+					material.MetallicRoughnessTexture = MaterialTexture{1};
+					expectedMap = {222, 9, 9};
+					if (mode == MeshVerification::MetallicMap)
+					{
+						model.Images[1].Pixels.RGBA[2] = 255;
+						expectedMap = {151, 0, 0};
+					}
+				}
+				else if (mode >= MeshVerification::NormalY && mode <= MeshVerification::NormalScaleZero)
+				{
+					primitive.HasTangents = true;
+					material.NormalTexture = MaterialTexture{1};
+					model.Images[1].Pixels.RGBA = {128, 255, 128, 255};
+					expectedMap = {212, 6, 6};
+					if (mode == MeshVerification::NormalNegativeY)
+					{
+						model.Images[1].Pixels.RGBA[1] = 0;
+						expectedMap = {38, 0, 0};
+					}
+					if (mode == MeshVerification::NormalScaleZero)
+					{
+						material.NormalTexture->Scale = 0;
+						expectedMap = {223, 25, 25};
+					}
+					if (mode == MeshVerification::NormalX || mode == MeshVerification::NormalMirroredX)
+					{
+						model.Images[1].Pixels.RGBA = {255, 128, 128, 255};
+						expectedMap = mode == MeshVerification::NormalX ? std::array{174, 3, 3} : std::array{38, 0, 0};
+					}
+				}
+				else if (mode == MeshVerification::OcclusionMap || mode == MeshVerification::OcclusionDirect)
+				{
+					if (mode == MeshVerification::OcclusionMap)
+						for (auto& vertex : primitive.Vertices)
+							vertex.Normal = {0, 0, -1};
+					material.OcclusionTexture = MaterialTexture{1};
+					material.OcclusionTexture->Scale = 0.5f;
+					model.Images[1].Pixels.RGBA = {0, 255, 255, 255};
+					expectedMap =
+						mode == MeshVerification::OcclusionMap ? std::array{20, 0, 0} : std::array{222, 25, 25};
+				}
+				else if (mode == MeshVerification::EmissiveMap)
+				{
+					for (auto& vertex : primitive.Vertices)
+					{
+						vertex.Normal = {0, 0, -1};
+						vertex.TexCoords[1] = {0, 0.25f};
+					}
+					material.BaseColor = {0, 0, 0, 1};
+					material.Emissive = {1, 0.5f, 2};
+					material.EmissiveTexture = MaterialTexture{1};
+					material.EmissiveTexture->TexCoord = 1;
+					material.EmissiveTexture->Offset = {1, 0};
+					material.EmissiveTexture->Rotation = 1.57079632679f;
+					model.Images[1].Pixels =
+						ImagePixels{2, 2, {255, 255, 255, 255, 128, 64, 32, 255, 0, 0, 255, 255, 0, 0, 0, 255}};
+					model.Textures[1].MinFilter = model.Textures[1].MagFilter = 9728;
+					model.Textures[1].WrapS = model.Textures[1].WrapT = 33071;
+					expectedMap = {154, 33, 37};
+				}
+				else if (mode == MeshVerification::SharedColorData)
+				{
+					model.Images[0].Pixels.RGBA = {128, 0, 0, 255};
+					material.Metallic = 1;
+					material.MetallicRoughnessTexture = MaterialTexture{0};
+					expectedMap = {132, 0, 0};
+				}
+			}
 			model.Meshes.emplace_back().Primitives.push_back(primitive);
 			// Draw an overlapping blue triangle afterward, farther from the camera.
 			for (auto& vertex : primitive.Vertices)
@@ -524,7 +624,8 @@ namespace Aster
 			model.Materials.emplace_back().BaseColor = {0, 0, 1, 1};
 			model.Materials.back().Unlit = true;
 			model.Meshes.back().Primitives.push_back(std::move(primitive));
-			if (mode == MeshVerification::Mirrored)
+			if (mode == MeshVerification::Mirrored || mode == MeshVerification::NormalMirroredX ||
+				mode == MeshVerification::NormalMirroredY)
 			{
 				auto& node = model.Nodes.emplace_back();
 				node.Mesh = 0;
@@ -577,6 +678,8 @@ namespace Aster
 			bool correct = pitch >= 64 * 4;
 			auto matchesColor = [mode](const uint8_t* pixel)
 			{
+				if (mode >= MeshVerification::RoughnessMap)
+					return pixel[0] > 8 && pixel[1] < 64 && pixel[2] < 64 && pixel[3] == 255;
 				if (mode == MeshVerification::Lit)
 					return pixel[0] >= 32 && pixel[0] < 250 && pixel[1] < pixel[0] && pixel[2] < pixel[0];
 				std::array<int, 3> expected{255, 0, 0};
@@ -601,6 +704,9 @@ namespace Aster
 			{
 				const auto* center = pixels + 32 * pitch + 32 * 4;
 				correct = matchesColor(center) && pixels[0] == 0 && covered >= 800 && covered <= 1600;
+				if (materialMap)
+					for (size_t channel = 0; channel < 3; ++channel)
+						correct = correct && std::abs(static_cast<int>(center[channel]) - expectedMap[channel]) <= 3;
 				if (correct && mode == MeshVerification::SceneInstance)
 				{
 					correct = matchesColor(pixels + 54 * pitch + 57 * 4) && pixels[54 * pitch + 10 * 4] == 0;
@@ -615,9 +721,9 @@ namespace Aster
 						}
 				}
 				if (!correct)
-					std::cerr << "Triangle readback: " << covered << " matching pixels, center "
-							  << static_cast<int>(center[0]) << ',' << static_cast<int>(center[1]) << ','
-							  << static_cast<int>(center[2]) << '\n';
+					std::cerr << "Triangle readback mode " << static_cast<int>(mode) << ": " << covered
+							  << " matching pixels, center " << static_cast<int>(center[0]) << ','
+							  << static_cast<int>(center[1]) << ',' << static_cast<int>(center[2]) << '\n';
 			}
 			m_RHI->unmapStagingTexture(staging);
 			if (!correct)

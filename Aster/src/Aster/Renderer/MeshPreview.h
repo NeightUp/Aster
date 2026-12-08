@@ -35,7 +35,7 @@ namespace Aster
 	private:
 		struct Primitive
 		{
-			nvrhi::BufferHandle Vertices, Indices;
+			nvrhi::BufferHandle Vertices, Indices, Constants;
 			uint32_t IndexCount = 0;
 			MaterialAsset Material;
 			nvrhi::BindingSetHandle Bindings;

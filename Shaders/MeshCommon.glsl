@@ -6,11 +6,17 @@ layout(set = 0, binding = 0, std140) uniform FrameConstants
     vec4 LightColor;
 } u_Frame;
 
+layout(set = 0, binding = 1, std140) uniform MaterialConstants
+{
+    vec4 BaseColor;
+    vec4 Material; // metallic, roughness, unlit, normal texture present
+    vec4 EmissiveNormalScale;
+    vec4 AlphaOcclusion; // cutoff, mask, double sided, occlusion strength
+    vec4 UVTransform[5]; // offset.xy, scale.zw
+    vec4 UVExtra[5]; // rotation, UV set
+} u_Material;
+
 layout(push_constant) uniform DrawConstants
 {
     mat4 Model;
-    vec4 BaseColor;
-    vec4 Material; // metallic, roughness, unlit, UV set
-    vec4 UVTransform; // offset.xy, scale.zw
-    vec4 Extra; // UV rotation, alpha cutoff, alpha mode, double sided
 } u_Draw;

@@ -9,7 +9,7 @@ The selected glTF scene's roots are retained; absent a default scene, parentless
 nodes are exposed as roots. Positions remain in glTF's right-handed meter units.
 
 Missing normals produce flat faces with split vertices and discard authored
-tangents as required by glTF. Normal-mapped primitives without tangents generate
+tangents as required by glTF. Lit normal-mapped primitives without tangents generate
 MikkTSpace bases from their normal texture's raw UV set; missing UV sets fail.
 Tangent seams split vertices within the existing import budget. The standalone
 `GenerateTangents` API returns an isolated mesh, preserves other attributes, and
@@ -17,7 +17,7 @@ uses normalized normals internally without modifying source normals. Uniform
 coordinate scaling bounds intermediate float arithmetic. Degenerate UVs use a
 deterministic orthogonal fallback. Authored tangents are preserved when normals
 exist. Texture transforms affect sampling rather than these authored/generated
-bases. Normal-map GPU sampling is still pending.
+bases. Unlit materials ignore normal maps and need no generated basis.
 Texture transforms and unlit materials are preserved. Optional
 extensions without an implemented representation fall back to core glTF semantics.
 Unknown required extensions, compressed/sparse accessors, non-triangle topology,
@@ -45,19 +45,29 @@ texture importer uses the LDR decoder; HDR decoding is for environment-map work.
 
 `BuildImageMipChain` builds an area-filtered pyramid through 1x1, handling odd
 dimensions without dropping edge pixels. sRGB color is filtered in linear light;
-alpha and data textures use linear values. GPU base-color uploads include all
-levels, with a 256 MiB total texture/mip budget. Non-mip glTF filters restrict the
+alpha and data textures use linear values. GPU uploads include all
+levels, with a 256 MiB total texture/mip budget. Image uploads are shared by image
+and color space, so color and data uses of one image receive separate formats.
+Only referenced images are uploaded. Non-mip glTF filters restrict the
 bound view to level zero; mip filters select the full chain.
 
 `MeshRendererComponent` stores a portable project-relative asset path and uint32
 mesh index. Its codec, path validation and agent inspection are implemented.
 GPU indexed-mesh upload and depth-tested material previews are implemented. The
-pass samples sRGB base-color textures with UV transforms, applies metallic and
-roughness factors through GGX/Smith/Schlick direct lighting, and supports opaque,
+pass samples sRGB base-color and emissive maps, linear metallic/roughness,
+normal and occlusion maps, each with its own UV set/transform and sampler.
+Metallic uses the blue channel, roughness green, occlusion red. Normal maps use
+tangent-space +Y, normal scale, and transform handedness; double-sided back faces
+reverse the basis. CPU-authored normal-mapped meshes must provide tangents (use
+`GenerateTangents`); glTF import generates them when necessary.
+The pass applies GGX/Smith/Schlick direct lighting and supports opaque,
 alpha-masked, unlit, double-sided and mirrored instances. It tone maps lit color
 and converts output to sRGB. Blended transparency is explicitly rejected until the
-HDR scene pipeline can composite it correctly. Normal/metallic-roughness/emissive/
-occlusion texture sampling, IBL and the project asset cache remain under development.
+HDR scene pipeline can composite it correctly. Occlusion affects the simple ambient
+term only; emission is added before tone mapping and unlit materials use base color
+only. The complete HDR/IBL renderer remains under development. GPU readback tests
+cover material channels, shared color/data images, normal directions and mirrored
+bases, zero normal scale, ambient-only occlusion, emission and per-map UV transforms.
 Validating a scene reference checks syntax, not file existence or mesh-index availability;
 those checks belong to project asset resolution.
 

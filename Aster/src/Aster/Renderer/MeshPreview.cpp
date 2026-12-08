@@ -22,10 +22,15 @@ namespace Aster
 		struct DrawConstants
 		{
 			glm::mat4 Model{1};
+		};
+		struct MaterialConstants
+		{
 			glm::vec4 BaseColor{1};
 			glm::vec4 Material{0, 1, 0, 0};
-			glm::vec4 UVTransform{0, 0, 1, 1};
-			glm::vec4 Extra{0};
+			glm::vec4 EmissiveNormalScale{0, 0, 0, 1};
+			glm::vec4 AlphaOcclusion{0.5f, 0, 0, 1};
+			std::array<glm::vec4, 5> UVTransform{};
+			std::array<glm::vec4, 5> UVExtra{};
 		};
 		struct FrameConstants
 		{
@@ -34,7 +39,8 @@ namespace Aster
 			glm::vec4 LightDirection{0.35f, 0.75f, 1.0f, 0};
 			glm::vec4 LightColor{3, 3, 3, 0};
 		};
-		static_assert(sizeof(DrawConstants) == 128);
+		static_assert(sizeof(DrawConstants) == 64);
+		static_assert(sizeof(MaterialConstants) == 224);
 		static_assert(sizeof(FrameConstants) == 112);
 		static_assert(std::is_standard_layout_v<MeshVertex>);
 	}
@@ -62,19 +68,29 @@ namespace Aster
 			attribute("NORMAL", nvrhi::Format::RGB32_FLOAT, offsetof(MeshVertex, Normal)),
 			attribute("COLOR", nvrhi::Format::RGBA32_FLOAT, offsetof(MeshVertex, Color)),
 			attribute("TEXCOORD0", nvrhi::Format::RG32_FLOAT, offsetof(MeshVertex, TexCoords)),
-			attribute("TEXCOORD1", nvrhi::Format::RG32_FLOAT, offsetof(MeshVertex, TexCoords) + sizeof(glm::vec2))};
+			attribute("TEXCOORD1", nvrhi::Format::RG32_FLOAT, offsetof(MeshVertex, TexCoords) + sizeof(glm::vec2)),
+			attribute("TANGENT", nvrhi::Format::RGBA32_FLOAT, offsetof(MeshVertex, Tangent))};
 		m_InputLayout = device->createInputLayout(attributes.data(), static_cast<uint32_t>(attributes.size()));
 		m_BindingLayout =
 			device->createBindingLayout(nvrhi::BindingLayoutDesc()
 											.setVisibility(nvrhi::ShaderType::AllGraphics)
 											.setBindingOffsets(nvrhi::VulkanBindingOffsets()
 																   .setConstantBufferOffset(0)
-																   .setShaderResourceOffset(1)
-																   .setSamplerOffset(2))
-											.addItem(nvrhi::BindingLayoutItem::PushConstants(1, sizeof(DrawConstants)))
+																   .setShaderResourceOffset(2)
+																   .setSamplerOffset(7))
+											.addItem(nvrhi::BindingLayoutItem::PushConstants(2, sizeof(DrawConstants)))
 											.addItem(nvrhi::BindingLayoutItem::VolatileConstantBuffer(0))
+											.addItem(nvrhi::BindingLayoutItem::ConstantBuffer(1))
 											.addItem(nvrhi::BindingLayoutItem::Texture_SRV(0))
-											.addItem(nvrhi::BindingLayoutItem::Sampler(0)));
+											.addItem(nvrhi::BindingLayoutItem::Texture_SRV(1))
+											.addItem(nvrhi::BindingLayoutItem::Texture_SRV(2))
+											.addItem(nvrhi::BindingLayoutItem::Texture_SRV(3))
+											.addItem(nvrhi::BindingLayoutItem::Texture_SRV(4))
+											.addItem(nvrhi::BindingLayoutItem::Sampler(0))
+											.addItem(nvrhi::BindingLayoutItem::Sampler(1))
+											.addItem(nvrhi::BindingLayoutItem::Sampler(2))
+											.addItem(nvrhi::BindingLayoutItem::Sampler(3))
+											.addItem(nvrhi::BindingLayoutItem::Sampler(4)));
 		if (!m_VertexShader || !m_FragmentShader || !m_InputLayout || !m_BindingLayout)
 			throw std::runtime_error("Mesh preview shader/layout creation failed");
 		m_FrameConstants = device->createBuffer(nvrhi::BufferDesc()
@@ -90,14 +106,14 @@ namespace Aster
 			throw std::runtime_error("Mesh upload command list creation failed");
 		CommandRecording recording(device, commands);
 		size_t textureBytes = 0;
-		auto uploadImage = [&](const ImagePixels& pixels)
+		auto uploadImage = [&](const ImagePixels& pixels, ImageColorSpace colorSpace)
 		{
 			uint64_t bytes = static_cast<uint64_t>(pixels.Width) * pixels.Height * 4;
 			if (!pixels.Width || !pixels.Height || pixels.Width > 16384 || pixels.Height > 16384 ||
 				bytes != pixels.RGBA.size() || bytes > 256 * 1024 * 1024 - textureBytes)
 				throw std::invalid_argument("Invalid or oversized preview image");
 			textureBytes += static_cast<size_t>(bytes);
-			auto levels = BuildImageMipChain(pixels, ImageColorSpace::SRGB);
+			auto levels = BuildImageMipChain(pixels, colorSpace);
 			for (size_t level = 1; level < levels.size(); ++level)
 			{
 				if (levels[level].RGBA.size() > 256 * 1024 * 1024 - textureBytes)
@@ -108,8 +124,9 @@ namespace Aster
 			desc.setWidth(pixels.Width)
 				.setHeight(pixels.Height)
 				.setMipLevels(static_cast<uint32_t>(levels.size()))
-				.setFormat(nvrhi::Format::SRGBA8_UNORM)
-				.setDebugName("Aster base-color image")
+				.setFormat(colorSpace == ImageColorSpace::SRGB ? nvrhi::Format::SRGBA8_UNORM
+															   : nvrhi::Format::RGBA8_UNORM)
+				.setDebugName("Aster material image")
 				.enableAutomaticStateTracking(nvrhi::ResourceStates::ShaderResource);
 			auto image = device->createTexture(desc);
 			if (!image)
@@ -118,10 +135,10 @@ namespace Aster
 				commands->writeTexture(image, 0, static_cast<uint32_t>(level), levels[level].RGBA.data(),
 									   static_cast<size_t>(levels[level].Width) * 4);
 			m_Textures.push_back(std::move(image));
+			return m_Textures.size() - 1;
 		};
-		uploadImage(ImagePixels{1, 1, {255, 255, 255, 255}});
-		for (const auto& image : model.Images)
-			uploadImage(image.Pixels);
+		uploadImage(ImagePixels{1, 1, {255, 255, 255, 255}}, ImageColorSpace::Linear);
+		std::map<std::pair<size_t, ImageColorSpace>, size_t> imageCache;
 		m_Samplers.push_back(device->createSampler(nvrhi::SamplerDesc()));
 		auto address = [](int mode)
 		{
@@ -176,8 +193,8 @@ namespace Aster
 						if (!std::isfinite(uv.x) || !std::isfinite(uv.y))
 							throw std::invalid_argument("Mesh preview UVs must be finite");
 					for (int channel = 0; channel < 4; ++channel)
-						if (!std::isfinite(vertex.Color[channel]))
-							throw std::invalid_argument("Mesh preview vertex colors must be finite");
+						if (!std::isfinite(vertex.Color[channel]) || !std::isfinite(vertex.Tangent[channel]))
+							throw std::invalid_argument("Mesh preview colors and tangents must be finite");
 					primitive.Minimum = glm::min(primitive.Minimum, vertex.Position);
 					primitive.Maximum = glm::max(primitive.Maximum, vertex.Position);
 				}
@@ -194,27 +211,64 @@ namespace Aster
 				primitive.Material.Validate();
 				if (primitive.Material.AlphaMode == MaterialAlphaMode::Blend)
 					throw std::invalid_argument("Blended transparency is not supported in the preview pass yet");
-				size_t imageIndex = 0, samplerIndex = 0;
-				auto subresources = nvrhi::AllSubresources;
-				if (primitive.Material.BaseColorTexture)
+				const auto& material = primitive.Material;
+				if (material.NormalTexture && !material.Unlit && !source.HasTangents)
+					throw std::invalid_argument("Normal-mapped preview geometry requires tangents");
+				MaterialConstants constants;
+				constants.BaseColor = material.BaseColor;
+				constants.Material = {material.Metallic, material.Roughness, material.Unlit ? 1.0f : 0.0f,
+									  material.NormalTexture ? 1.0f : 0.0f};
+				constants.EmissiveNormalScale = {material.Emissive,
+												 material.NormalTexture ? material.NormalTexture->Scale : 1.0f};
+				constants.AlphaOcclusion = {material.AlphaCutoff,
+											material.AlphaMode == MaterialAlphaMode::Mask ? 1.0f : 0.0f,
+											material.DoubleSided ? 1.0f : 0.0f,
+											material.OcclusionTexture ? material.OcclusionTexture->Scale : 1.0f};
+				primitive.Constants =
+					device->createBuffer(nvrhi::BufferDesc()
+											 .setByteSize(sizeof(constants))
+											 .setIsConstantBuffer(true)
+											 .setDebugName("Aster material constants")
+											 .enableAutomaticStateTracking(nvrhi::ResourceStates::ConstantBuffer));
+				if (!primitive.Constants)
+					throw std::runtime_error("Material constant buffer creation failed");
+				nvrhi::BindingSetDesc bindings;
+				bindings.addItem(nvrhi::BindingSetItem::PushConstants(2, sizeof(DrawConstants)))
+					.addItem(nvrhi::BindingSetItem::ConstantBuffer(0, m_FrameConstants))
+					.addItem(nvrhi::BindingSetItem::ConstantBuffer(1, primitive.Constants));
+				const std::array maps{&material.BaseColorTexture, &material.MetallicRoughnessTexture,
+									  &material.NormalTexture, &material.OcclusionTexture, &material.EmissiveTexture};
+				for (size_t map = 0; map < maps.size(); ++map)
 				{
-					auto textureIndex = primitive.Material.BaseColorTexture->Texture;
-					if (textureIndex >= model.Textures.size())
-						throw std::invalid_argument("Invalid preview material texture");
-					imageIndex = model.Textures[textureIndex].Image + 1;
-					samplerIndex = textureIndex + 1;
-					if (model.Textures[textureIndex].MinFilter == 9728 ||
-						model.Textures[textureIndex].MinFilter == 9729)
-						subresources.numMipLevels = 1;
+					size_t imageIndex = 0, samplerIndex = 0;
+					auto subresources = nvrhi::AllSubresources;
+					constants.UVTransform[map] = {0, 0, 1, 1};
+					if (*maps[map])
+					{
+						const auto& view = **maps[map];
+						if (view.Texture >= model.Textures.size())
+							throw std::invalid_argument("Invalid preview material texture");
+						const auto& texture = model.Textures[view.Texture];
+						auto colorSpace = map == 0 || map == 4 ? ImageColorSpace::SRGB : ImageColorSpace::Linear;
+						auto key = std::make_pair(texture.Image, colorSpace);
+						auto found = imageCache.find(key);
+						if (found == imageCache.end())
+							found = imageCache.emplace(key, uploadImage(model.Images[texture.Image].Pixels, colorSpace))
+										.first;
+						imageIndex = found->second;
+						samplerIndex = view.Texture + 1;
+						if (texture.MinFilter == 9728 || texture.MinFilter == 9729)
+							subresources.numMipLevels = 1;
+						constants.UVTransform[map] = {view.Offset.x, view.Offset.y, view.UVScale.x, view.UVScale.y};
+						constants.UVExtra[map] = {view.Rotation, static_cast<float>(view.TexCoord), 0, 0};
+					}
+					bindings.addItem(nvrhi::BindingSetItem::Texture_SRV(
+						static_cast<uint32_t>(map), m_Textures[imageIndex], nvrhi::Format::UNKNOWN, subresources));
+					bindings.addItem(
+						nvrhi::BindingSetItem::Sampler(static_cast<uint32_t>(map), m_Samplers[samplerIndex]));
 				}
-				primitive.Bindings = device->createBindingSet(
-					nvrhi::BindingSetDesc()
-						.addItem(nvrhi::BindingSetItem::PushConstants(1, sizeof(DrawConstants)))
-						.addItem(nvrhi::BindingSetItem::ConstantBuffer(0, m_FrameConstants))
-						.addItem(nvrhi::BindingSetItem::Texture_SRV(0, m_Textures[imageIndex], nvrhi::Format::UNKNOWN,
-																	subresources))
-						.addItem(nvrhi::BindingSetItem::Sampler(0, m_Samplers[samplerIndex])),
-					m_BindingLayout);
+				commands->writeBuffer(primitive.Constants, &constants, sizeof(constants));
+				primitive.Bindings = device->createBindingSet(bindings, m_BindingLayout);
 				if (!primitive.Bindings)
 					throw std::runtime_error("Preview material binding creation failed");
 				nvrhi::BufferDesc vertexDesc;
@@ -421,17 +475,6 @@ namespace Aster
 			commands->setGraphicsState(state);
 			DrawConstants constants;
 			constants.Model = instance.World;
-			constants.BaseColor = material.BaseColor;
-			constants.Material = {material.Metallic, material.Roughness, material.Unlit ? 1.0f : 0.0f, 0};
-			constants.Extra = {0, material.AlphaCutoff, material.AlphaMode == MaterialAlphaMode::Mask ? 1.0f : 0.0f,
-							   material.DoubleSided ? 1.0f : 0.0f};
-			if (material.BaseColorTexture)
-			{
-				const auto& texture = *material.BaseColorTexture;
-				constants.Material.w = static_cast<float>(texture.TexCoord);
-				constants.UVTransform = {texture.Offset.x, texture.Offset.y, texture.UVScale.x, texture.UVScale.y};
-				constants.Extra.x = texture.Rotation;
-			}
 			commands->setPushConstants(&constants, sizeof(constants));
 			commands->drawIndexed(nvrhi::DrawArguments().setVertexCount(primitive.IndexCount));
 		}

@@ -157,6 +157,10 @@ int main(int argc, char** argv)
 		Check(glm::length(regenerated.Meshes[0].Primitives[0].Vertices[0].Tangent - glm::vec4(1, 0, 0, 1)) < 1e-5f);
 		normalMapped["materials"][0].erase("normalTexture");
 		Check(!importChanged(normalMapped).Meshes[0].Primitives[0].HasTangents);
+		normalMapped["materials"][0]["normalTexture"] = {{"index", 0}, {"texCoord", 1}};
+		normalMapped["materials"][0]["extensions"]["KHR_materials_unlit"] = Json::object();
+		normalMapped["extensionsUsed"] = Json::array({"KHR_materials_unlit"});
+		Check(!importChanged(normalMapped).Meshes[0].Primitives[0].HasTangents);
 		rejectChange([](Json& value) { value["materials"][0]["normalTexture"] = {{"index", 0}, {"texCoord", 1}}; });
 		std::ifstream binaryInput(fixtures / "Triangle.bin", std::ios::binary);
 		std::vector<char> invalidIndices((std::istreambuf_iterator<char>(binaryInput)), {});

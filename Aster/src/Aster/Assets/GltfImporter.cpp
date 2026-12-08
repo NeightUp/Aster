@@ -284,7 +284,7 @@ namespace Aster
 			if (source.material)
 			{
 				auto normalTexture = TextureView(source.material->normal_texture, data);
-				if (normalTexture && !result.HasTangents)
+				if (normalTexture && !source.material->unlit && !result.HasTangents)
 				{
 					if (!cgltf_find_accessor(&source, cgltf_attribute_type_texcoord, normalTexture->TexCoord))
 						throw std::invalid_argument("Normal-mapped primitive is missing its UV set");

@@ -5,12 +5,31 @@
 layout(location = 0) in vec4 v_Color;
 layout(location = 1) in vec3 v_Normal;
 layout(location = 2) in vec3 v_WorldPosition;
-layout(location = 3) in vec2 v_UV;
-layout(set = 0, binding = 1) uniform texture2D u_BaseColor;
-layout(set = 0, binding = 2) uniform sampler u_Sampler;
+layout(location = 3) in vec2 v_UV0;
+layout(location = 4) in vec2 v_UV1;
+layout(location = 5) in vec4 v_Tangent;
+layout(set = 0, binding = 2) uniform texture2D u_BaseColor;
+layout(set = 0, binding = 3) uniform texture2D u_MetallicRoughness;
+layout(set = 0, binding = 4) uniform texture2D u_Normal;
+layout(set = 0, binding = 5) uniform texture2D u_Occlusion;
+layout(set = 0, binding = 6) uniform texture2D u_Emissive;
+layout(set = 0, binding = 7) uniform sampler u_BaseSampler;
+layout(set = 0, binding = 8) uniform sampler u_MetallicSampler;
+layout(set = 0, binding = 9) uniform sampler u_NormalSampler;
+layout(set = 0, binding = 10) uniform sampler u_OcclusionSampler;
+layout(set = 0, binding = 11) uniform sampler u_EmissiveSampler;
 layout(location = 0) out vec4 o_Color;
 
 const float PI = 3.141592653589793;
+
+vec2 materialUV(int index)
+{
+    vec4 transform = u_Material.UVTransform[index];
+    vec4 extra = u_Material.UVExtra[index];
+    vec2 uv = (extra.y < 0.5 ? v_UV0 : v_UV1) * transform.zw;
+    float c = cos(extra.x), s = sin(extra.x);
+    return mat2(c, s, -s, c) * uv + transform.xy;
+}
 
 vec3 toSRGB(vec3 value)
 {
@@ -20,29 +39,50 @@ vec3 toSRGB(vec3 value)
 
 vec3 tonemap(vec3 color)
 {
+    // This curve has already saturated by 16; bound its products even when
+    // finite material emission overflows during HDR accumulation.
+    color = clamp(color, vec3(0), vec3(16));
     return clamp((color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14), 0.0, 1.0);
 }
 
 void main()
 {
-    vec4 base = v_Color * texture(sampler2D(u_BaseColor, u_Sampler), v_UV);
-    if (u_Draw.Extra.z > 0.5 && base.a < u_Draw.Extra.y)
+    vec4 base = v_Color * texture(sampler2D(u_BaseColor, u_BaseSampler), materialUV(0));
+    if (u_Material.AlphaOcclusion.y > 0.5 && base.a < u_Material.AlphaOcclusion.x)
         discard;
     base.a = 1.0; // Opaque and mask passes do not blend coverage alpha.
-    if (u_Draw.Material.z > 0.5)
+    if (u_Material.Material.z > 0.5)
     {
         o_Color = vec4(toSRGB(base.rgb), base.a);
         return;
     }
     vec3 n = length(v_Normal) > 1e-6 ? normalize(v_Normal) : vec3(0, 1, 0);
-    if (u_Draw.Extra.w > 0.5 && !gl_FrontFacing) n = -n;
+    vec3 tangent = v_Tangent.xyz - n * dot(n, v_Tangent.xyz);
+    if (length(tangent) < 1e-6) tangent = cross(n, abs(n.x) < 0.9 ? vec3(1,0,0) : vec3(0,1,0));
+    tangent = normalize(tangent);
+    vec3 bitangent = cross(n, tangent) * (v_Tangent.w < 0.0 ? -1.0 : 1.0);
+    if (u_Material.AlphaOcclusion.z > 0.5 && !gl_FrontFacing)
+    {
+        n = -n;
+        tangent = -tangent;
+        bitangent = -bitangent;
+    }
+    if (u_Material.Material.w > 0.5)
+    {
+        vec3 mapped = texture(sampler2D(u_Normal, u_NormalSampler), materialUV(2)).xyz * 2.0 - 1.0;
+        mapped.xy *= u_Material.EmissiveNormalScale.w;
+        mapped /= max(max(abs(mapped.x), max(abs(mapped.y), abs(mapped.z))), 1e-20);
+        vec3 worldNormal = mat3(tangent, bitangent, n) * mapped;
+        if (length(worldNormal) > 1e-6) n = normalize(worldNormal);
+    }
     vec3 viewDelta = u_Frame.CameraPosition.xyz - v_WorldPosition;
     vec3 v = length(viewDelta) > 1e-6 ? normalize(viewDelta) : vec3(0, 0, 1);
     vec3 l = normalize(u_Frame.LightDirection.xyz);
     vec3 halfDelta = v + l;
     vec3 h = length(halfDelta) > 1e-6 ? normalize(halfDelta) : n;
-    float metallic = clamp(u_Draw.Material.x, 0.0, 1.0);
-    float roughness = clamp(u_Draw.Material.y, 0.04, 1.0);
+    vec4 mr = texture(sampler2D(u_MetallicRoughness, u_MetallicSampler), materialUV(1));
+    float metallic = clamp(u_Material.Material.x * mr.b, 0.0, 1.0);
+    float roughness = clamp(u_Material.Material.y * mr.g, 0.04, 1.0);
     float nv = max(dot(n, v), 0.0001), nl = max(dot(n, l), 0.0);
     float nh = max(dot(n, h), 0.0), vh = max(dot(v, h), 0.0);
     float a = roughness * roughness, a2 = a * a;
@@ -54,6 +94,10 @@ void main()
     vec3 fresnel = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
     vec3 specular = distribution * geometry * fresnel / max(4.0 * nv * nl, 1e-6);
     vec3 diffuse = (1.0 - fresnel) * (1.0 - metallic) * base.rgb / PI;
-    vec3 radiance = (diffuse + specular) * u_Frame.LightColor.rgb * nl + 0.03 * base.rgb * (1.0 - metallic);
+    float occlusion = mix(1.0, texture(sampler2D(u_Occlusion, u_OcclusionSampler), materialUV(3)).r,
+        clamp(u_Material.AlphaOcclusion.w, 0.0, 1.0));
+    vec3 emission = texture(sampler2D(u_Emissive, u_EmissiveSampler), materialUV(4)).rgb * u_Material.EmissiveNormalScale.rgb;
+    vec3 radiance = (diffuse + specular) * u_Frame.LightColor.rgb * nl
+        + occlusion * 0.03 * base.rgb * (1.0 - metallic) + emission;
     o_Color = vec4(toSRGB(tonemap(radiance)), base.a);
 }

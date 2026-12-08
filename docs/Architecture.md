@@ -29,8 +29,9 @@
   The NVRHI adapter compensates for its negative viewport height so these public
   camera matrices preserve image orientation. GPU tests use asymmetric geometry.
 
-Rendering includes an indexed-mesh preview with sRGB base-color textures/mips,
-vertex/material factors, metallic/roughness direct lighting, alpha masking, and
+Rendering includes an indexed-mesh preview with all five glTF material maps,
+color-space-correct texture mips, tangent-space normals, vertex/material factors,
+metallic/roughness direct lighting, alpha masking, and
 D32 depth testing. It is not yet the complete PBR scene renderer. Frames
 are serialized with device-idle waits for lifecycle correctness. Frame pipelining
 and rendering passes remain work for the renderer milestone. One Vulkan context
@@ -115,7 +116,7 @@ reload is explicit. MeshRenderer selects a raw glTF mesh in entity-local space;
 glTF node transforms apply to whole-model previews, not to this mesh reference.
 Pinned MikkTSpace generates missing normal-map tangents, splits mirrored UV
 seams, and preserves the glTF flat-normal/tangent rules within geometry budgets.
-Additional material-map sampling and complete PBR scene rendering remain pending.
+Material-map GPU sampling is implemented; complete HDR scene rendering remains pending.
 See `docs/Assets.md`.
 
 ## Scene contracts
