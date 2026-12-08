@@ -1,5 +1,31 @@
 # Validation record
 
+## HDR scene pass and glTF material maps — 2026-12-08
+
+Windows Debug and Release pass all 40 CTest entries on GTX 1660 SUPER, including
+the real editor agent session and gizmo tests. Runtime and editor window/resize
+smoke checks both exit cleanly. NVRHI validation reports no errors; local Khronos
+layers remain unavailable.
+
+CPU coverage includes MikkTSpace tangent bases, mirrored UV seam splitting,
+degenerate UVs, vertex budgets, UV-set selection, authored tangent preservation,
+flat-normal tangent replacement and ignored unlit normal maps. GPU checks cover
+all five material maps, linear versus sRGB uses of a shared image, metallic and
+roughness channels, normal +Y and mirrored bases, zero normal scale, occlusion
+strength without darkening direct light, and emissive UV transforms/color space.
+The HDR tests read exactly 4.0 from the floating-point scene target, then check the
+display result. Independent asymmetric half-float inputs verify exposure at -1,
+0 and +1 stops, saturation, negative-input clamping and display orientation.
+Invalid exposure values fail before command recording.
+
+The complete CI workflow for tangent commit `d4755ea` passed, including Windows,
+macOS and Linux builds, sanitizers and strict Linux Vulkan/editor validation.
+Material commit `2bab4e9` CI is queued at this checkpoint. The earlier agent
+commit `329285c` passed every job except a cancelled macOS graphics job. macOS
+GPU runtime validation still requires MoltenVK; this Windows host cannot run the
+Unix sanitizer configuration. IBL, shadows, SSAO, simulation and export remain
+unfinished.
+
 ## Textured material preview and mip filtering — 2026-12-08
 
 - Windows Debug and Release: 32/32 CTest entries passed in each configuration.

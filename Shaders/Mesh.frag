@@ -31,20 +31,6 @@ vec2 materialUV(int index)
     return mat2(c, s, -s, c) * uv + transform.xy;
 }
 
-vec3 toSRGB(vec3 value)
-{
-    value = max(value, vec3(0));
-    return mix(12.92 * value, 1.055 * pow(value, vec3(1.0 / 2.4)) - 0.055, greaterThan(value, vec3(0.0031308)));
-}
-
-vec3 tonemap(vec3 color)
-{
-    // This curve has already saturated by 16; bound its products even when
-    // finite material emission overflows during HDR accumulation.
-    color = clamp(color, vec3(0), vec3(16));
-    return clamp((color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14), 0.0, 1.0);
-}
-
 void main()
 {
     vec4 base = v_Color * texture(sampler2D(u_BaseColor, u_BaseSampler), materialUV(0));
@@ -53,7 +39,7 @@ void main()
     base.a = 1.0; // Opaque and mask passes do not blend coverage alpha.
     if (u_Material.Material.z > 0.5)
     {
-        o_Color = vec4(toSRGB(base.rgb), base.a);
+        o_Color = vec4(clamp(base.rgb, vec3(0), vec3(65504)), base.a);
         return;
     }
     vec3 n = length(v_Normal) > 1e-6 ? normalize(v_Normal) : vec3(0, 1, 0);
@@ -99,5 +85,5 @@ void main()
     vec3 emission = texture(sampler2D(u_Emissive, u_EmissiveSampler), materialUV(4)).rgb * u_Material.EmissiveNormalScale.rgb;
     vec3 radiance = (diffuse + specular) * u_Frame.LightColor.rgb * nl
         + occlusion * 0.03 * base.rgb * (1.0 - metallic) + emission;
-    o_Color = vec4(toSRGB(tonemap(radiance)), base.a);
+    o_Color = vec4(clamp(radiance, vec3(0), vec3(65504)), base.a);
 }

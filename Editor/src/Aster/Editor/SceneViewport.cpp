@@ -51,20 +51,25 @@ namespace Aster
 			.setIsRenderTarget(true)
 			.enableAutomaticStateTracking(nvrhi::ResourceStates::ShaderResource);
 		auto color = m_Device->createTexture(desc);
+		desc.setFormat(nvrhi::Format::RGBA16_FLOAT);
+		auto hdr = m_Device->createTexture(desc);
 		desc.setFormat(nvrhi::Format::D32).enableAutomaticStateTracking(nvrhi::ResourceStates::DepthWrite);
 		auto depth = m_Device->createTexture(desc);
-		if (!color || !depth)
+		if (!color || !hdr || !depth)
 			throw std::runtime_error("Viewport image allocation failed");
 		auto framebuffer =
-			m_Device->createFramebuffer(nvrhi::FramebufferDesc().addColorAttachment(color).setDepthAttachment(depth));
-		if (!framebuffer)
+			m_Device->createFramebuffer(nvrhi::FramebufferDesc().addColorAttachment(hdr).setDepthAttachment(depth));
+		auto displayFramebuffer = m_Device->createFramebuffer(nvrhi::FramebufferDesc().addColorAttachment(color));
+		if (!framebuffer || !displayFramebuffer)
 			throw std::runtime_error("Viewport framebuffer allocation failed");
 		auto image = m_Gui.RegisterTexture(color);
 		if (m_Color)
 			m_Gui.UnregisterTexture(m_Image);
 		m_Color = std::move(color);
+		m_HDR = std::move(hdr);
 		m_Depth = std::move(depth);
 		m_Framebuffer = std::move(framebuffer);
+		m_DisplayFramebuffer = std::move(displayFramebuffer);
 		m_Image = image;
 	}
 
@@ -149,12 +154,13 @@ namespace Aster
 	{
 		if (!m_Framebuffer)
 			return;
-		commands->clearTextureFloat(m_Color, nvrhi::AllSubresources, nvrhi::Color(0.035f, 0.04f, 0.055f, 1));
+		commands->clearTextureFloat(m_HDR, nvrhi::AllSubresources, nvrhi::Color(0.035f, 0.04f, 0.055f, 1));
 		commands->clearDepthStencilTexture(m_Depth, nvrhi::AllSubresources, true, 1, false, 0);
 		std::map<const ModelAsset*, std::vector<MeshPreview::MeshInstance>> batches;
 		for (const auto& mesh : m_Meshes)
 			batches[mesh.Model.get()].push_back({mesh.MeshIndex, mesh.World});
 		for (const auto& [model, instances] : batches)
 			m_Models.at(model)->DrawMeshes(commands, m_Framebuffer, instances, GetViewProjection(), GetEye());
+		m_ToneMapper.Draw(commands, m_HDR, m_DisplayFramebuffer);
 	}
 }

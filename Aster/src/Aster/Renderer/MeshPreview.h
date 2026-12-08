@@ -11,7 +11,8 @@
 namespace Aster
 {
 
-	// Indexed material pass for asset previews and explicit scene mesh instances.
+	// Linear HDR material pass for asset previews and explicit scene mesh instances.
+	// Draw targets RGBA16F; apply ToneMapper once after all scene meshes.
 	// The owning Vulkan context outlives all resources.
 	class MeshPreview
 	{

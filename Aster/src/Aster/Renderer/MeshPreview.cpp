@@ -420,6 +420,8 @@ namespace Aster
 									std::span<const Instance> instances)
 	{
 		auto format = framebuffer->getDesc().colorAttachments.at(0).texture->getDesc().format;
+		if (format != nvrhi::Format::RGBA16_FLOAT)
+			throw std::invalid_argument("Scene mesh rendering requires an HDR RGBA16F target");
 		auto depthFormat = framebuffer->getFramebufferInfo().depthFormat;
 		FrameConstants frame;
 		for (int column = 0; column < 4; ++column)

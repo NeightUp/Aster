@@ -32,9 +32,13 @@
 Rendering includes an indexed-mesh preview with all five glTF material maps,
 color-space-correct texture mips, tangent-space normals, vertex/material factors,
 metallic/roughness direct lighting, alpha masking, and
-D32 depth testing. It is not yet the complete PBR scene renderer. Frames
+D32 depth testing. Scene meshes render linear radiance into RGBA16F with D32 depth;
+a separate fullscreen tone/exposure pass writes the display image before UI
+composition. The editor viewport and runtime preview share this path. Unlit
+materials skip lighting but receive the same global display transform.
+It is not yet the complete PBR scene renderer. Frames
 are serialized with device-idle waits for lifecycle correctness. Frame pipelining
-and rendering passes remain work for the renderer milestone. One Vulkan context
+and additional lighting passes remain work for the renderer milestone. One Vulkan context
 is supported per process because the static NVRHI backend uses a global dispatcher.
 The window must outlive its context, and all window operations use the main thread.
 Khronos validation is enabled when available; `--require-validation` fails clearly
@@ -116,7 +120,8 @@ reload is explicit. MeshRenderer selects a raw glTF mesh in entity-local space;
 glTF node transforms apply to whole-model previews, not to this mesh reference.
 Pinned MikkTSpace generates missing normal-map tangents, splits mirrored UV
 seams, and preserves the glTF flat-normal/tangent rules within geometry budgets.
-Material-map GPU sampling is implemented; complete HDR scene rendering remains pending.
+Material-map sampling and the HDR/display pass are implemented; IBL, shadows and
+SSAO remain pending.
 See `docs/Assets.md`.
 
 ## Scene contracts

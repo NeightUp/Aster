@@ -2,6 +2,7 @@
 #include "Aster/Assets/SceneAssets.h"
 #include "Aster/Editor/GuiRenderer.h"
 #include "Aster/Renderer/MeshPreview.h"
+#include "Aster/Renderer/ToneMapper.h"
 
 namespace Aster
 {
@@ -10,7 +11,7 @@ namespace Aster
 	class SceneViewport
 	{
 	public:
-		SceneViewport(nvrhi::IDevice* device, GuiRenderer& gui) : m_Device(device), m_Gui(gui)
+		SceneViewport(nvrhi::IDevice* device, GuiRenderer& gui) : m_Device(device), m_Gui(gui), m_ToneMapper(device)
 		{
 		}
 		~SceneViewport();
@@ -49,12 +50,13 @@ namespace Aster
 		glm::vec3 GetEye() const;
 		nvrhi::IDevice* m_Device;
 		GuiRenderer& m_Gui;
+		ToneMapper m_ToneMapper;
 		std::filesystem::path m_Root;
 		std::unique_ptr<SceneAssets> m_Assets;
 		std::vector<SceneMesh> m_Meshes;
 		std::map<const ModelAsset*, std::unique_ptr<MeshPreview>> m_Models;
-		nvrhi::TextureHandle m_Color, m_Depth;
-		nvrhi::FramebufferHandle m_Framebuffer;
+		nvrhi::TextureHandle m_Color, m_HDR, m_Depth;
+		nvrhi::FramebufferHandle m_Framebuffer, m_DisplayFramebuffer;
 		ImTextureRef m_Image;
 		glm::vec3 m_Center{0};
 		float m_Distance = 5, m_Yaw = 0, m_Pitch = 0;

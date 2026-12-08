@@ -78,6 +78,7 @@ if(ASTER_BUILD_GRAPHICS)
     add_library(AsterGraphics STATIC
         Aster/src/Aster/Platform/Window.cpp
         Aster/src/Aster/Renderer/MeshPreview.cpp
+        Aster/src/Aster/Renderer/ToneMapper.cpp
         Aster/src/Aster/Renderer/VulkanContext.cpp)
     include(cmake/Shaders.cmake)
     target_link_libraries(AsterGraphics PUBLIC Aster::Aster PRIVATE

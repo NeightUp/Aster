@@ -61,13 +61,19 @@ tangent-space +Y, normal scale, and transform handedness; double-sided back face
 reverse the basis. CPU-authored normal-mapped meshes must provide tangents (use
 `GenerateTangents`); glTF import generates them when necessary.
 The pass applies GGX/Smith/Schlick direct lighting and supports opaque,
-alpha-masked, unlit, double-sided and mirrored instances. It tone maps lit color
-and converts output to sRGB. Blended transparency is explicitly rejected until the
-HDR scene pipeline can composite it correctly. Occlusion affects the simple ambient
-term only; emission is added before tone mapping and unlit materials use base color
-only. The complete HDR/IBL renderer remains under development. GPU readback tests
+alpha-masked, unlit, double-sided and mirrored instances. Mesh output is linear
+RGBA16F, bounded to its finite range [0,65504]; a separate `ToneMapper` pass applies
+exposure, the fitted filmic curve and sRGB conversion to a distinct UNORM display
+target. The API accepts exposure in stops [-16,16]; the viewport/runtime currently
+use zero stops. The display pass follows all scene meshes and precedes editor UI.
+Unlit materials use base color only and receive the same display transform.
+Blended transparency remains explicitly rejected pending correct composition.
+Occlusion affects the simple ambient term only; emission is added in HDR.
+IBL, shadows and SSAO remain under development. GPU readback tests
 cover material channels, shared color/data images, normal directions and mirrored
 bases, zero normal scale, ambient-only occlusion, emission and per-map UV transforms.
+They also measure radiance 4.0 in the HDR target before display conversion and
+check asymmetric HDR quadrants, exposure changes, saturation and negative input.
 Validating a scene reference checks syntax, not file existence or mesh-index availability;
 those checks belong to project asset resolution.
 

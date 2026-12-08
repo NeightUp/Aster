@@ -2,6 +2,7 @@
 #include "Aster/Platform/Window.h"
 #include "Aster/Renderer/CommandRecording.h"
 #include "Aster/Renderer/MeshPreview.h"
+#include "Aster/Renderer/ToneMapper.h"
 
 #include <GLFW/glfw3.h>
 #include <nvrhi/validation.h>
@@ -44,7 +45,8 @@ namespace Aster
 			OcclusionMap,
 			OcclusionDirect,
 			EmissiveMap,
-			SharedColorData
+			SharedColorData,
+			HDREmission
 		};
 
 		struct ContextLease
@@ -264,6 +266,9 @@ namespace Aster
 				}
 			}
 			m_Preview.reset();
+			m_ToneMapper.reset();
+			m_HDRFramebuffer = nullptr;
+			m_HDR = nullptr;
 			m_Framebuffers.clear();
 			m_Depth = nullptr;
 			m_Targets.clear();
@@ -339,6 +344,13 @@ namespace Aster
 			m_Swapchain = std::move(replacement);
 			m_Acquire = m_Device->createSemaphoreUnique({});
 			m_Depth = CreateDepth(m_Extent.width, m_Extent.height);
+			m_HDR = CreateHDR(m_Extent.width, m_Extent.height);
+			m_HDRFramebuffer = m_RHI->createFramebuffer(
+				nvrhi::FramebufferDesc().addColorAttachment(m_HDR).setDepthAttachment(m_Depth));
+			if (!m_HDRFramebuffer)
+				throw std::runtime_error("Cannot create HDR presentation framebuffer");
+			if (!m_ToneMapper)
+				m_ToneMapper = std::make_unique<ToneMapper>(m_RHI);
 			for (auto image : m_Device->getSwapchainImagesKHR(*m_Swapchain))
 			{
 				nvrhi::TextureDesc texture;
@@ -402,9 +414,12 @@ namespace Aster
 			commands->clearDepthStencilTexture(m_Depth, nvrhi::AllSubresources, true, 1.0f, false, 0);
 			if (m_Preview)
 			{
+				commands->clearTextureFloat(m_HDR, nvrhi::AllSubresources,
+											nvrhi::Color(color[0], color[1], color[2], color[3]));
 				float aspect = static_cast<float>(m_Extent.width) / static_cast<float>(m_Extent.height);
-				m_Preview->Draw(commands, m_Framebuffers[index], m_Preview->GetPreviewCamera(aspect),
+				m_Preview->Draw(commands, m_HDRFramebuffer, m_Preview->GetPreviewCamera(aspect),
 								m_Preview->GetPreviewCameraPosition(aspect));
+				m_ToneMapper->Draw(commands, m_HDR, m_Framebuffers[index]);
 			}
 			if (overlay)
 				overlay(commands, m_Framebuffers[index]);
@@ -477,6 +492,7 @@ namespace Aster
 			if (!correct)
 				throw std::runtime_error("GPU clear/readback pixels differ from expected color");
 			VerifyMesh(MeshVerification::Textured);
+			ToneMapper(m_RHI).VerifyReadback();
 			VerifyMesh(MeshVerification::Minified);
 			VerifyMesh(MeshVerification::Lit);
 			VerifyMesh(MeshVerification::Masked);
@@ -486,7 +502,8 @@ namespace Aster
 				 {MeshVerification::RoughnessMap, MeshVerification::MetallicMap, MeshVerification::NormalY,
 				  MeshVerification::NormalNegativeY, MeshVerification::NormalX, MeshVerification::NormalMirroredX,
 				  MeshVerification::NormalMirroredY, MeshVerification::NormalScaleZero, MeshVerification::OcclusionMap,
-				  MeshVerification::OcclusionDirect, MeshVerification::EmissiveMap, MeshVerification::SharedColorData})
+				  MeshVerification::OcclusionDirect, MeshVerification::EmissiveMap, MeshVerification::SharedColorData,
+				  MeshVerification::HDREmission})
 				VerifyMesh(mode);
 			if (Errors != 0)
 				throw std::runtime_error("GPU validation reported errors");
@@ -615,6 +632,14 @@ namespace Aster
 					material.MetallicRoughnessTexture = MaterialTexture{0};
 					expectedMap = {132, 0, 0};
 				}
+				else if (mode == MeshVerification::HDREmission)
+				{
+					material.BaseColor = {0, 0, 0, 1};
+					material.Emissive = {4, 0, 0};
+					for (auto& vertex : primitive.Vertices)
+						vertex.Normal = {0, 0, -1};
+					expectedMap = {252, 0, 0};
+				}
 			}
 			model.Meshes.emplace_back().Primitives.push_back(primitive);
 			// Draw an overlapping blue triangle afterward, farther from the camera.
@@ -647,11 +672,21 @@ namespace Aster
 			auto depth = CreateDepth(64, 64);
 			auto framebuffer = m_RHI->createFramebuffer(
 				nvrhi::FramebufferDesc().addColorAttachment(texture).setDepthAttachment(depth));
+			auto hdr = CreateHDR(64, 64);
+			auto hdrStaging = mode == MeshVerification::HDREmission
+								  ? m_RHI->createStagingTexture(hdr->getDesc(), nvrhi::CpuAccessMode::Read)
+								  : nvrhi::StagingTextureHandle{};
+			if (mode == MeshVerification::HDREmission && !hdrStaging)
+				throw std::runtime_error("Cannot allocate HDR radiance readback");
+			auto sceneFramebuffer =
+				m_RHI->createFramebuffer(nvrhi::FramebufferDesc().addColorAttachment(hdr).setDepthAttachment(depth));
+			ToneMapper toneMapper(m_RHI);
 			auto commands = m_RHI->createCommandList();
-			if (!framebuffer || !commands)
+			if (!framebuffer || !sceneFramebuffer || !commands)
 				throw std::runtime_error("Cannot create mesh verification commands");
 			CommandRecording recording(m_RHI, commands);
 			commands->clearTextureFloat(texture, nvrhi::AllSubresources, nvrhi::Color(0, 0, 0, 1));
+			commands->clearTextureFloat(hdr, nvrhi::AllSubresources, nvrhi::Color(0, 0, 0, 1));
 			commands->clearDepthStencilTexture(depth, nvrhi::AllSubresources, true, 1.0f, false, 0);
 			glm::mat4 projection(1);
 			projection[1][1] = -1;
@@ -662,14 +697,31 @@ namespace Aster
 				// More than 16 instances exercise batched frame constants without
 				// exhausting the volatile constant-buffer version count.
 				std::vector<MeshPreview::MeshInstance> instances(32, {0, world});
-				preview.DrawMeshes(commands, framebuffer, instances, projection, {0, 0, 5});
+				preview.DrawMeshes(commands, sceneFramebuffer, instances, projection, {0, 0, 5});
 			}
 			else
-				preview.Draw(commands, framebuffer, projection);
+				preview.Draw(commands, sceneFramebuffer, projection);
+			toneMapper.Draw(commands, hdr, framebuffer);
+			if (hdrStaging)
+				commands->copyTexture(hdrStaging, {}, hdr, {});
 			commands->copyTexture(staging, {}, texture, {});
 			recording.Close();
 			recording.Submit();
 			m_Device->waitIdle();
+			if (hdrStaging)
+			{
+				size_t hdrPitch = 0;
+				auto* hdrPixels = static_cast<const uint8_t*>(
+					m_RHI->mapStagingTexture(hdrStaging, {}, nvrhi::CpuAccessMode::Read, &hdrPitch));
+				if (!hdrPixels)
+					throw std::runtime_error("HDR radiance mapping failed");
+				uint16_t radiance = 0;
+				if (hdrPitch >= 64 * 8)
+					std::memcpy(&radiance, hdrPixels + 32 * hdrPitch + 32 * 8, sizeof(radiance));
+				m_RHI->unmapStagingTexture(hdrStaging);
+				if (radiance != 0x4400) // Exactly 4.0 in binary16, before tone mapping.
+					throw std::runtime_error("Scene radiance was clipped or display-encoded before the HDR pass");
+			}
 			size_t pitch = 0;
 			auto* pixels =
 				static_cast<const uint8_t*>(m_RHI->mapStagingTexture(staging, {}, nvrhi::CpuAccessMode::Read, &pitch));
@@ -682,11 +734,11 @@ namespace Aster
 					return pixel[0] > 8 && pixel[1] < 64 && pixel[2] < 64 && pixel[3] == 255;
 				if (mode == MeshVerification::Lit)
 					return pixel[0] >= 32 && pixel[0] < 250 && pixel[1] < pixel[0] && pixel[2] < pixel[0];
-				std::array<int, 3> expected{255, 0, 0};
+				std::array<int, 3> expected{232, 0, 0};
 				if (mode == MeshVerification::Minified)
-					expected = {188, 0, 188};
+					expected = {206, 0, 206};
 				if (mode == MeshVerification::Masked)
-					expected = {0, 0, 255};
+					expected = {0, 0, 232};
 				for (size_t channel = 0; channel < 3; ++channel)
 					if (std::abs(static_cast<int>(pixel[channel]) - expected[channel]) > 2)
 						return false;
@@ -730,6 +782,21 @@ namespace Aster
 				throw std::runtime_error("GPU triangle coverage/color verification failed");
 		}
 
+		nvrhi::TextureHandle CreateHDR(uint32_t width, uint32_t height)
+		{
+			auto texture =
+				m_RHI->createTexture(nvrhi::TextureDesc()
+										 .setWidth(width)
+										 .setHeight(height)
+										 .setFormat(nvrhi::Format::RGBA16_FLOAT)
+										 .setIsRenderTarget(true)
+										 .setDebugName("Aster HDR scene color")
+										 .enableAutomaticStateTracking(nvrhi::ResourceStates::ShaderResource));
+			if (!texture)
+				throw std::runtime_error("Cannot allocate HDR scene color");
+			return texture;
+		}
+
 		nvrhi::TextureHandle CreateDepth(uint32_t width, uint32_t height)
 		{
 			nvrhi::TextureDesc desc;
@@ -769,6 +836,9 @@ namespace Aster
 		std::vector<nvrhi::TextureHandle> m_Targets;
 		std::vector<nvrhi::FramebufferHandle> m_Framebuffers;
 		nvrhi::TextureHandle m_Depth;
+		nvrhi::TextureHandle m_HDR;
+		nvrhi::FramebufferHandle m_HDRFramebuffer;
+		std::unique_ptr<ToneMapper> m_ToneMapper;
 		std::unique_ptr<MeshPreview> m_Preview;
 		std::vector<bool> m_Initialized;
 		vk::Extent2D m_Extent;
