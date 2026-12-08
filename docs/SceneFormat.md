@@ -11,6 +11,11 @@ Tag; names can be empty or duplicate. Entity UUIDs must be non-nil and unique in
 the scene. Identical UUIDs in separately loaded scenes are allowed; process-local
 Entity handles still cannot cross scene boundaries.
 
+`MeshRenderer` contains `asset` (a project-relative path with forward slashes) and
+`mesh` (a uint32 integer index into that model). Empty, absolute, drive-qualified,
+backslash-containing, dot, or traversing path segments are rejected. Scene loading
+does not perform asset I/O; project resolution validates referenced files later.
+
 Generated UUIDs use random version-4/variant bits, are unrelated to process-local
 handles, and are not security tokens. UUID parsing accepts upper/lowercase hex;
 writing uses canonical lowercase. UUID metadata is immutable during an entity's

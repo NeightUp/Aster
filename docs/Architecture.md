@@ -41,9 +41,9 @@ is a test failure, not silently skipped. CI compiles graphics on all platforms
 and uses Mesa software Vulkan plus Khronos validation on Linux. macOS runtime
 validation still requires a MoltenVK-capable environment.
 
-No mesh renderer, GUI editor, physics, audio, Lua binding, or export
+No GPU mesh drawing, GUI editor, physics, audio, Lua binding, or export
 pipeline is implemented yet. The validation scene exercises tag, transform, and
-camera components; it contains no mesh component.
+camera components plus a validated mesh reference.
 
 ## Scene persistence
 
@@ -69,6 +69,16 @@ because edits replace the scene and invalidate runtime handles.
 `AsterSceneTool` validates, inspects, normalizes and applies command files without
 graphics. It writes machine-readable results or complete scene JSON to stdout and
 never changes input files. See `docs/AgentCommands.md`. The GUI is not implemented.
+
+## Static asset import
+
+Pinned cgltf and stb_image adapters import static glTF/GLB triangle mesh data,
+PBR material inputs, textures with decoded pixels, and node transforms. Input,
+allocation and geometry limits are checked; external resources stay beneath the
+source asset directory. HDR float decoding is also available for later IBL work.
+`MeshRendererComponent` references a model path/mesh index and participates in
+scene validation, serialization and agent inspection. GPU asset upload, drawing,
+tangent generation and the asset cache are still pending. See `docs/Assets.md`.
 
 ## Scene contracts
 

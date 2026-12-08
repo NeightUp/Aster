@@ -11,11 +11,19 @@ supersedes the example remote in the original specification.
   under `.tools/`; do not commit binaries, generated builds, or caches.
 - Preserve the specification. Track delivered features and limitations in
   `docs/Architecture.md`, without describing planned systems as implemented.
+- Continue autonomously toward the full specification across milestones. The user
+  authorizes workspace-local dependencies/tools, implementation, debugging,
+  tests, review, documentation, commits and pushes. Stop for user intervention only
+  for an unresolved blocker, required permissions/system installation, required
+  manual graphics/hardware validation, or a significant unresolved design choice.
 
 ## Implementation
 
 - Use C++20 and CMake. Core engine code belongs in `Aster/src/Aster/` and compiles
   into the static `Aster` library. Keep editor dependencies out of the runtime core.
+- `AsterGraphics` isolates GLFW/NVRHI/Vulkan. `AsterEditorCore` owns the shared
+  transactional document model. Headless tooling must use that model rather than
+  bypass validation/history. Select entities by UUID across document replacement.
 - Follow Hazel naming: PascalCase types/functions/files/public data, camelCase
   parameters/locals, `m_PascalCase` private fields, `s_PascalCase` static fields,
   `ASTER_` macro prefix. Use tabs and Allman braces; `.clang-format` is authoritative.

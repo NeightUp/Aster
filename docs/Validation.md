@@ -1,5 +1,24 @@
 # Foundation validation
 
+## Static assets and image decoding — 2026-12-08
+
+- Windows Debug and Release: 32/32 CTest entries passed, including hardware GPU
+  readback. Asset tests pass for embedded glTF, external-resource glTF and GLB,
+  verifying geometry, flat normals, UVs, material factors, decoded PNG pixels,
+  sampler/image binding and node world transforms.
+- Negative tests cover malformed accessor counts/bounds, invalid index data,
+  unsupported topology/extensions, missing positions/files, invalid factors,
+  node cycles, remote/malformed images and traversal toward a real sibling file.
+- PNG and Radiance HDR decode checks verify pixels, format/API mismatch, invalid
+  input and dimension limits. HDR comparisons allow one RGBE quantization interval.
+- Review checked budgeted parser allocation, RAII file/parser/image cleanup,
+  overflow-safe accessor bounds, canonical resource containment, generated-normal
+  semantics, persistent mesh-reference validation and licenses. C parser/decoder
+  targets also inherit sanitizer instrumentation on the sanitizer preset.
+- Linux CI exposed an upstream static-library dependency missing from CMake's
+  graph; explicitly linking NVRHI's Vulkan backend to its common library corrects
+  one-pass Unix link ordering. Verification is pending the next CI run.
+
 ## Agent document model — 2026-12-08
 
 - Windows Debug and Release: 31/31 CTest entries passed with GPU tests enabled.

@@ -9,6 +9,8 @@ option(ASTER_RUN_GPU_TESTS "Register hardware-dependent GPU tests" OFF)
 include(cmake/Dependencies.cmake)
 
 add_library(AsterBuildOptions INTERFACE)
+add_library(AsterSanitizers INTERFACE)
+target_link_libraries(AsterBuildOptions INTERFACE AsterSanitizers)
 if(MSVC)
     target_compile_options(AsterBuildOptions INTERFACE /W4 /permissive- /EHsc)
     if(ASTER_WARNINGS_AS_ERRORS)
@@ -24,9 +26,11 @@ if(ASTER_ENABLE_SANITIZERS)
     if(WIN32 OR NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
         message(FATAL_ERROR "Aster sanitizers currently require Clang or GCC on Linux/macOS")
     endif()
-    target_compile_options(AsterBuildOptions INTERFACE -fsanitize=address,undefined -fno-omit-frame-pointer)
-    target_link_options(AsterBuildOptions INTERFACE -fsanitize=address,undefined)
+    target_compile_options(AsterSanitizers INTERFACE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(AsterSanitizers INTERFACE -fsanitize=address,undefined)
 endif()
+target_link_libraries(AsterGltfParser PRIVATE AsterSanitizers)
+target_link_libraries(AsterImageDecoder PRIVATE AsterSanitizers)
 
 add_library(Aster STATIC
     Aster/src/Aster/Core/UUID.cpp
@@ -34,6 +38,8 @@ add_library(Aster STATIC
     Aster/src/Aster/Scene/TransformComponent.cpp
     Aster/src/Aster/Scene/CameraComponent.cpp
     Aster/src/Aster/Scene/SceneSerializer.cpp
+    Aster/src/Aster/Assets/GltfImporter.cpp
+    Aster/src/Aster/Assets/ImageDecoder.cpp
 )
 add_library(Aster::Aster ALIAS Aster)
 target_include_directories(Aster PUBLIC Aster/src)
@@ -41,6 +47,7 @@ target_compile_features(Aster PUBLIC cxx_std_20)
 target_link_libraries(Aster PUBLIC glm::glm)
 target_link_libraries(Aster PRIVATE AsterBuildOptions)
 target_link_libraries(Aster PRIVATE nlohmann_json::nlohmann_json)
+target_link_libraries(Aster PRIVATE AsterGltfParser AsterImageDecoder)
 set_target_properties(Aster PROPERTIES CXX_EXTENSIONS OFF)
 
 add_executable(AsterSceneCheck Tests/ValidationScene.cpp)
@@ -60,7 +67,7 @@ if(ASTER_BUILD_GRAPHICS)
         Aster/src/Aster/Platform/Window.cpp
         Aster/src/Aster/Renderer/VulkanContext.cpp)
     target_link_libraries(AsterGraphics PUBLIC Aster::Aster PRIVATE
-        AsterBuildOptions glfw nvrhi nvrhi_vk Vulkan::Headers ${CMAKE_DL_LIBS})
+        AsterBuildOptions glfw nvrhi_vk Vulkan::Headers ${CMAKE_DL_LIBS})
     target_compile_definitions(AsterGraphics PRIVATE
         VK_NO_PROTOTYPES VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1 GLFW_INCLUDE_VULKAN GLFW_INCLUDE_NONE NOMINMAX)
     set_target_properties(AsterGraphics PROPERTIES CXX_EXTENSIONS OFF)

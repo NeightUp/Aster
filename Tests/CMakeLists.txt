@@ -38,3 +38,9 @@ add_test(NAME Tool.InspectScene COMMAND AsterSceneTool inspect ${PROJECT_SOURCE_
 add_test(NAME Tool.ApplyCommands COMMAND AsterSceneTool apply ${PROJECT_SOURCE_DIR}/Examples/Validation.aster.json ${PROJECT_SOURCE_DIR}/Examples/RenameCamera.commands.json)
 add_test(NAME Tool.RejectMissingInput COMMAND AsterSceneTool validate ${PROJECT_SOURCE_DIR}/Examples/DoesNotExist.aster.json)
 set_tests_properties(Tool.RejectMissingInput PROPERTIES WILL_FAIL TRUE)
+
+add_executable(AsterAssetTests AssetTests.cpp)
+target_link_libraries(AsterAssetTests PRIVATE Aster::Aster AsterBuildOptions nlohmann_json::nlohmann_json)
+set_target_properties(AsterAssetTests PROPERTIES CXX_EXTENSIONS OFF)
+add_test(NAME Assets.GltfImport COMMAND AsterAssetTests ${PROJECT_SOURCE_DIR}/Tests/Fixtures ${PROJECT_BINARY_DIR}/asset-test-output)
+set_tests_properties(Assets.GltfImport PROPERTIES TIMEOUT 30)

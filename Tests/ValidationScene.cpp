@@ -1,4 +1,5 @@
 #include "Aster/Scene/CameraComponent.h"
+#include "Aster/Scene/MeshRendererComponent.h"
 #include "Aster/Scene/Scene.h"
 #include "Aster/Scene/SceneSerializer.h"
 #include "Aster/Scene/TransformComponent.h"
@@ -17,6 +18,7 @@ int main()
 		scene.GetComponent<Aster::TransformComponent>(camera).GetViewMatrix();
 		auto object = scene.CreateEntity("Validation/Object");
 		scene.AddComponent<Aster::TransformComponent>(object).GetMatrix();
+		scene.AddComponent<Aster::MeshRendererComponent>(object, "Models/Triangle.gltf", 0).Validate();
 		auto temporary = scene.CreateEntity("Validation/Temporary");
 		if (!scene.DestroyEntity(temporary) || scene.IsAlive(temporary))
 			throw std::runtime_error("Entity destruction failed");

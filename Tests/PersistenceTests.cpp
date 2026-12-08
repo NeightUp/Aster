@@ -1,4 +1,5 @@
 #include "Aster/Scene/CameraComponent.h"
+#include "Aster/Scene/MeshRendererComponent.h"
 #include "Aster/Scene/SceneSerializer.h"
 #include "Aster/Scene/TransformComponent.h"
 
@@ -82,6 +83,7 @@ namespace
 		source.AddComponent<Aster::CameraComponent>(camera).FarClip = 500;
 		auto object = source.CreateEntity("Object");
 		source.AddComponent<Aster::TransformComponent>(object).Scale = {2, -3, 4};
+		source.AddComponent<Aster::MeshRendererComponent>(object, "Models/Triangle.gltf", 0);
 		source.RemoveComponent<Aster::TagComponent>(object);
 		auto text = Aster::SceneSerializer::Serialize(source);
 		auto loaded = Aster::SceneSerializer::Deserialize(text);
@@ -95,6 +97,7 @@ namespace
 		auto loadedObject = loaded->FindEntity(source.GetUUID(object));
 		Check(!loaded->HasComponent<Aster::TagComponent>(loadedObject));
 		Check(loaded->GetComponent<Aster::TransformComponent>(loadedObject).Scale == glm::vec3(2, -3, 4));
+		Check(loaded->GetComponent<Aster::MeshRendererComponent>(loadedObject).AssetPath == "Models/Triangle.gltf");
 		Check(Aster::SceneSerializer::Serialize(*loaded) == text);
 		struct UnsupportedComponent
 		{
@@ -110,6 +113,7 @@ namespace
 		auto entity = source.CreateEntity();
 		source.AddComponent<Aster::TransformComponent>(entity);
 		source.AddComponent<Aster::CameraComponent>(entity);
+		source.AddComponent<Aster::MeshRendererComponent>(entity, "Models/Triangle.gltf", 0);
 		auto valid = Json::parse(Aster::SceneSerializer::Serialize(source));
 		auto rejectChange = [&valid](auto&& mutate)
 		{
@@ -148,6 +152,11 @@ namespace
 			[]
 			{ Aster::SceneSerializer::Deserialize(std::string(Aster::SceneSerializer::MaxDocumentBytes + 1, ' ')); });
 		Reject([] { Aster::SceneSerializer::Deserialize(std::string(80, '[') + "0" + std::string(80, ']')); });
+		for (auto path : {"", "/absolute.gltf", "../escape.gltf", "Models//mesh.gltf", "C:/mesh.gltf",
+						  "Models\\mesh.gltf", "./mesh.gltf"})
+			rejectChange([&](Json& value) { value["entities"][0]["components"]["MeshRenderer"]["asset"] = path; });
+		rejectChange([](Json& value) { value["entities"][0]["components"]["MeshRenderer"]["mesh"] = -1; });
+		rejectChange([](Json& value) { value["entities"][0]["components"]["MeshRenderer"]["mesh"] = 4294967296ULL; });
 		auto active = Aster::SceneSerializer::Deserialize(valid.dump());
 		auto* previous = active.get();
 		Reject([&] { active = Aster::SceneSerializer::Deserialize("{}"); });

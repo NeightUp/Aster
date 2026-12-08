@@ -1,5 +1,6 @@
 #include "Aster/Scene/SceneSerializer.h"
 #include "Aster/Scene/CameraComponent.h"
+#include "Aster/Scene/MeshRendererComponent.h"
 #include "Aster/Scene/TransformComponent.h"
 
 #include <nlohmann/json.hpp>
@@ -58,7 +59,7 @@ namespace Aster
 		{
 			for (auto type : scene.GetComponentTypes(entity))
 				if (type != typeid(TagComponent) && type != typeid(TransformComponent) &&
-					type != typeid(CameraComponent))
+					type != typeid(CameraComponent) && type != typeid(MeshRendererComponent))
 					throw std::invalid_argument("Scene contains a component without a serialization codec");
 			Json components = Json::object();
 			if (scene.HasComponent<TagComponent>(entity))
@@ -78,6 +79,12 @@ namespace Aster
 				camera.GetProjection(1.0f);
 				components["Camera"] = {
 					{"verticalFov", camera.VerticalFovRadians}, {"near", camera.NearClip}, {"far", camera.FarClip}};
+			}
+			if (scene.HasComponent<MeshRendererComponent>(entity))
+			{
+				const auto& mesh = scene.GetComponent<MeshRendererComponent>(entity);
+				mesh.Validate();
+				components["MeshRenderer"] = {{"asset", mesh.AssetPath}, {"mesh", mesh.MeshIndex}};
 			}
 			entities.push_back({{"id", scene.GetUUID(entity).ToString()}, {"components", std::move(components)}});
 		}
@@ -155,6 +162,17 @@ namespace Aster
 											   Number(component.at("far"))};
 						camera.GetProjection(1.0f);
 						scene->AddComponent<CameraComponent>(entity, camera);
+					}
+					else if (position.key() == "MeshRenderer")
+					{
+						Fields(component, {"asset", "mesh"});
+						const auto& meshIndex = component.at("mesh");
+						if (!meshIndex.is_number_integer() || meshIndex < 0 ||
+							meshIndex > std::numeric_limits<uint32_t>::max())
+							throw std::invalid_argument("Mesh index must be a uint32 integer");
+						MeshRendererComponent mesh{component.at("asset").get<std::string>(), meshIndex.get<uint32_t>()};
+						mesh.Validate();
+						scene->AddComponent<MeshRendererComponent>(entity, std::move(mesh));
 					}
 					else
 						throw std::invalid_argument("Unknown scene component: " + position.key());

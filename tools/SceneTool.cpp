@@ -1,5 +1,6 @@
 #include "Aster/Editor/SceneDocument.h"
 #include "Aster/Scene/CameraComponent.h"
+#include "Aster/Scene/MeshRendererComponent.h"
 #include "Aster/Scene/TransformComponent.h"
 
 #include <nlohmann/json.hpp>
@@ -74,6 +75,8 @@ int main(int argc, char** argv)
 					record["components"].push_back("Transform");
 				if (scene.HasComponent<Aster::CameraComponent>(entity))
 					record["components"].push_back("Camera");
+				if (scene.HasComponent<Aster::MeshRendererComponent>(entity))
+					record["components"].push_back("MeshRenderer");
 				result["entities"].push_back(std::move(record));
 			}
 		}
