@@ -1,5 +1,6 @@
 #include "Aster/Renderer/MeshPreview.h"
 #include "Aster/Assets/ImageMipChain.h"
+#include "Aster/Renderer/CommandRecording.h"
 #include "Aster/Scene/CameraComponent.h"
 
 #include <AsterMeshFragmentShader.h>
@@ -87,7 +88,7 @@ namespace Aster
 		auto commands = device->createCommandList();
 		if (!commands)
 			throw std::runtime_error("Mesh upload command list creation failed");
-		commands->open();
+		CommandRecording recording(device, commands);
 		size_t textureBytes = 0;
 		auto uploadImage = [&](const ImagePixels& pixels)
 		{
@@ -304,8 +305,8 @@ namespace Aster
 		m_Radius = std::max(glm::length(maximum - m_Center), 0.1f);
 		if (!std::isfinite(m_Radius))
 			throw std::invalid_argument("Model bounds exceed preview range");
-		commands->close();
-		device->executeCommandList(commands);
+		recording.Close();
+		recording.Submit();
 		if (!device->waitForIdle())
 			throw std::runtime_error("Mesh upload did not complete");
 	}

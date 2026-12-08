@@ -1,5 +1,6 @@
 #include "Aster/Renderer/VulkanContext.h"
 #include "Aster/Platform/Window.h"
+#include "Aster/Renderer/CommandRecording.h"
 #include "Aster/Renderer/MeshPreview.h"
 
 #include <GLFW/glfw3.h>
@@ -172,7 +173,8 @@ namespace Aster
 				auto features = physical.getFeatures2<vk::PhysicalDeviceFeatures2, vk::PhysicalDeviceVulkan12Features,
 													  vk::PhysicalDeviceVulkan13Features>();
 				if (!features.get<vk::PhysicalDeviceVulkan12Features>().timelineSemaphore ||
-					!features.get<vk::PhysicalDeviceVulkan13Features>().synchronization2)
+					!features.get<vk::PhysicalDeviceVulkan13Features>().synchronization2 ||
+					!features.get<vk::PhysicalDeviceVulkan13Features>().dynamicRendering)
 					continue;
 				auto deviceExtensions = physical.enumerateDeviceExtensionProperties();
 				if (m_Surface && !HasExtension(deviceExtensions, VK_KHR_SWAPCHAIN_EXTENSION_NAME))
@@ -192,8 +194,9 @@ namespace Aster
 					break;
 			}
 			if (!m_Physical)
-				throw std::runtime_error("No Vulkan 1.3 graphics device with timeline semaphores, synchronization2 and "
-										 "required presentation support");
+				throw std::runtime_error(
+					"No Vulkan 1.3 graphics device with timeline semaphores, synchronization2, dynamic rendering and "
+					"required presentation support");
 			DeviceName = m_Physical.getProperties().deviceName.data();
 			std::vector<const char*> deviceExtensions;
 			if (m_Surface)
@@ -206,7 +209,7 @@ namespace Aster
 			vk::PhysicalDeviceVulkan12Features features12;
 			features12.setTimelineSemaphore(true);
 			vk::PhysicalDeviceVulkan13Features features13;
-			features13.setSynchronization2(true);
+			features13.setSynchronization2(true).setDynamicRendering(true);
 			features12.setPNext(&features13);
 			vk::DeviceCreateInfo deviceInfo;
 			deviceInfo.setQueueCreateInfos(queueInfo).setPEnabledExtensionNames(deviceExtensions).setPNext(&features12);
@@ -346,7 +349,12 @@ namespace Aster
 			return true;
 		}
 
-		bool Present(const std::array<float, 4>& color)
+		nvrhi::IDevice* GetRHIDevice() const
+		{
+			return m_RHI;
+		}
+
+		bool Present(const std::array<float, 4>& color, const FrameOverlay& overlay)
 		{
 			if (!m_Window)
 				throw std::logic_error("Cannot present without a window");
@@ -372,7 +380,7 @@ namespace Aster
 			auto commands = m_RHI->createCommandList();
 			if (!commands)
 				throw std::runtime_error("Cannot create graphics command list");
-			commands->open();
+			CommandRecording recording(m_RHI, commands);
 			commands->beginTrackingTextureState(m_Targets[index], nvrhi::AllSubresources,
 												m_Initialized[index] ? nvrhi::ResourceStates::Present
 																	 : nvrhi::ResourceStates::Common);
@@ -385,11 +393,13 @@ namespace Aster
 				m_Preview->Draw(commands, m_Framebuffers[index], m_Preview->GetPreviewCamera(aspect),
 								m_Preview->GetPreviewCameraPosition(aspect));
 			}
+			if (overlay)
+				overlay(commands, m_Framebuffers[index]);
 			commands->setTextureState(m_Targets[index], nvrhi::AllSubresources, nvrhi::ResourceStates::Present);
 			commands->commitBarriers();
-			commands->close();
+			recording.Close();
 			m_Backend->queueSignalSemaphore(nvrhi::CommandQueue::Graphics, *m_Finished[index], 0);
-			m_RHI->executeCommandList(commands);
+			recording.Submit();
 			m_Initialized[index] = true;
 			vk::PresentInfoKHR present;
 			present.setWaitSemaphores(*m_Finished[index]).setSwapchains(*m_Swapchain).setImageIndices(index);
@@ -407,6 +417,17 @@ namespace Aster
 
 		void Readback()
 		{
+			bool rejected = false;
+			try
+			{
+				SetPreview(ModelAsset{});
+			}
+			catch (const std::invalid_argument&)
+			{
+				rejected = true;
+			}
+			if (!rejected)
+				throw std::runtime_error("Empty preview model was accepted");
 			nvrhi::TextureDesc desc;
 			desc.setWidth(17)
 				.setHeight(9)
@@ -419,11 +440,11 @@ namespace Aster
 			auto commands = m_RHI->createCommandList();
 			if (!texture || !staging || !commands)
 				throw std::runtime_error("GPU verification resource allocation failed");
-			commands->open();
+			CommandRecording recording(m_RHI, commands);
 			commands->clearTextureFloat(texture, nvrhi::AllSubresources, nvrhi::Color(0.25f, 0.5f, 0.75f, 1.0f));
 			commands->copyTexture(staging, {}, texture, {});
-			commands->close();
-			m_RHI->executeCommandList(commands);
+			recording.Close();
+			recording.Submit();
 			m_Device->waitIdle();
 			size_t pitch = 0;
 			auto* data = static_cast<const unsigned char*>(
@@ -526,15 +547,15 @@ namespace Aster
 			auto commands = m_RHI->createCommandList();
 			if (!framebuffer || !commands)
 				throw std::runtime_error("Cannot create mesh verification commands");
-			commands->open();
+			CommandRecording recording(m_RHI, commands);
 			commands->clearTextureFloat(texture, nvrhi::AllSubresources, nvrhi::Color(0, 0, 0, 1));
 			commands->clearDepthStencilTexture(depth, nvrhi::AllSubresources, true, 1.0f, false, 0);
 			glm::mat4 projection(1);
 			projection[1][1] = -1;
 			preview.Draw(commands, framebuffer, projection);
 			commands->copyTexture(staging, {}, texture, {});
-			commands->close();
-			m_RHI->executeCommandList(commands);
+			recording.Close();
+			recording.Submit();
 			m_Device->waitIdle();
 			size_t pitch = 0;
 			auto* pixels =
@@ -640,9 +661,14 @@ namespace Aster
 	{
 		return m_Impl->Errors.load();
 	}
-	bool VulkanContext::Present(const std::array<float, 4>& color)
+	nvrhi::IDevice* VulkanContext::GetRHIDevice() const
 	{
-		return m_Impl->Present(color);
+		return m_Impl->GetRHIDevice();
+	}
+
+	bool VulkanContext::Present(const std::array<float, 4>& color, const FrameOverlay& overlay)
+	{
+		return m_Impl->Present(color, overlay);
 	}
 	void VulkanContext::VerifyReadback()
 	{

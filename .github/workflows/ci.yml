@@ -78,3 +78,6 @@ jobs:
       - name: Linux validated presentation and resize
         if: runner.os == 'Linux'
         run: xvfb-run -a ./build/graphics/AsterRuntime --smoke --model Tests/Fixtures/Triangle.glb --require-validation
+      - name: Linux validated editor and resize
+        if: runner.os == 'Linux'
+        run: xvfb-run -a ./build/graphics/AsterEditor --smoke --require-validation

@@ -43,7 +43,7 @@ is a test failure, not silently skipped. CI compiles graphics on all platforms
 and uses Mesa software Vulkan plus Khronos validation on Linux. macOS runtime
 validation still requires a MoltenVK-capable environment.
 
-No PBR scene rendering, GUI editor, physics, audio, Lua binding, or export
+No complete PBR scene rendering, physics, audio, Lua binding, or export
 pipeline is implemented yet. The validation scene exercises tag, transform, and
 camera components plus a validated mesh reference.
 
@@ -62,15 +62,23 @@ loss. See `docs/SceneFormat.md` for the schema and input bounds.
 
 ## Editor document model and agent tools
 
-The standalone editor will depend on `AsterEditorCore`, which currently contains
+The standalone editor depends on `AsterEditorCore`, which contains
 the headless `SceneDocument` model. Versioned command packets use JSON Patch with
 schema validation and transactional replacement. Bounded snapshot undo/redo is
-shared between future GUI operations and agent commands. Selection must use UUIDs
+shared between GUI operations and agent commands. Selection uses UUIDs
 because edits replace the scene and invalidate runtime handles.
 
 `AsterSceneTool` validates, inspects, normalizes and applies command files without
 graphics. It writes machine-readable results or complete scene JSON to stdout and
-never changes input files. See `docs/AgentCommands.md`. The GUI is not implemented.
+never changes input files. See `docs/AgentCommands.md`.
+
+`AsterEditor` uses pinned Dear ImGui with its GLFW platform adapter and an owned
+NVRHI renderer, including dynamic font textures, clipping and vertex offsets.
+The initial shell provides entity creation/deletion, UUID selection, tag and
+position/scale inspection, shared undo/redo, and GPU diagnostics. Inline edits
+commit on Enter. Scene/project loading, persistent layouts, viewport/gizmos and
+full component authoring remain pending; this shell is not the finished editor.
+`AsterEditor --smoke` exercises rendering, document history and window resize.
 
 ## Static asset import
 

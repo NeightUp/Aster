@@ -2,8 +2,16 @@
 
 #include <array>
 #include <cstddef>
+#include <functional>
 #include <memory>
 #include <string>
+
+namespace nvrhi
+{
+	class IDevice;
+	class ICommandList;
+	class IFramebuffer;
+}
 
 namespace Aster
 {
@@ -28,7 +36,10 @@ namespace Aster
 		const std::string& GetDeviceName() const;
 		bool IsValidationEnabled() const;
 		size_t GetErrorCount() const;
-		bool Present(const std::array<float, 4>& color);
+		using FrameOverlay = std::function<void(nvrhi::ICommandList*, nvrhi::IFramebuffer*)>;
+		// Overlay resources must outlive submission; Present waits for GPU completion.
+		bool Present(const std::array<float, 4>& color, const FrameOverlay& overlay = {});
+		nvrhi::IDevice* GetRHIDevice() const;
 		void VerifyReadback();
 		void SetPreviewModel(const ModelAsset& model);
 

@@ -6,6 +6,7 @@ Retain these notices with distributed binaries and packaged source dependencies.
 
 | Dependency | Version / revision | License selected | Notice |
 | --- | --- | --- | --- |
+| Dear ImGui (editor only) | docking / `c1e71618a602b32b56e00cd2924775acd0f4f512` | MIT | `licenses/ImGui.txt` |
 | GLFW | 3.4 / `7b6aead9fb88b3623e3b3725ebb42670cbe4c579` | zlib | `licenses/GLFW.txt` |
 | GLM | 1.0.1 / `0af55ccecd98d4e5a8d1fad7de25ba429d60e863` | MIT (dual-license choice) | `licenses/GLM.txt` |
 | nlohmann/json | 3.12.0 / `55f93686c01528224f448c19128836e7df245f72` | MIT | `licenses/nlohmann-json.txt` |

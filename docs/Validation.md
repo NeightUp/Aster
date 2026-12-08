@@ -104,6 +104,27 @@ GPU CI and the remaining platform jobs were still pending when this entry was ma
   test exposed an invalid resting texture state, which was fixed and retested.
   GLFW's Vulkan declarations are explicitly enabled so include sorting is safe.
 
+## Standalone editor shell and Vulkan features
+
+Windows Debug and Release builds and all 32 CTest entries passed on 2026-12-08.
+The editor smoke additionally verifies GPU pixels for textured alpha blending
+and scissor clipping, entity creation/history, presentation and resize. Both
+configurations were exercised on the GTX 1660 SUPER. Local Khronos layers are
+unavailable; NVRHI validation is enabled.
+
+CI for `cafbdf2` passed Windows/Ubuntu CPU tests, sanitizers and all three graphics
+builds; the macOS Release CPU job was still queued when inspected. Linux Khronos
+validation exposed missing dynamic-rendering feature enablement, corrected in
+this increment. Its rerun is pending; do not infer strict validation success from
+local driver acceptance. Interrupted NVRHI recordings now submit their already
+recorded work during exception cleanup to release upstream self-references; an
+invalid empty model exercises this path before subsequent GPU checks.
+
+Pre-commit review covered editor dependency isolation, resource lifetimes,
+transaction/selection invalidation, pipeline attachment compatibility, shader
+bindings, clipping and dynamic font-texture updates. Project persistence,
+viewport/gizmos and complete component authoring remain pending.
+
 ## Initial scene core
 
 Local checks on Windows, 2026-12-08, using LLVM-MinGW/Clang 23.1.7,
