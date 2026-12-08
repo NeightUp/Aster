@@ -65,7 +65,9 @@ set_target_properties(AsterSceneTool PROPERTIES CXX_EXTENSIONS OFF)
 if(ASTER_BUILD_GRAPHICS)
     add_library(AsterGraphics STATIC
         Aster/src/Aster/Platform/Window.cpp
+        Aster/src/Aster/Renderer/MeshPreview.cpp
         Aster/src/Aster/Renderer/VulkanContext.cpp)
+    include(cmake/Shaders.cmake)
     target_link_libraries(AsterGraphics PUBLIC Aster::Aster PRIVATE
         AsterBuildOptions glfw nvrhi_vk Vulkan::Headers ${CMAKE_DL_LIBS})
     target_compile_definitions(AsterGraphics PRIVATE

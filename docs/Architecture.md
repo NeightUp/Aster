@@ -27,7 +27,8 @@
   camera forward -Z. Matrices compose translation * normalized rotation * scale.
   Projection maps depth to [0,1] and flips Y for a positive Vulkan viewport.
 
-Bootstrap rendering currently clears a window; it does not draw meshes. Frames
+Rendering includes an unlit indexed-mesh asset preview with vertex/material colors
+and D32 depth testing. It is not yet the PBR scene renderer. Frames
 are serialized with device-idle waits for lifecycle correctness. Frame pipelining
 and rendering passes remain work for the renderer milestone. One Vulkan context
 is supported per process because the static NVRHI backend uses a global dispatcher.
@@ -41,7 +42,7 @@ is a test failure, not silently skipped. CI compiles graphics on all platforms
 and uses Mesa software Vulkan plus Khronos validation on Linux. macOS runtime
 validation still requires a MoltenVK-capable environment.
 
-No GPU mesh drawing, GUI editor, physics, audio, Lua binding, or export
+No PBR scene rendering, GUI editor, physics, audio, Lua binding, or export
 pipeline is implemented yet. The validation scene exercises tag, transform, and
 camera components plus a validated mesh reference.
 
@@ -77,8 +78,9 @@ PBR material inputs, textures with decoded pixels, and node transforms. Input,
 allocation and geometry limits are checked; external resources stay beneath the
 source asset directory. HDR float decoding is also available for later IBL work.
 `MeshRendererComponent` references a model path/mesh index and participates in
-scene validation, serialization and agent inspection. GPU asset upload, drawing,
-tangent generation and the asset cache are still pending. See `docs/Assets.md`.
+scene validation, serialization and agent inspection. GPU mesh upload and an unlit
+preview pass are implemented. Tangent generation, texture sampling, PBR scene
+rendering and the asset cache remain pending. See `docs/Assets.md`.
 
 ## Scene contracts
 

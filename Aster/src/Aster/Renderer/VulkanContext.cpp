@@ -1,5 +1,6 @@
 #include "Aster/Renderer/VulkanContext.h"
 #include "Aster/Platform/Window.h"
+#include "Aster/Renderer/MeshPreview.h"
 
 #include <GLFW/glfw3.h>
 #include <nvrhi/validation.h>
@@ -234,6 +235,9 @@ namespace Aster
 					std::cerr << "Vulkan shutdown: " << error.what() << '\n';
 				}
 			}
+			m_Preview.reset();
+			m_Framebuffers.clear();
+			m_Depth = nullptr;
 			m_Targets.clear();
 			m_Finished.clear();
 			m_Acquire.reset();
@@ -301,10 +305,12 @@ namespace Aster
 				.setClipped(true)
 				.setOldSwapchain(m_Swapchain ? *m_Swapchain : vk::SwapchainKHR{});
 			auto replacement = m_Device->createSwapchainKHRUnique(info);
+			m_Framebuffers.clear();
 			m_Targets.clear();
 			m_Finished.clear();
 			m_Swapchain = std::move(replacement);
 			m_Acquire = m_Device->createSemaphoreUnique({});
+			m_Depth = CreateDepth(m_Extent.width, m_Extent.height);
 			for (auto image : m_Device->getSwapchainImagesKHR(*m_Swapchain))
 			{
 				nvrhi::TextureDesc texture;
@@ -318,6 +324,10 @@ namespace Aster
 					nvrhi::ObjectTypes::VK_Image, nvrhi::Object(static_cast<VkImage>(image)), texture));
 				if (!m_Targets.back())
 					throw std::runtime_error("Cannot wrap swapchain image");
+				m_Framebuffers.push_back(m_RHI->createFramebuffer(
+					nvrhi::FramebufferDesc().addColorAttachment(m_Targets.back()).setDepthAttachment(m_Depth)));
+				if (!m_Framebuffers.back())
+					throw std::runtime_error("Cannot create swapchain framebuffer");
 				m_Finished.push_back(m_Device->createSemaphoreUnique({}));
 			}
 			m_Initialized.assign(m_Targets.size(), false);
@@ -356,6 +366,11 @@ namespace Aster
 																	 : nvrhi::ResourceStates::Common);
 			commands->clearTextureFloat(m_Targets[index], nvrhi::AllSubresources,
 										nvrhi::Color(color[0], color[1], color[2], color[3]));
+			commands->clearDepthStencilTexture(m_Depth, nvrhi::AllSubresources, true, 1.0f, false, 0);
+			if (m_Preview)
+				m_Preview->Draw(commands, m_Framebuffers[index],
+								m_Preview->GetPreviewCamera(static_cast<float>(m_Extent.width) /
+															static_cast<float>(m_Extent.height)));
 			commands->setTextureState(m_Targets[index], nvrhi::AllSubresources, nvrhi::ResourceStates::Present);
 			commands->commitBarriers();
 			commands->close();
@@ -413,8 +428,101 @@ namespace Aster
 			m_RHI->unmapStagingTexture(staging);
 			if (!correct)
 				throw std::runtime_error("GPU clear/readback pixels differ from expected color");
+			VerifyMesh();
 			if (Errors != 0)
 				throw std::runtime_error("GPU validation reported errors");
+		}
+
+		void SetPreview(const ModelAsset& model)
+		{
+			m_Device->waitIdle();
+			auto replacement = std::make_unique<MeshPreview>(m_RHI, model);
+			m_Preview = std::move(replacement);
+		}
+
+		void VerifyMesh()
+		{
+			ModelAsset model;
+			MeshPrimitive primitive;
+			primitive.Vertices.resize(3);
+			primitive.Vertices[0].Position = {-0.75f, -0.75f, 0.5f};
+			primitive.Vertices[1].Position = {0.75f, -0.75f, 0.5f};
+			primitive.Vertices[2].Position = {0.0f, 0.75f, 0.5f};
+			primitive.Indices = {0, 1, 2};
+			primitive.Material = 0;
+			model.Materials.emplace_back().BaseColor = {1, 0, 0, 1};
+			model.Meshes.emplace_back().Primitives.push_back(primitive);
+			// Draw an overlapping blue triangle afterward, farther from the camera.
+			for (auto& vertex : primitive.Vertices)
+				vertex.Position.z = 0.75f;
+			primitive.Material = 1;
+			model.Materials.emplace_back().BaseColor = {0, 0, 1, 1};
+			model.Meshes.back().Primitives.push_back(std::move(primitive));
+			MeshPreview preview(m_RHI, model);
+			nvrhi::TextureDesc desc;
+			desc.setWidth(64)
+				.setHeight(64)
+				.setFormat(nvrhi::Format::RGBA8_UNORM)
+				.setIsRenderTarget(true)
+				.setDebugName("Aster mesh GPU verification")
+				.enableAutomaticStateTracking(nvrhi::ResourceStates::ShaderResource);
+			auto texture = m_RHI->createTexture(desc);
+			auto staging = m_RHI->createStagingTexture(desc, nvrhi::CpuAccessMode::Read);
+			if (!texture || !staging)
+				throw std::runtime_error("Cannot allocate mesh verification images");
+			auto depth = CreateDepth(64, 64);
+			auto framebuffer = m_RHI->createFramebuffer(
+				nvrhi::FramebufferDesc().addColorAttachment(texture).setDepthAttachment(depth));
+			auto commands = m_RHI->createCommandList();
+			if (!framebuffer || !commands)
+				throw std::runtime_error("Cannot create mesh verification commands");
+			commands->open();
+			commands->clearTextureFloat(texture, nvrhi::AllSubresources, nvrhi::Color(0, 0, 0, 1));
+			commands->clearDepthStencilTexture(depth, nvrhi::AllSubresources, true, 1.0f, false, 0);
+			preview.Draw(commands, framebuffer, glm::mat4(1));
+			commands->copyTexture(staging, {}, texture, {});
+			commands->close();
+			m_RHI->executeCommandList(commands);
+			m_Device->waitIdle();
+			size_t pitch = 0;
+			auto* pixels =
+				static_cast<const uint8_t*>(m_RHI->mapStagingTexture(staging, {}, nvrhi::CpuAccessMode::Read, &pitch));
+			if (!pixels)
+				throw std::runtime_error("Mesh verification readback failed");
+			bool correct = pitch >= 64 * 4;
+			size_t covered = 0;
+			for (size_t y = 0; correct && y < 64; ++y)
+				for (size_t x = 0; x < 64; ++x)
+				{
+					const auto* pixel = pixels + y * pitch + x * 4;
+					if (pixel[0] > 250 && pixel[1] == 0 && pixel[2] == 0)
+						++covered;
+				}
+			if (correct)
+			{
+				const auto* center = pixels + 32 * pitch + 32 * 4;
+				correct = center[0] == 255 && center[1] == 0 && center[2] == 0 && pixels[0] == 0 && covered >= 800 &&
+						  covered <= 1600;
+			}
+			m_RHI->unmapStagingTexture(staging);
+			if (!correct)
+				throw std::runtime_error("GPU triangle coverage/color verification failed");
+		}
+
+		nvrhi::TextureHandle CreateDepth(uint32_t width, uint32_t height)
+		{
+			nvrhi::TextureDesc desc;
+			desc.setWidth(width)
+				.setHeight(height)
+				.setFormat(nvrhi::Format::D32)
+				.setIsRenderTarget(true)
+				.setDebugName("Aster depth")
+				.enableAutomaticStateTracking(nvrhi::ResourceStates::DepthWrite);
+			desc.isShaderResource = false;
+			auto texture = m_RHI->createTexture(desc);
+			if (!texture)
+				throw std::runtime_error("Cannot allocate D32 depth target");
+			return texture;
 		}
 
 		std::string DeviceName;
@@ -438,6 +546,9 @@ namespace Aster
 		vk::UniqueSemaphore m_Acquire;
 		std::vector<vk::UniqueSemaphore> m_Finished;
 		std::vector<nvrhi::TextureHandle> m_Targets;
+		std::vector<nvrhi::FramebufferHandle> m_Framebuffers;
+		nvrhi::TextureHandle m_Depth;
+		std::unique_ptr<MeshPreview> m_Preview;
 		std::vector<bool> m_Initialized;
 		vk::Extent2D m_Extent;
 		std::pair<int, int> m_WindowSize{};
@@ -460,13 +571,18 @@ namespace Aster
 	{
 		return m_Impl->Errors.load();
 	}
-	bool VulkanContext::PresentClear(const std::array<float, 4>& color)
+	bool VulkanContext::Present(const std::array<float, 4>& color)
 	{
 		return m_Impl->Present(color);
 	}
 	void VulkanContext::VerifyReadback()
 	{
 		m_Impl->Readback();
+	}
+
+	void VulkanContext::SetPreviewModel(const ModelAsset& model)
+	{
+		m_Impl->SetPreview(model);
 	}
 
 }

@@ -11,6 +11,7 @@ Retain these notices with distributed binaries and packaged source dependencies.
 | nlohmann/json | 3.12.0 / `55f93686c01528224f448c19128836e7df245f72` | MIT | `licenses/nlohmann-json.txt` |
 | cgltf | 1.15 / `360db1a95480fe102ae9c69b27c5d101167ff5ba` | MIT | `licenses/cgltf.txt` |
 | stb_image | `6b5799bae8a1fe3792691ef4b72ae26434c3e799` | MIT (dual-license choice) | `licenses/stb.txt` |
+| glslang (development tool) | 16.7.0 / `d1af4663be4afac702c852479b233a93272165b9` | BSD/MIT/Apache notices, per source | `licenses/glslang.txt` |
 | NVRHI | `648f745142a929a1a61c91799a3be1f6969bbcf8` | MIT | `licenses/NVRHI.txt` |
 | Vulkan-Headers and bundled Vulkan-Hpp | 1.4.352 / `015e25c3c91b70eb1a754d36fb14c4ba6ad9b0b9` | Apache-2.0 or MIT, per-file SPDX | `licenses/Vulkan-Headers.md`, `licenses/Apache-2.0.txt`, `licenses/Khronos-MIT.txt` |
 

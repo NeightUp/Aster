@@ -6,7 +6,7 @@ camera math, and a GLFW/NVRHI Vulkan runtime bootstrap. It is not yet a game edi
 
 ## Build and test
 
-With CMake 3.25+, Ninja, and a C++20 compiler on PATH:
+With CMake 3.25+, Ninja, a C++20 compiler, and Python 3 on PATH:
 
 ```sh
 cmake --preset debug
@@ -41,19 +41,24 @@ Vulkan-capable driver is needed to run graphics, and macOS requires MoltenVK.
 For a CPU-only build use `-DASTER_BUILD_GRAPHICS=OFF`, or `Build.ps1 -Headless`.
 
 Run `build/debug/AsterSceneCheck` (`.exe` on Windows) to exercise the scene core.
-`AsterRuntime` opens a window with a clear-color Vulkan bootstrap:
+`AsterRuntime` opens a Vulkan window with an optional unlit mesh preview:
 
 ```powershell
 ./build/debug/AsterRuntime.exe --gpu-test
 ./build/debug/AsterRuntime.exe --smoke
+./build/debug/AsterRuntime.exe --smoke --model Tests/Fixtures/Triangle.glb
 ```
 
-The first verifies GPU pixels and context recreation without a window. The second
-presents eight frames and resizes before closing. Add `--require-validation` to
+The first verifies GPU clear, indexed triangle coverage/depth, and context recreation
+without a window. The windowed checks present eight frames and resize before closing.
+Use `--model <file>` without `--smoke` to keep the asset preview open. Add `--require-validation` to
 require Khronos validation layers. NVRHI validation is always on. For LLVM-MinGW,
 put `.tools/llvm-mingw-20261202-ucrt-x86_64/bin` on the current process PATH before
 launching an executable directly. `Build.ps1 -GpuTests` registers and runs the
 hardware readback check in CTest. GPU tests are otherwise excluded from CPU suites.
+GLSL shaders compile to embedded SPIR-V using the pinned, source-built glslang
+tool; Python is needed for its build-time generated headers. CPU-only builds do
+not require that tool or Python. No compiled shader binaries are committed.
 
 ## Scene example
 

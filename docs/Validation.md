@@ -1,5 +1,22 @@
 # Foundation validation
 
+## Mesh preview and shader pipeline — 2026-12-08
+
+- Windows Debug and Release: 32/32 CTest entries passed. GPU verification covers indexed triangle color/coverage and depth
+  occlusion, in addition to odd-width clear/readback and context recreation.
+  Tests also reject a second simultaneous Vulkan context.
+- Imported GLB windowed smoke test passed on GTX 1660 SUPER, including resize.
+- GLSL-to-SPIR-V builds use pinned glslang 16.7.0 source; generated shader headers
+  stay in the build directory. Source changes rebuild the embedded shaders.
+- Review checked vertex layout and push-constant alignment, upload completion,
+  per-format/depth pipeline compatibility, framebuffer/depth teardown, invalid
+  model rejection, and cached per-primitive bounds for instanced previews.
+- Linux CI now links the runtime successfully. Its next failure was an outdated
+  hard-coded Mesa ICD filename; CI now discovers the installed manifest. Source
+  caches and bounded job concurrency reduce repeated dependency fetches after one
+  runner received an upstream HTTP 403. Full validated Linux GPU results remain
+  pending until the corrected workflow runs.
+
 ## Static assets and image decoding — 2026-12-08
 
 - Windows Debug and Release: 32/32 CTest entries passed, including hardware GPU

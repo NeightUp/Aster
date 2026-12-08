@@ -9,6 +9,7 @@ namespace Aster
 {
 
 	class Window;
+	struct ModelAsset;
 
 	struct GraphicsSettings
 	{
@@ -27,8 +28,9 @@ namespace Aster
 		const std::string& GetDeviceName() const;
 		bool IsValidationEnabled() const;
 		size_t GetErrorCount() const;
-		bool PresentClear(const std::array<float, 4>& color);
+		bool Present(const std::array<float, 4>& color);
 		void VerifyReadback();
+		void SetPreviewModel(const ModelAsset& model);
 
 	private:
 		class Impl;

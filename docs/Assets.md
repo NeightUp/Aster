@@ -37,7 +37,9 @@ texture importer uses the LDR decoder; HDR decoding is for environment-map work.
 
 `MeshRendererComponent` stores a portable project-relative asset path and uint32
 mesh index. Its codec, path validation and agent inspection are implemented, but
-GPU mesh upload/drawing and the asset cache remain under development. Validating
+GPU indexed-mesh upload and an unlit, depth-tested material/vertex-color preview
+are implemented. Texture sampling, PBR shading and the asset cache remain under
+development. Validating
 a scene reference checks syntax, not file existence or mesh-index availability;
 those checks belong to project asset resolution.
 

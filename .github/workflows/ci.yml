@@ -15,9 +15,14 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest, ubuntu-24.04]
         preset: [debug, release]
+      max-parallel: 3
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v6.1.0
+        with:
+          path: .cache/upstream
+          key: aster-sources-${{ runner.os }}-${{ hashFiles('cmake/Dependencies.cmake') }}
       - name: Configure
         run: cmake -S . -B build/ci -DCMAKE_BUILD_TYPE=${{ matrix.preset == 'debug' && 'Debug' || 'Release' }} -DBUILD_TESTING=ON -DASTER_BUILD_GRAPHICS=OFF
       - name: Build
@@ -29,6 +34,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v6.1.0
+        with:
+          path: .cache/upstream
+          key: aster-sources-${{ runner.os }}-${{ hashFiles('cmake/Dependencies.cmake') }}
       - name: Configure
         run: cmake --preset sanitized -DASTER_BUILD_GRAPHICS=OFF
       - name: Build
@@ -41,23 +50,31 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-24.04]
+      max-parallel: 2
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v6.1.0
+        with:
+          path: .cache/upstream
+          key: aster-graphics-sources-${{ runner.os }}-${{ hashFiles('cmake/Dependencies.cmake') }}
       - name: Linux graphics dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxkbcommon-dev libwayland-dev mesa-vulkan-drivers vulkan-validationlayers xvfb
+      - name: Locate Mesa software Vulkan driver
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          aster_driver=$(find /usr/share/vulkan/icd.d -maxdepth 1 -name '*lvp*.json' -print -quit)
+          test -n "$aster_driver"
+          echo "VK_DRIVER_FILES=$aster_driver" >> "$GITHUB_ENV"
       - name: Configure
         run: cmake -S . -B build/graphics -DCMAKE_BUILD_TYPE=Debug -DASTER_BUILD_GRAPHICS=ON
       - name: Build
         run: cmake --build build/graphics --config Debug --parallel 2
       - name: Linux validated GPU readback
         if: runner.os == 'Linux'
-        env:
-          VK_DRIVER_FILES: /usr/share/vulkan/icd.d/lvp_icd.x86_64.json
         run: ./build/graphics/AsterRuntime --gpu-test --require-validation
       - name: Linux validated presentation and resize
         if: runner.os == 'Linux'
-        env:
-          VK_DRIVER_FILES: /usr/share/vulkan/icd.d/lvp_icd.x86_64.json
-        run: xvfb-run -a ./build/graphics/AsterRuntime --smoke --require-validation
+        run: xvfb-run -a ./build/graphics/AsterRuntime --smoke --model Tests/Fixtures/Triangle.glb --require-validation
