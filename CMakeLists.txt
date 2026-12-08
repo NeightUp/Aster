@@ -1,0 +1,43 @@
+cmake_minimum_required(VERSION 3.25)
+project(Aster VERSION 0.1.0 LANGUAGES CXX)
+
+include(CTest)
+option(ASTER_WARNINGS_AS_ERRORS "Treat Aster compiler warnings as errors" ON)
+option(ASTER_ENABLE_SANITIZERS "Enable address and undefined behavior sanitizers" OFF)
+
+add_library(AsterBuildOptions INTERFACE)
+if(MSVC)
+    target_compile_options(AsterBuildOptions INTERFACE /W4 /permissive- /EHsc)
+    if(ASTER_WARNINGS_AS_ERRORS)
+        target_compile_options(AsterBuildOptions INTERFACE /WX)
+    endif()
+else()
+    target_compile_options(AsterBuildOptions INTERFACE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    if(ASTER_WARNINGS_AS_ERRORS)
+        target_compile_options(AsterBuildOptions INTERFACE -Werror)
+    endif()
+endif()
+if(ASTER_ENABLE_SANITIZERS)
+    if(WIN32 OR NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+        message(FATAL_ERROR "Aster sanitizers currently require Clang or GCC on Linux/macOS")
+    endif()
+    target_compile_options(AsterBuildOptions INTERFACE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(AsterBuildOptions INTERFACE -fsanitize=address,undefined)
+endif()
+
+add_library(Aster STATIC
+    Aster/src/Aster/Scene/Scene.cpp
+)
+add_library(Aster::Aster ALIAS Aster)
+target_include_directories(Aster PUBLIC Aster/src)
+target_compile_features(Aster PUBLIC cxx_std_20)
+target_link_libraries(Aster PRIVATE AsterBuildOptions)
+set_target_properties(Aster PROPERTIES CXX_EXTENSIONS OFF)
+
+add_executable(AsterSceneCheck Tests/ValidationScene.cpp)
+target_link_libraries(AsterSceneCheck PRIVATE Aster::Aster AsterBuildOptions)
+set_target_properties(AsterSceneCheck PROPERTIES CXX_EXTENSIONS OFF)
+
+if(BUILD_TESTING)
+    add_subdirectory(Tests)
+endif()

@@ -1,0 +1,13 @@
+BasedOnStyle: Microsoft
+UseTab: Always
+IndentWidth: 4
+TabWidth: 4
+BreakBeforeBraces: Allman
+NamespaceIndentation: All
+ColumnLimit: 120
+SortIncludes: CaseSensitive
+AccessModifierOffset: -4
+PointerAlignment: Left
+ReferenceAlignment: Left
+BreakTemplateDeclarations: Yes
+FixNamespaceComments: false

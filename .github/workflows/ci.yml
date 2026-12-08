@@ -1,0 +1,37 @@
+name: Aster CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.os }} / ${{ matrix.preset }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-24.04]
+        preset: [debug, release]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build/ci -DCMAKE_BUILD_TYPE=${{ matrix.preset == 'debug' && 'Debug' || 'Release' }} -DBUILD_TESTING=ON
+      - name: Build
+        run: cmake --build build/ci --config ${{ matrix.preset == 'debug' && 'Debug' || 'Release' }} --parallel 2
+      - name: Test
+        run: ctest --test-dir build/ci -C ${{ matrix.preset == 'debug' && 'Debug' || 'Release' }} --output-on-failure --no-tests=error
+
+  sanitizers:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake --preset sanitized
+      - name: Build
+        run: cmake --build --preset sanitized --parallel 2
+      - name: Test
+        run: ctest --preset sanitized
