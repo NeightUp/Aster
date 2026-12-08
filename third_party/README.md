@@ -13,6 +13,7 @@ Retain these notices with distributed binaries and packaged source dependencies.
 | GLM | 1.0.1 / `0af55ccecd98d4e5a8d1fad7de25ba429d60e863` | MIT (dual-license choice) | `licenses/GLM.txt` |
 | nlohmann/json | 3.12.0 / `55f93686c01528224f448c19128836e7df245f72` | MIT | `licenses/nlohmann-json.txt` |
 | cgltf | 1.15 / `360db1a95480fe102ae9c69b27c5d101167ff5ba` | MIT | `licenses/cgltf.txt` |
+| MikkTSpace (Morten S. Mikkelsen) | `3e895b49d05ea07e4c2133156cfa94369e19e409` | zlib | `licenses/MikkTSpace.txt` |
 | stb_image | `6b5799bae8a1fe3792691ef4b72ae26434c3e799` | MIT (dual-license choice) | `licenses/stb.txt` |
 | glslang (development tool) | 16.7.0 / `d1af4663be4afac702c852479b233a93272165b9` | BSD/MIT/Apache notices, per source | `licenses/glslang.txt` |
 | NVRHI | `648f745142a929a1a61c91799a3be1f6969bbcf8` | MIT | `licenses/NVRHI.txt` |

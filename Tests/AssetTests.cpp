@@ -118,6 +118,46 @@ int main(int argc, char** argv)
 			output << noIndices.dump();
 		}
 		Verify(Aster::GltfImporter::Import(path));
+		auto normalMapped = valid;
+		normalMapped["materials"][0]["normalTexture"] = {{"index", 0}};
+		auto importChanged = [&](const Json& document)
+		{
+			auto changedPath = scratch / "NormalMapped.gltf";
+			{
+				std::ofstream output(changedPath);
+				output << document.dump();
+			}
+			return Aster::GltfImporter::Import(changedPath);
+		};
+		auto generated = importChanged(normalMapped);
+		const auto& generatedMesh = generated.Meshes[0].Primitives[0];
+		Check(generatedMesh.HasTangents);
+		Check(glm::length(generatedMesh.Vertices[0].Tangent - glm::vec4(1, 0, 0, 1)) < 1e-5f);
+		// Authored tangents differ from the UV-derived direction, so preserving
+		// versus discarding them is observable when NORMAL is present/absent.
+		const std::array<float, 21> attributes{0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1};
+		{
+			std::ofstream output(scratch / "Attributes.bin", std::ios::binary);
+			output.write(reinterpret_cast<const char*>(attributes.data()), sizeof(attributes));
+		}
+		normalMapped["buffers"].push_back({{"byteLength", sizeof(attributes)}, {"uri", "Attributes.bin"}});
+		normalMapped["bufferViews"].push_back({{"buffer", 1}, {"byteLength", 36}});
+		normalMapped["bufferViews"].push_back({{"buffer", 1}, {"byteOffset", 36}, {"byteLength", 48}});
+		normalMapped["accessors"].push_back(
+			{{"bufferView", 3}, {"componentType", 5126}, {"count", 3}, {"type", "VEC3"}});
+		normalMapped["accessors"].push_back(
+			{{"bufferView", 4}, {"componentType", 5126}, {"count", 3}, {"type", "VEC4"}});
+		auto& authored = normalMapped["meshes"][0]["primitives"][0]["attributes"];
+		authored["NORMAL"] = 3;
+		authored["TANGENT"] = 4;
+		auto preserved = importChanged(normalMapped);
+		Check(preserved.Meshes[0].Primitives[0].Vertices[0].Tangent == glm::vec4(0, 1, 0, 1));
+		authored.erase("NORMAL");
+		auto regenerated = importChanged(normalMapped);
+		Check(glm::length(regenerated.Meshes[0].Primitives[0].Vertices[0].Tangent - glm::vec4(1, 0, 0, 1)) < 1e-5f);
+		normalMapped["materials"][0].erase("normalTexture");
+		Check(!importChanged(normalMapped).Meshes[0].Primitives[0].HasTangents);
+		rejectChange([](Json& value) { value["materials"][0]["normalTexture"] = {{"index", 0}, {"texCoord", 1}}; });
 		std::ifstream binaryInput(fixtures / "Triangle.bin", std::ios::binary);
 		std::vector<char> invalidIndices((std::istreambuf_iterator<char>(binaryInput)), {});
 		invalidIndices[60] = 100;

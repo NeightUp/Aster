@@ -113,8 +113,10 @@ references beneath the project root, computes transformed mesh bounds and checks
 scene draw budgets. Its cache retains at most 16 models / 256 MiB of payload;
 reload is explicit. MeshRenderer selects a raw glTF mesh in entity-local space;
 glTF node transforms apply to whole-model previews, not to this mesh reference.
-Tangent generation, additional material-map sampling and complete PBR scene
-rendering remain pending. See `docs/Assets.md`.
+Pinned MikkTSpace generates missing normal-map tangents, splits mirrored UV
+seams, and preserves the glTF flat-normal/tangent rules within geometry budgets.
+Additional material-map sampling and complete PBR scene rendering remain pending.
+See `docs/Assets.md`.
 
 ## Scene contracts
 

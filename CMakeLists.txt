@@ -34,6 +34,7 @@ if(ASTER_ENABLE_SANITIZERS)
 endif()
 target_link_libraries(AsterGltfParser PRIVATE AsterSanitizers)
 target_link_libraries(AsterImageDecoder PRIVATE AsterSanitizers)
+target_link_libraries(AsterMikkTSpace PRIVATE AsterSanitizers)
 
 add_library(Aster STATIC
     Aster/src/Aster/Core/UUID.cpp
@@ -44,6 +45,7 @@ add_library(Aster STATIC
     Aster/src/Aster/Assets/GltfImporter.cpp
     Aster/src/Aster/Assets/ImageDecoder.cpp
     Aster/src/Aster/Assets/ImageMipChain.cpp
+    Aster/src/Aster/Assets/TangentGenerator.cpp
     Aster/src/Aster/Assets/AssetPath.cpp
     Aster/src/Aster/Assets/SceneAssets.cpp
 )
@@ -53,7 +55,7 @@ target_compile_features(Aster PUBLIC cxx_std_20)
 target_link_libraries(Aster PUBLIC glm::glm)
 target_link_libraries(Aster PRIVATE AsterBuildOptions)
 target_link_libraries(Aster PRIVATE nlohmann_json::nlohmann_json)
-target_link_libraries(Aster PRIVATE AsterGltfParser AsterImageDecoder)
+target_link_libraries(Aster PRIVATE AsterGltfParser AsterImageDecoder AsterMikkTSpace)
 set_target_properties(Aster PROPERTIES CXX_EXTENSIONS OFF)
 
 add_executable(AsterSceneCheck Tests/ValidationScene.cpp)

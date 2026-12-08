@@ -47,6 +47,13 @@ if(UNIX)
     target_link_libraries(AsterImageDecoder PRIVATE m)
 endif()
 
+aster_dependency(mikktspace https://github.com/mmikk/MikkTSpace.git 3e895b49d05ea07e4c2133156cfa94369e19e409)
+add_library(AsterMikkTSpace STATIC "${PROJECT_SOURCE_DIR}/.cache/upstream/mikktspace/mikktspace.c")
+target_include_directories(AsterMikkTSpace SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/.cache/upstream/mikktspace")
+if(UNIX)
+    target_link_libraries(AsterMikkTSpace PRIVATE m)
+endif()
+
 if(ASTER_BUILD_GRAPHICS)
     set(HTTPLIB_COMPILE ON CACHE BOOL "" FORCE)
     set(HTTPLIB_INSTALL OFF CACHE BOOL "" FORCE)

@@ -8,9 +8,17 @@ samplers, decoded RGBA texture pixels, node hierarchy and local/world matrices.
 The selected glTF scene's roots are retained; absent a default scene, parentless
 nodes are exposed as roots. Positions remain in glTF's right-handed meter units.
 
-Missing normals produce flat faces with split vertices as required by glTF.
-Tangent presence is explicit; tangent generation for normal-mapped materials is
-still pending. Texture transforms and unlit materials are preserved. Optional
+Missing normals produce flat faces with split vertices and discard authored
+tangents as required by glTF. Normal-mapped primitives without tangents generate
+MikkTSpace bases from their normal texture's raw UV set; missing UV sets fail.
+Tangent seams split vertices within the existing import budget. The standalone
+`GenerateTangents` API returns an isolated mesh, preserves other attributes, and
+uses normalized normals internally without modifying source normals. Uniform
+coordinate scaling bounds intermediate float arithmetic. Degenerate UVs use a
+deterministic orthogonal fallback. Authored tangents are preserved when normals
+exist. Texture transforms affect sampling rather than these authored/generated
+bases. Normal-map GPU sampling is still pending.
+Texture transforms and unlit materials are preserved. Optional
 extensions without an implemented representation fall back to core glTF semantics.
 Unknown required extensions, compressed/sparse accessors, non-triangle topology,
 skin/animation/morph data and GPU-instancing extensions are rejected explicitly.

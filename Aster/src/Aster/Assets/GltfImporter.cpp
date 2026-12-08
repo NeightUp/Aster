@@ -1,4 +1,5 @@
 #include "Aster/Assets/ModelAsset.h"
+#include "Aster/Assets/TangentGenerator.h"
 
 #include <cgltf.h>
 #include <glm/gtc/type_ptr.hpp>
@@ -217,7 +218,7 @@ namespace Aster
 			const auto* normals = cgltf_find_accessor(&source, cgltf_attribute_type_normal, 0);
 			const auto* tangents = cgltf_find_accessor(&source, cgltf_attribute_type_tangent, 0);
 			const auto* colors = cgltf_find_accessor(&source, cgltf_attribute_type_color, 0);
-			result.HasTangents = tangents != nullptr;
+			result.HasTangents = normals && tangents;
 			auto read = [](const cgltf_accessor* accessor, size_t vertex, float* destination, size_t components,
 						   cgltf_type type)
 			{
@@ -275,8 +276,23 @@ namespace Aster
 					flat.push_back(c);
 				}
 				result.Vertices = std::move(flat);
+				for (auto& vertex : result.Vertices)
+					vertex.Tangent = {1, 0, 0, 1};
 				for (size_t index = 0; index < count; ++index)
 					result.Indices[index] = static_cast<uint32_t>(index);
+			}
+			if (source.material)
+			{
+				auto normalTexture = TextureView(source.material->normal_texture, data);
+				if (normalTexture && !result.HasTangents)
+				{
+					if (!cgltf_find_accessor(&source, cgltf_attribute_type_texcoord, normalTexture->TexCoord))
+						throw std::invalid_argument("Normal-mapped primitive is missing its UV set");
+					auto previousCount = result.Vertices.size();
+					result =
+						GenerateTangents(result, normalTexture->TexCoord, MaxVertices - (vertexCount - previousCount));
+					vertexCount = vertexCount - previousCount + result.Vertices.size();
+				}
 			}
 			return result;
 		}
