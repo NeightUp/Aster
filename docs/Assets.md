@@ -35,17 +35,27 @@ images are limited to 64 MiB, dimensions to 16384, and decoded pixels to 16,777,
 Decode rejects a mismatched LDR/HDR API and non-finite HDR pixels. The core glTF
 texture importer uses the LDR decoder; HDR decoding is for environment-map work.
 
+`BuildImageMipChain` builds an area-filtered pyramid through 1x1, handling odd
+dimensions without dropping edge pixels. sRGB color is filtered in linear light;
+alpha and data textures use linear values. GPU base-color uploads include all
+levels, with a 256 MiB total texture/mip budget. Non-mip glTF filters restrict the
+bound view to level zero; mip filters select the full chain.
+
 `MeshRendererComponent` stores a portable project-relative asset path and uint32
-mesh index. Its codec, path validation and agent inspection are implemented, but
-GPU indexed-mesh upload and an unlit, depth-tested material/vertex-color preview
-are implemented. Texture sampling, PBR shading and the asset cache remain under
-development. Validating
-a scene reference checks syntax, not file existence or mesh-index availability;
+mesh index. Its codec, path validation and agent inspection are implemented.
+GPU indexed-mesh upload and depth-tested material previews are implemented. The
+pass samples sRGB base-color textures with UV transforms, applies metallic and
+roughness factors through GGX/Smith/Schlick direct lighting, and supports opaque,
+alpha-masked, unlit, double-sided and mirrored instances. It tone maps lit color
+and converts output to sRGB. Blended transparency is explicitly rejected until the
+HDR scene pipeline can composite it correctly. Normal/metallic-roughness/emissive/
+occlusion texture sampling, IBL and the project asset cache remain under development.
+Validating a scene reference checks syntax, not file existence or mesh-index availability;
 those checks belong to project asset resolution.
 
 Fixtures in `Tests/Fixtures` are Aster-authored, including embedded and external
 glTF and GLB variants. Regenerate them with `py tools/GenerateAssetFixtures.py`;
-Python is not required to build or run the committed C++ tests. Tests cover geometry,
+Python is not required to run the asset tests. Tests cover geometry,
 material/texture data, flat normals, scene transforms, image pixels, HDR intervals,
 malformed accessors/indices, invalid materials, cyclic nodes, unsupported features,
 missing files and path escape to a real sibling resource.

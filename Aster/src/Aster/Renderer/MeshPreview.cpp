@@ -1,4 +1,5 @@
 #include "Aster/Renderer/MeshPreview.h"
+#include "Aster/Assets/ImageMipChain.h"
 #include "Aster/Scene/CameraComponent.h"
 
 #include <AsterMeshFragmentShader.h>
@@ -19,10 +20,21 @@ namespace Aster
 	{
 		struct DrawConstants
 		{
-			glm::mat4 ViewProjectionModel{1};
+			glm::mat4 Model{1};
 			glm::vec4 BaseColor{1};
+			glm::vec4 Material{0, 1, 0, 0};
+			glm::vec4 UVTransform{0, 0, 1, 1};
+			glm::vec4 Extra{0};
 		};
-		static_assert(sizeof(DrawConstants) == 80);
+		struct FrameConstants
+		{
+			glm::mat4 ViewProjection{1};
+			glm::vec4 CameraPosition{0, 0, 5, 1};
+			glm::vec4 LightDirection{0.35f, 0.75f, 1.0f, 0};
+			glm::vec4 LightColor{3, 3, 3, 0};
+		};
+		static_assert(sizeof(DrawConstants) == 128);
+		static_assert(sizeof(FrameConstants) == 112);
 		static_assert(std::is_standard_layout_v<MeshVertex>);
 	}
 
@@ -36,32 +48,106 @@ namespace Aster
 		m_FragmentShader = device->createShader(
 			nvrhi::ShaderDesc().setShaderType(nvrhi::ShaderType::Pixel).setDebugName("Aster mesh fragment"),
 			AsterMeshFragmentShader, sizeof(AsterMeshFragmentShader));
-		nvrhi::VertexAttributeDesc attributes[] = {nvrhi::VertexAttributeDesc()
-													   .setName("POSITION")
-													   .setFormat(nvrhi::Format::RGB32_FLOAT)
-													   .setOffset(static_cast<uint32_t>(offsetof(MeshVertex, Position)))
-													   .setElementStride(sizeof(MeshVertex)),
-												   nvrhi::VertexAttributeDesc()
-													   .setName("COLOR")
-													   .setFormat(nvrhi::Format::RGBA32_FLOAT)
-													   .setOffset(static_cast<uint32_t>(offsetof(MeshVertex, Color)))
-													   .setElementStride(sizeof(MeshVertex))};
-		m_InputLayout = device->createInputLayout(attributes, 2);
-		m_BindingLayout = device->createBindingLayout(
-			nvrhi::BindingLayoutDesc()
-				.setVisibility(nvrhi::ShaderType::Vertex)
-				.addItem(nvrhi::BindingLayoutItem::PushConstants(0, sizeof(DrawConstants))));
+		auto attribute = [](const char* name, nvrhi::Format format, size_t offset)
+		{
+			return nvrhi::VertexAttributeDesc()
+				.setName(name)
+				.setFormat(format)
+				.setOffset(static_cast<uint32_t>(offset))
+				.setElementStride(static_cast<uint32_t>(sizeof(MeshVertex)));
+		};
+		const std::array attributes{
+			attribute("POSITION", nvrhi::Format::RGB32_FLOAT, offsetof(MeshVertex, Position)),
+			attribute("NORMAL", nvrhi::Format::RGB32_FLOAT, offsetof(MeshVertex, Normal)),
+			attribute("COLOR", nvrhi::Format::RGBA32_FLOAT, offsetof(MeshVertex, Color)),
+			attribute("TEXCOORD0", nvrhi::Format::RG32_FLOAT, offsetof(MeshVertex, TexCoords)),
+			attribute("TEXCOORD1", nvrhi::Format::RG32_FLOAT, offsetof(MeshVertex, TexCoords) + sizeof(glm::vec2))};
+		m_InputLayout = device->createInputLayout(attributes.data(), static_cast<uint32_t>(attributes.size()));
+		m_BindingLayout =
+			device->createBindingLayout(nvrhi::BindingLayoutDesc()
+											.setVisibility(nvrhi::ShaderType::AllGraphics)
+											.setBindingOffsets(nvrhi::VulkanBindingOffsets()
+																   .setConstantBufferOffset(0)
+																   .setShaderResourceOffset(1)
+																   .setSamplerOffset(2))
+											.addItem(nvrhi::BindingLayoutItem::PushConstants(1, sizeof(DrawConstants)))
+											.addItem(nvrhi::BindingLayoutItem::VolatileConstantBuffer(0))
+											.addItem(nvrhi::BindingLayoutItem::Texture_SRV(0))
+											.addItem(nvrhi::BindingLayoutItem::Sampler(0)));
 		if (!m_VertexShader || !m_FragmentShader || !m_InputLayout || !m_BindingLayout)
 			throw std::runtime_error("Mesh preview shader/layout creation failed");
-		m_BindingSet = device->createBindingSet(
-			nvrhi::BindingSetDesc().addItem(nvrhi::BindingSetItem::PushConstants(0, sizeof(DrawConstants))),
-			m_BindingLayout);
-		if (!m_BindingSet)
-			throw std::runtime_error("Mesh preview binding creation failed");
+		m_FrameConstants = device->createBuffer(nvrhi::BufferDesc()
+													.setByteSize(sizeof(FrameConstants))
+													.setIsConstantBuffer(true)
+													.setIsVolatile(true)
+													.setMaxVersions(16)
+													.setDebugName("Aster frame constants"));
+		if (!m_FrameConstants)
+			throw std::runtime_error("Frame constant buffer creation failed");
 		auto commands = device->createCommandList();
 		if (!commands)
 			throw std::runtime_error("Mesh upload command list creation failed");
 		commands->open();
+		size_t textureBytes = 0;
+		auto uploadImage = [&](const ImagePixels& pixels)
+		{
+			uint64_t bytes = static_cast<uint64_t>(pixels.Width) * pixels.Height * 4;
+			if (!pixels.Width || !pixels.Height || pixels.Width > 16384 || pixels.Height > 16384 ||
+				bytes != pixels.RGBA.size() || bytes > 256 * 1024 * 1024 - textureBytes)
+				throw std::invalid_argument("Invalid or oversized preview image");
+			textureBytes += static_cast<size_t>(bytes);
+			auto levels = BuildImageMipChain(pixels, ImageColorSpace::SRGB);
+			for (size_t level = 1; level < levels.size(); ++level)
+			{
+				if (levels[level].RGBA.size() > 256 * 1024 * 1024 - textureBytes)
+					throw std::invalid_argument("Preview mip budget exceeded");
+				textureBytes += levels[level].RGBA.size();
+			}
+			nvrhi::TextureDesc desc;
+			desc.setWidth(pixels.Width)
+				.setHeight(pixels.Height)
+				.setMipLevels(static_cast<uint32_t>(levels.size()))
+				.setFormat(nvrhi::Format::SRGBA8_UNORM)
+				.setDebugName("Aster base-color image")
+				.enableAutomaticStateTracking(nvrhi::ResourceStates::ShaderResource);
+			auto image = device->createTexture(desc);
+			if (!image)
+				throw std::runtime_error("GPU preview texture allocation failed");
+			for (size_t level = 0; level < levels.size(); ++level)
+				commands->writeTexture(image, 0, static_cast<uint32_t>(level), levels[level].RGBA.data(),
+									   static_cast<size_t>(levels[level].Width) * 4);
+			m_Textures.push_back(std::move(image));
+		};
+		uploadImage(ImagePixels{1, 1, {255, 255, 255, 255}});
+		for (const auto& image : model.Images)
+			uploadImage(image.Pixels);
+		m_Samplers.push_back(device->createSampler(nvrhi::SamplerDesc()));
+		auto address = [](int mode)
+		{
+			if (mode == 10497)
+				return nvrhi::SamplerAddressMode::Wrap;
+			if (mode == 33648)
+				return nvrhi::SamplerAddressMode::Mirror;
+			if (mode == 33071)
+				return nvrhi::SamplerAddressMode::Clamp;
+			throw std::invalid_argument("Unsupported glTF sampler address mode");
+		};
+		for (const auto& texture : model.Textures)
+		{
+			texture.Validate();
+			if (texture.Image >= model.Images.size())
+				throw std::invalid_argument("Preview texture references an unknown image");
+			nvrhi::SamplerDesc sampler;
+			sampler.setMinFilter(texture.MinFilter == 9729 || texture.MinFilter == 9985 || texture.MinFilter == 9987)
+				.setMagFilter(texture.MagFilter == 9729)
+				.setMipFilter(texture.MinFilter == 9986 || texture.MinFilter == 9987)
+				.setAddressU(address(texture.WrapS))
+				.setAddressV(address(texture.WrapT));
+			m_Samplers.push_back(device->createSampler(sampler));
+		}
+		for (const auto& sampler : m_Samplers)
+			if (!sampler)
+				throw std::runtime_error("Preview sampler creation failed");
 		std::vector<size_t> meshOffsets;
 		size_t vertexBudget = 0, indexBudget = 0;
 		for (const auto& mesh : model.Meshes)
@@ -83,8 +169,11 @@ namespace Aster
 				for (const auto& vertex : source.Vertices)
 				{
 					for (int channel = 0; channel < 3; ++channel)
-						if (!std::isfinite(vertex.Position[channel]))
-							throw std::invalid_argument("Mesh preview positions must be finite");
+						if (!std::isfinite(vertex.Position[channel]) || !std::isfinite(vertex.Normal[channel]))
+							throw std::invalid_argument("Mesh preview positions and normals must be finite");
+					for (const auto& uv : vertex.TexCoords)
+						if (!std::isfinite(uv.x) || !std::isfinite(uv.y))
+							throw std::invalid_argument("Mesh preview UVs must be finite");
 					for (int channel = 0; channel < 4; ++channel)
 						if (!std::isfinite(vertex.Color[channel]))
 							throw std::invalid_argument("Mesh preview vertex colors must be finite");
@@ -96,11 +185,37 @@ namespace Aster
 				{
 					if (*source.Material >= model.Materials.size())
 						throw std::invalid_argument("Invalid mesh preview material reference");
-					primitive.Color = model.Materials[*source.Material].BaseColor;
+					primitive.Material = model.Materials[*source.Material];
 				}
 				for (int channel = 0; channel < 4; ++channel)
-					if (!std::isfinite(primitive.Color[channel]))
+					if (!std::isfinite(primitive.Material.BaseColor[channel]))
 						throw std::invalid_argument("Mesh preview material color must be finite");
+				primitive.Material.Validate();
+				if (primitive.Material.AlphaMode == MaterialAlphaMode::Blend)
+					throw std::invalid_argument("Blended transparency is not supported in the preview pass yet");
+				size_t imageIndex = 0, samplerIndex = 0;
+				auto subresources = nvrhi::AllSubresources;
+				if (primitive.Material.BaseColorTexture)
+				{
+					auto textureIndex = primitive.Material.BaseColorTexture->Texture;
+					if (textureIndex >= model.Textures.size())
+						throw std::invalid_argument("Invalid preview material texture");
+					imageIndex = model.Textures[textureIndex].Image + 1;
+					samplerIndex = textureIndex + 1;
+					if (model.Textures[textureIndex].MinFilter == 9728 ||
+						model.Textures[textureIndex].MinFilter == 9729)
+						subresources.numMipLevels = 1;
+				}
+				primitive.Bindings = device->createBindingSet(
+					nvrhi::BindingSetDesc()
+						.addItem(nvrhi::BindingSetItem::PushConstants(1, sizeof(DrawConstants)))
+						.addItem(nvrhi::BindingSetItem::ConstantBuffer(0, m_FrameConstants))
+						.addItem(nvrhi::BindingSetItem::Texture_SRV(0, m_Textures[imageIndex], nvrhi::Format::UNKNOWN,
+																	subresources))
+						.addItem(nvrhi::BindingSetItem::Sampler(0, m_Samplers[samplerIndex])),
+					m_BindingLayout);
+				if (!primitive.Bindings)
+					throw std::runtime_error("Preview material binding creation failed");
 				nvrhi::BufferDesc vertexDesc;
 				vertexDesc.setByteSize(source.Vertices.size() * sizeof(MeshVertex))
 					.setIsVertexBuffer(true)
@@ -195,50 +310,85 @@ namespace Aster
 			throw std::runtime_error("Mesh upload did not complete");
 	}
 
+	glm::vec3 MeshPreview::GetPreviewCameraPosition(float aspect) const
+	{
+		if (!std::isfinite(aspect) || aspect <= 0)
+			throw std::invalid_argument("Preview aspect must be positive and finite");
+		float distance = m_Radius * 3.0f * std::max(1.0f, 1.0f / aspect);
+		return m_Center + glm::vec3(0, 0, distance);
+	}
+
 	glm::mat4 MeshPreview::GetPreviewCamera(float aspect) const
 	{
 		CameraComponent camera;
-		float distance = m_Radius * 3.0f * std::max(1.0f, 1.0f / aspect);
+		auto eye = GetPreviewCameraPosition(aspect);
 		camera.NearClip = m_Radius * 0.01f;
-		camera.FarClip = distance + m_Radius * 4.0f;
-		return camera.GetProjection(aspect) *
-			   glm::lookAtRH(m_Center + glm::vec3(0, 0, distance), m_Center, glm::vec3(0, 1, 0));
+		camera.FarClip = glm::length(eye - m_Center) + m_Radius * 4.0f;
+		return camera.GetProjection(aspect) * glm::lookAtRH(eye, m_Center, glm::vec3(0, 1, 0));
 	}
 
 	void MeshPreview::Draw(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
-						   const glm::mat4& viewProjection)
+						   const glm::mat4& viewProjection, glm::vec3 cameraPosition)
 	{
 		auto format = framebuffer->getDesc().colorAttachments.at(0).texture->getDesc().format;
 		auto depthFormat = framebuffer->getFramebufferInfo().depthFormat;
-		auto& pipeline = m_Pipelines[{format, depthFormat}];
-		if (!pipeline)
-		{
-			nvrhi::GraphicsPipelineDesc desc;
-			desc.setVertexShader(m_VertexShader)
-				.setPixelShader(m_FragmentShader)
-				.setInputLayout(m_InputLayout)
-				.addBindingLayout(m_BindingLayout);
-			desc.renderState.rasterState.setCullNone().enableDepthClip();
-			desc.renderState.depthStencilState.setDepthTestEnable(depthFormat != nvrhi::Format::UNKNOWN)
-				.setDepthWriteEnable(depthFormat != nvrhi::Format::UNKNOWN);
-			pipeline = m_Device->createGraphicsPipeline(desc, framebuffer->getFramebufferInfo());
-			if (!pipeline)
-				throw std::runtime_error("Mesh preview graphics pipeline creation failed");
-		}
+		FrameConstants frame;
+		for (int column = 0; column < 4; ++column)
+			for (int row = 0; row < 4; ++row)
+				if (!std::isfinite(viewProjection[column][row]))
+					throw std::invalid_argument("Preview view projection must be finite");
+		for (int channel = 0; channel < 3; ++channel)
+			if (!std::isfinite(cameraPosition[channel]))
+				throw std::invalid_argument("Preview camera position must be finite");
+		frame.ViewProjection = viewProjection;
+		frame.CameraPosition = glm::vec4(cameraPosition, 1);
+		commands->writeBuffer(m_FrameConstants, &frame, sizeof(frame));
 		const auto& info = framebuffer->getFramebufferInfo();
 		for (const auto& instance : m_Instances)
 		{
 			const auto& primitive = m_Primitives[instance.PrimitiveIndex];
+			const auto& material = primitive.Material;
+			bool mirrored = glm::determinant(glm::mat3(instance.World)) < 0;
+			auto& pipeline = m_Pipelines[{format, depthFormat, material.DoubleSided, mirrored}];
+			if (!pipeline)
+			{
+				nvrhi::GraphicsPipelineDesc desc;
+				desc.setVertexShader(m_VertexShader)
+					.setPixelShader(m_FragmentShader)
+					.setInputLayout(m_InputLayout)
+					.addBindingLayout(m_BindingLayout);
+				desc.renderState.rasterState
+					.setCullMode(material.DoubleSided ? nvrhi::RasterCullMode::None : nvrhi::RasterCullMode::Back)
+					.setFrontCounterClockwise(mirrored)
+					.enableDepthClip();
+				desc.renderState.depthStencilState.setDepthTestEnable(depthFormat != nvrhi::Format::UNKNOWN)
+					.setDepthWriteEnable(depthFormat != nvrhi::Format::UNKNOWN);
+				pipeline = m_Device->createGraphicsPipeline(desc, framebuffer->getFramebufferInfo());
+				if (!pipeline)
+					throw std::runtime_error("Mesh preview graphics pipeline creation failed");
+			}
 			nvrhi::GraphicsState state;
 			state.setPipeline(pipeline)
 				.setFramebuffer(framebuffer)
-				.addBindingSet(m_BindingSet)
+				.addBindingSet(primitive.Bindings)
 				.setViewport(nvrhi::ViewportState().addViewportAndScissorRect(
 					nvrhi::Viewport(static_cast<float>(info.width), static_cast<float>(info.height))))
 				.addVertexBuffer(nvrhi::VertexBufferBinding{primitive.Vertices, 0, 0})
 				.setIndexBuffer(nvrhi::IndexBufferBinding{primitive.Indices, nvrhi::Format::R32_UINT, 0});
 			commands->setGraphicsState(state);
-			DrawConstants constants{viewProjection * instance.World, primitive.Color};
+			DrawConstants constants;
+			constants.Model = instance.World;
+			constants.BaseColor = material.BaseColor;
+			constants.Material = {material.Metallic, material.Roughness, material.Unlit ? 1.0f : 0.0f, 0};
+			constants.Extra = {0, material.AlphaCutoff, material.AlphaMode == MaterialAlphaMode::Mask ? 1.0f : 0.0f,
+							   material.DoubleSided ? 1.0f : 0.0f};
+			if (material.BaseColorTexture)
+			{
+				const auto& texture = *material.BaseColorTexture;
+				constants.Material.w = static_cast<float>(texture.TexCoord);
+				constants.UVTransform = {texture.Offset.x, texture.Offset.y, texture.UVScale.x, texture.UVScale.y};
+				constants.Extra.x = texture.Rotation;
+			}
 			commands->setPushConstants(&constants, sizeof(constants));
 			commands->drawIndexed(nvrhi::DrawArguments().setVertexCount(primitive.IndexCount));
 		}

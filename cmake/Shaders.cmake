@@ -10,7 +10,7 @@ foreach(stage IN ITEMS vert frag)
         COMMAND ${CMAKE_COMMAND} -E make_directory "${PROJECT_BINARY_DIR}/generated"
         COMMAND $<TARGET_FILE:glslang-standalone> -V --target-env vulkan1.2
             --vn ${symbol} -o "${output}" "${PROJECT_SOURCE_DIR}/Shaders/Mesh.${stage}"
-        DEPENDS glslang-standalone "${PROJECT_SOURCE_DIR}/Shaders/Mesh.${stage}"
+        DEPENDS glslang-standalone "${PROJECT_SOURCE_DIR}/Shaders/Mesh.${stage}" "${PROJECT_SOURCE_DIR}/Shaders/MeshCommon.glsl"
         VERBATIM)
     list(APPEND aster_shader_headers "${output}")
 endforeach()

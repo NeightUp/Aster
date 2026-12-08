@@ -5,6 +5,7 @@
 #include <nvrhi/nvrhi.h>
 
 #include <map>
+#include <tuple>
 
 namespace Aster
 {
@@ -14,15 +15,18 @@ namespace Aster
 	{
 	public:
 		MeshPreview(nvrhi::IDevice* device, const ModelAsset& model);
-		void Draw(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer, const glm::mat4& viewProjection);
+		void Draw(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer, const glm::mat4& viewProjection,
+				  glm::vec3 cameraPosition = {0, 0, 5});
 		glm::mat4 GetPreviewCamera(float aspect) const;
+		glm::vec3 GetPreviewCameraPosition(float aspect) const;
 
 	private:
 		struct Primitive
 		{
 			nvrhi::BufferHandle Vertices, Indices;
 			uint32_t IndexCount = 0;
-			glm::vec4 Color{1};
+			MaterialAsset Material;
+			nvrhi::BindingSetHandle Bindings;
 			glm::vec3 Minimum{0}, Maximum{0};
 		};
 		struct Instance
@@ -34,8 +38,10 @@ namespace Aster
 		nvrhi::ShaderHandle m_VertexShader, m_FragmentShader;
 		nvrhi::InputLayoutHandle m_InputLayout;
 		nvrhi::BindingLayoutHandle m_BindingLayout;
-		nvrhi::BindingSetHandle m_BindingSet;
-		std::map<std::pair<nvrhi::Format, nvrhi::Format>, nvrhi::GraphicsPipelineHandle> m_Pipelines;
+		nvrhi::BufferHandle m_FrameConstants;
+		std::vector<nvrhi::TextureHandle> m_Textures;
+		std::vector<nvrhi::SamplerHandle> m_Samplers;
+		std::map<std::tuple<nvrhi::Format, nvrhi::Format, bool, bool>, nvrhi::GraphicsPipelineHandle> m_Pipelines;
 		std::vector<Primitive> m_Primitives;
 		std::vector<Instance> m_Instances;
 		glm::vec3 m_Center{0};

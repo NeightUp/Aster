@@ -24,6 +24,14 @@ namespace Aster
 	namespace
 	{
 		std::atomic<bool> s_ContextActive{false};
+		enum class MeshVerification
+		{
+			Textured,
+			Minified,
+			Lit,
+			Masked,
+			Mirrored
+		};
 
 		struct ContextLease
 		{
@@ -92,8 +100,8 @@ namespace Aster
 				throw std::runtime_error("Vulkan loader unavailable; install a Vulkan-capable graphics driver");
 			VULKAN_HPP_DEFAULT_DISPATCHER.init(getProc);
 			if (!VULKAN_HPP_DEFAULT_DISPATCHER.vkEnumerateInstanceVersion ||
-				vk::enumerateInstanceVersion() < VK_API_VERSION_1_2)
-				throw std::runtime_error("Aster requires Vulkan 1.2 or newer");
+				vk::enumerateInstanceVersion() < VK_API_VERSION_1_3)
+				throw std::runtime_error("Aster requires Vulkan 1.3 or newer");
 
 			auto availableExtensions = vk::enumerateInstanceExtensionProperties();
 			std::vector<const char*> extensions;
@@ -137,7 +145,7 @@ namespace Aster
 				.setPfnUserCallback(DebugMessage)
 				.setPUserData(this);
 			vk::ApplicationInfo app;
-			app.setPApplicationName("Aster").setPEngineName("Aster").setApiVersion(VK_API_VERSION_1_2);
+			app.setPApplicationName("Aster").setPEngineName("Aster").setApiVersion(VK_API_VERSION_1_3);
 			vk::InstanceCreateInfo instanceInfo;
 			instanceInfo.setPApplicationInfo(&app)
 				.setPEnabledExtensionNames(extensions)
@@ -159,11 +167,12 @@ namespace Aster
 
 			for (auto physical : m_Instance->enumeratePhysicalDevices())
 			{
-				if (physical.getProperties().apiVersion < VK_API_VERSION_1_2)
+				if (physical.getProperties().apiVersion < VK_API_VERSION_1_3)
 					continue;
-				auto features =
-					physical.getFeatures2<vk::PhysicalDeviceFeatures2, vk::PhysicalDeviceVulkan12Features>();
-				if (!features.get<vk::PhysicalDeviceVulkan12Features>().timelineSemaphore)
+				auto features = physical.getFeatures2<vk::PhysicalDeviceFeatures2, vk::PhysicalDeviceVulkan12Features,
+													  vk::PhysicalDeviceVulkan13Features>();
+				if (!features.get<vk::PhysicalDeviceVulkan12Features>().timelineSemaphore ||
+					!features.get<vk::PhysicalDeviceVulkan13Features>().synchronization2)
 					continue;
 				auto deviceExtensions = physical.enumerateDeviceExtensionProperties();
 				if (m_Surface && !HasExtension(deviceExtensions, VK_KHR_SWAPCHAIN_EXTENSION_NAME))
@@ -183,8 +192,8 @@ namespace Aster
 					break;
 			}
 			if (!m_Physical)
-				throw std::runtime_error(
-					"No Vulkan 1.2 graphics device with timeline semaphores and required presentation support");
+				throw std::runtime_error("No Vulkan 1.3 graphics device with timeline semaphores, synchronization2 and "
+										 "required presentation support");
 			DeviceName = m_Physical.getProperties().deviceName.data();
 			std::vector<const char*> deviceExtensions;
 			if (m_Surface)
@@ -196,6 +205,9 @@ namespace Aster
 			queueInfo.setQueueFamilyIndex(m_QueueFamily).setQueuePriorities(priority);
 			vk::PhysicalDeviceVulkan12Features features12;
 			features12.setTimelineSemaphore(true);
+			vk::PhysicalDeviceVulkan13Features features13;
+			features13.setSynchronization2(true);
+			features12.setPNext(&features13);
 			vk::DeviceCreateInfo deviceInfo;
 			deviceInfo.setQueueCreateInfos(queueInfo).setPEnabledExtensionNames(deviceExtensions).setPNext(&features12);
 			m_Device = m_Physical.createDeviceUnique(deviceInfo);
@@ -368,9 +380,11 @@ namespace Aster
 										nvrhi::Color(color[0], color[1], color[2], color[3]));
 			commands->clearDepthStencilTexture(m_Depth, nvrhi::AllSubresources, true, 1.0f, false, 0);
 			if (m_Preview)
-				m_Preview->Draw(commands, m_Framebuffers[index],
-								m_Preview->GetPreviewCamera(static_cast<float>(m_Extent.width) /
-															static_cast<float>(m_Extent.height)));
+			{
+				float aspect = static_cast<float>(m_Extent.width) / static_cast<float>(m_Extent.height);
+				m_Preview->Draw(commands, m_Framebuffers[index], m_Preview->GetPreviewCamera(aspect),
+								m_Preview->GetPreviewCameraPosition(aspect));
+			}
 			commands->setTextureState(m_Targets[index], nvrhi::AllSubresources, nvrhi::ResourceStates::Present);
 			commands->commitBarriers();
 			commands->close();
@@ -428,7 +442,11 @@ namespace Aster
 			m_RHI->unmapStagingTexture(staging);
 			if (!correct)
 				throw std::runtime_error("GPU clear/readback pixels differ from expected color");
-			VerifyMesh();
+			VerifyMesh(MeshVerification::Textured);
+			VerifyMesh(MeshVerification::Minified);
+			VerifyMesh(MeshVerification::Lit);
+			VerifyMesh(MeshVerification::Masked);
+			VerifyMesh(MeshVerification::Mirrored);
 			if (Errors != 0)
 				throw std::runtime_error("GPU validation reported errors");
 		}
@@ -440,24 +458,56 @@ namespace Aster
 			m_Preview = std::move(replacement);
 		}
 
-		void VerifyMesh()
+		void VerifyMesh(MeshVerification mode)
 		{
+			bool minified = mode == MeshVerification::Minified;
+			bool lit = mode == MeshVerification::Lit;
 			ModelAsset model;
 			MeshPrimitive primitive;
 			primitive.Vertices.resize(3);
 			primitive.Vertices[0].Position = {-0.75f, -0.75f, 0.5f};
 			primitive.Vertices[1].Position = {0.75f, -0.75f, 0.5f};
 			primitive.Vertices[2].Position = {0.0f, 0.75f, 0.5f};
+			primitive.Vertices[0].TexCoords[0] = {0, 0};
+			primitive.Vertices[1].TexCoords[0] = {1, 0};
+			primitive.Vertices[2].TexCoords[0] = {0.5f, 1};
+			for (auto& vertex : primitive.Vertices)
+				vertex.Normal = {0, 0, 1};
 			primitive.Indices = {0, 1, 2};
 			primitive.Material = 0;
-			model.Materials.emplace_back().BaseColor = {1, 0, 0, 1};
+			model.Materials.emplace_back().BaseColor = {1, 1, 1, 1};
+			model.Materials.back().Unlit = !lit;
+			model.Materials.back().Metallic = 0;
+			model.Materials.back().Roughness = 0.7f;
+			model.Images.emplace_back().Pixels = ImagePixels{1, 1, {255, 0, 0, 255}};
+			model.Textures.emplace_back().Image = 0;
+			model.Materials.back().BaseColorTexture = MaterialTexture{0};
+			if (mode == MeshVerification::Masked)
+			{
+				model.Materials.back().AlphaMode = MaterialAlphaMode::Mask;
+				model.Images.back().Pixels.RGBA[3] = 0;
+			}
+			if (minified)
+			{
+				model.Images.back().Pixels =
+					ImagePixels{2, 2, {255, 0, 0, 255, 0, 0, 255, 255, 255, 0, 0, 255, 0, 0, 255, 255}};
+				model.Materials.back().BaseColorTexture->UVScale = {64, 64};
+			}
 			model.Meshes.emplace_back().Primitives.push_back(primitive);
 			// Draw an overlapping blue triangle afterward, farther from the camera.
 			for (auto& vertex : primitive.Vertices)
 				vertex.Position.z = 0.75f;
 			primitive.Material = 1;
 			model.Materials.emplace_back().BaseColor = {0, 0, 1, 1};
+			model.Materials.back().Unlit = true;
 			model.Meshes.back().Primitives.push_back(std::move(primitive));
+			if (mode == MeshVerification::Mirrored)
+			{
+				auto& node = model.Nodes.emplace_back();
+				node.Mesh = 0;
+				node.WorldTransform[0][0] = -1;
+				model.SceneRoots = {0};
+			}
 			MeshPreview preview(m_RHI, model);
 			nvrhi::TextureDesc desc;
 			desc.setWidth(64)
@@ -479,7 +529,9 @@ namespace Aster
 			commands->open();
 			commands->clearTextureFloat(texture, nvrhi::AllSubresources, nvrhi::Color(0, 0, 0, 1));
 			commands->clearDepthStencilTexture(depth, nvrhi::AllSubresources, true, 1.0f, false, 0);
-			preview.Draw(commands, framebuffer, glm::mat4(1));
+			glm::mat4 projection(1);
+			projection[1][1] = -1;
+			preview.Draw(commands, framebuffer, projection);
 			commands->copyTexture(staging, {}, texture, {});
 			commands->close();
 			m_RHI->executeCommandList(commands);
@@ -490,19 +542,36 @@ namespace Aster
 			if (!pixels)
 				throw std::runtime_error("Mesh verification readback failed");
 			bool correct = pitch >= 64 * 4;
+			auto matchesColor = [mode](const uint8_t* pixel)
+			{
+				if (mode == MeshVerification::Lit)
+					return pixel[0] >= 32 && pixel[0] < 250 && pixel[1] < pixel[0] && pixel[2] < pixel[0];
+				std::array<int, 3> expected{255, 0, 0};
+				if (mode == MeshVerification::Minified)
+					expected = {188, 0, 188};
+				if (mode == MeshVerification::Masked)
+					expected = {0, 0, 255};
+				for (size_t channel = 0; channel < 3; ++channel)
+					if (std::abs(static_cast<int>(pixel[channel]) - expected[channel]) > 2)
+						return false;
+				return pixel[3] == 255;
+			};
 			size_t covered = 0;
 			for (size_t y = 0; correct && y < 64; ++y)
 				for (size_t x = 0; x < 64; ++x)
 				{
 					const auto* pixel = pixels + y * pitch + x * 4;
-					if (pixel[0] > 250 && pixel[1] == 0 && pixel[2] == 0)
+					if (matchesColor(pixel))
 						++covered;
 				}
 			if (correct)
 			{
 				const auto* center = pixels + 32 * pitch + 32 * 4;
-				correct = center[0] == 255 && center[1] == 0 && center[2] == 0 && pixels[0] == 0 && covered >= 800 &&
-						  covered <= 1600;
+				correct = matchesColor(center) && pixels[0] == 0 && covered >= 800 && covered <= 1600;
+				if (!correct)
+					std::cerr << "Triangle readback: " << covered << " matching pixels, center "
+							  << static_cast<int>(center[0]) << ',' << static_cast<int>(center[1]) << ','
+							  << static_cast<int>(center[2]) << '\n';
 			}
 			m_RHI->unmapStagingTexture(staging);
 			if (!correct)

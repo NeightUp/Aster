@@ -5,9 +5,11 @@
 #include <glm/glm.hpp>
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -52,6 +54,18 @@ namespace Aster
 		int MagFilter = 9729;
 		int WrapS = 10497;
 		int WrapT = 10497;
+
+		void Validate() const
+		{
+			if (MinFilter != 9728 && MinFilter != 9729 && MinFilter != 9984 && MinFilter != 9985 && MinFilter != 9986 &&
+				MinFilter != 9987)
+				throw std::invalid_argument("Invalid glTF texture minification filter");
+			if (MagFilter != 9728 && MagFilter != 9729)
+				throw std::invalid_argument("Invalid glTF texture magnification filter");
+			for (int wrap : {WrapS, WrapT})
+				if (wrap != 10497 && wrap != 33648 && wrap != 33071)
+					throw std::invalid_argument("Invalid glTF texture wrap mode");
+		}
 	};
 
 	struct MaterialTexture
@@ -62,6 +76,15 @@ namespace Aster
 		glm::vec2 Offset{0};
 		glm::vec2 UVScale{1};
 		float Rotation = 0;
+
+		void Validate() const
+		{
+			if (TexCoord < 0 || TexCoord > 1 || !std::isfinite(Scale) || !std::isfinite(Rotation))
+				throw std::invalid_argument("Invalid material texture coordinates or scale");
+			for (int channel = 0; channel < 2; ++channel)
+				if (!std::isfinite(Offset[channel]) || !std::isfinite(UVScale[channel]))
+					throw std::invalid_argument("Material UV transform must be finite");
+		}
 	};
 
 	enum class MaterialAlphaMode
@@ -84,6 +107,26 @@ namespace Aster
 		bool Unlit = false;
 		std::optional<MaterialTexture> BaseColorTexture, MetallicRoughnessTexture, NormalTexture, OcclusionTexture,
 			EmissiveTexture;
+
+		void Validate() const
+		{
+			for (int channel = 0; channel < 4; ++channel)
+				if (!std::isfinite(BaseColor[channel]) || BaseColor[channel] < 0 || BaseColor[channel] > 1)
+					throw std::invalid_argument("Material base color must be in [0,1]");
+			if (!std::isfinite(Metallic) || Metallic < 0 || Metallic > 1 || !std::isfinite(Roughness) ||
+				Roughness < 0 || Roughness > 1 || !std::isfinite(AlphaCutoff) || AlphaCutoff < 0)
+				throw std::invalid_argument("Invalid metallic/roughness material parameters");
+			for (int channel = 0; channel < 3; ++channel)
+				if (!std::isfinite(Emissive[channel]) || Emissive[channel] < 0)
+					throw std::invalid_argument("Material emission must be finite and nonnegative");
+			if (AlphaMode != MaterialAlphaMode::Opaque && AlphaMode != MaterialAlphaMode::Mask &&
+				AlphaMode != MaterialAlphaMode::Blend)
+				throw std::invalid_argument("Invalid material alpha mode");
+			for (const auto* texture :
+				 {&BaseColorTexture, &MetallicRoughnessTexture, &NormalTexture, &OcclusionTexture, &EmissiveTexture})
+				if (*texture)
+					(*texture)->Validate();
+		}
 	};
 
 	struct ModelNode

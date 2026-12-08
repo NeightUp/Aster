@@ -376,6 +376,7 @@ namespace Aster
 				output.WrapS = texture.sampler->wrap_s;
 				output.WrapT = texture.sampler->wrap_t;
 			}
+			output.Validate();
 			result.Textures.push_back(output);
 		}
 		for (size_t index = 0; index < data->materials_count; ++index)
@@ -410,6 +411,7 @@ namespace Aster
 			output.NormalTexture = TextureView(material.normal_texture, *data);
 			output.OcclusionTexture = TextureView(material.occlusion_texture, *data);
 			output.EmissiveTexture = TextureView(material.emissive_texture, *data);
+			output.Validate();
 			result.Materials.push_back(std::move(output));
 		}
 		size_t vertices = 0, indices = 0;

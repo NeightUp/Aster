@@ -6,6 +6,9 @@ option(ASTER_WARNINGS_AS_ERRORS "Treat Aster compiler warnings as errors" ON)
 option(ASTER_ENABLE_SANITIZERS "Enable address and undefined behavior sanitizers" OFF)
 option(ASTER_BUILD_GRAPHICS "Build GLFW/NVRHI Vulkan runtime" ON)
 option(ASTER_RUN_GPU_TESTS "Register hardware-dependent GPU tests" OFF)
+if(ASTER_RUN_GPU_TESTS AND NOT ASTER_BUILD_GRAPHICS)
+    message(FATAL_ERROR "ASTER_RUN_GPU_TESTS requires ASTER_BUILD_GRAPHICS=ON")
+endif()
 include(cmake/Dependencies.cmake)
 
 add_library(AsterBuildOptions INTERFACE)
@@ -40,6 +43,7 @@ add_library(Aster STATIC
     Aster/src/Aster/Scene/SceneSerializer.cpp
     Aster/src/Aster/Assets/GltfImporter.cpp
     Aster/src/Aster/Assets/ImageDecoder.cpp
+    Aster/src/Aster/Assets/ImageMipChain.cpp
 )
 add_library(Aster::Aster ALIAS Aster)
 target_include_directories(Aster PUBLIC Aster/src)

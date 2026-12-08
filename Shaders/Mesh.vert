@@ -1,17 +1,28 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+#include "MeshCommon.glsl"
 
 layout(location = 0) in vec3 a_Position;
-layout(location = 1) in vec4 a_Color;
+layout(location = 1) in vec3 a_Normal;
+layout(location = 2) in vec4 a_Color;
+layout(location = 3) in vec2 a_UV0;
+layout(location = 4) in vec2 a_UV1;
 layout(location = 0) out vec4 v_Color;
-
-layout(push_constant) uniform DrawConstants
-{
-    mat4 ViewProjectionModel;
-    vec4 BaseColor;
-} u_Draw;
+layout(location = 1) out vec3 v_Normal;
+layout(location = 2) out vec3 v_WorldPosition;
+layout(location = 3) out vec2 v_UV;
 
 void main()
 {
-    gl_Position = u_Draw.ViewProjectionModel * vec4(a_Position, 1.0);
+    vec4 world = u_Draw.Model * vec4(a_Position, 1.0);
+    gl_Position = u_Frame.ViewProjection * world;
     v_Color = a_Color * u_Draw.BaseColor;
+    mat3 normalMatrix = mat3(u_Draw.Model);
+    if (abs(determinant(normalMatrix)) > 1e-8)
+        normalMatrix = transpose(inverse(normalMatrix));
+    v_Normal = normalMatrix * a_Normal;
+    v_WorldPosition = world.xyz;
+    vec2 uv = (u_Draw.Material.w < 0.5 ? a_UV0 : a_UV1) * u_Draw.UVTransform.zw;
+    float c = cos(u_Draw.Extra.x), s = sin(u_Draw.Extra.x);
+    v_UV = mat2(c, s, -s, c) * uv + u_Draw.UVTransform.xy;
 }

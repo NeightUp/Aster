@@ -17,7 +17,7 @@
   headers. Dependency cache is shared across configurations; existing checkouts
   must match the pinned commit. No system Vulkan SDK is required to compile.
 - `AsterGraphics` static library, isolated from the headless scene core, and an
-  `AsterRuntime` executable with Vulkan 1.2 device/queue setup, timeline semaphore
+  `AsterRuntime` executable with Vulkan 1.3 device/queue setup, timeline semaphore
   support, NVRHI validation, optional Khronos validation, and orderly teardown.
 - GLFW windows, FIFO swapchain presentation, framebuffer resize recreation,
   zero-size framebuffer deferral, and per-image presentation semaphores.
@@ -27,8 +27,9 @@
   camera forward -Z. Matrices compose translation * normalized rotation * scale.
   Projection maps depth to [0,1] and flips Y for a positive Vulkan viewport.
 
-Rendering includes an unlit indexed-mesh asset preview with vertex/material colors
-and D32 depth testing. It is not yet the PBR scene renderer. Frames
+Rendering includes an indexed-mesh preview with sRGB base-color textures/mips,
+vertex/material factors, metallic/roughness direct lighting, alpha masking, and
+D32 depth testing. It is not yet the complete PBR scene renderer. Frames
 are serialized with device-idle waits for lifecycle correctness. Frame pipelining
 and rendering passes remain work for the renderer milestone. One Vulkan context
 is supported per process because the static NVRHI backend uses a global dispatcher.
@@ -79,7 +80,7 @@ allocation and geometry limits are checked; external resources stay beneath the
 source asset directory. HDR float decoding is also available for later IBL work.
 `MeshRendererComponent` references a model path/mesh index and participates in
 scene validation, serialization and agent inspection. GPU mesh upload and an unlit
-preview pass are implemented. Tangent generation, texture sampling, PBR scene
+preview pass are implemented. Tangent generation, additional material-map sampling, PBR scene
 rendering and the asset cache remain pending. See `docs/Assets.md`.
 
 ## Scene contracts

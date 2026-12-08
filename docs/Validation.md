@@ -1,5 +1,22 @@
 # Foundation validation
 
+## Textured material preview and mip filtering — 2026-12-08
+
+- Windows Debug and Release: 32/32 CTest entries passed in each configuration.
+
+- Windows GPU checks cover uploaded texture color, minified mip selection, lit
+  material response, alpha-mask/depth interaction and mirrored winding, with full
+  context teardown/recreation. The imported GLB window/resize smoke test passes.
+- CPU checks verify sRGB versus linear averaging, odd-size area coverage, constant
+  image preservation, invalid mip source shape and sampler validation.
+- Review checked std140/push-constant layout, distinct register/descriptor bindings,
+  texture/mip budgets, sampler modes, finite shader inputs, culling, alpha behavior,
+  GGX lighting bounds and unsupported blended transparency reporting.
+- Strict Linux GPU CI caught NVRHI's required Vulkan 1.3 synchronization2 path.
+  Aster now requests Vulkan 1.3, checks synchronization2/timeline support and enables
+  both features at device creation. This replaces the insufficient 1.2 assumption;
+  local hardware success alone did not establish correct Vulkan feature use.
+
 ## Mesh preview and shader pipeline — 2026-12-08
 
 - Windows Debug and Release: 32/32 CTest entries passed. GPU verification covers indexed triangle color/coverage and depth

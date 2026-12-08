@@ -1,4 +1,5 @@
 #include "Aster/Assets/ImageDecoder.h"
+#include "Aster/Assets/ImageMipChain.h"
 #include "Aster/Assets/ModelAsset.h"
 #include "Aster/Core/UUID.h"
 
@@ -97,6 +98,12 @@ int main(int argc, char** argv)
 		rejectChange([](Json& value) { value["accessors"][2]["count"] = 2; });
 		rejectChange([](Json& value) { value["materials"][0]["pbrMetallicRoughness"]["metallicFactor"] = 2; });
 		rejectChange([](Json& value) { value["extensionsRequired"] = Json::array({"KHR_draco_mesh_compression"}); });
+		rejectChange(
+			[](Json& value)
+			{
+				value["samplers"] = Json::array({{{"magFilter", 1}}});
+				value["textures"][0]["sampler"] = 0;
+			});
 		rejectChange([](Json& value) { value["nodes"][1]["children"] = Json::array({0}); });
 		rejectChange([](Json& value) { value["images"][0]["uri"] = "https://example.com/image.png"; });
 		rejectChange([](Json& value) { value["images"][0]["uri"] = "data:image/png;base64,invalid"; });
@@ -135,6 +142,24 @@ int main(int argc, char** argv)
 		Check(std::abs(decodedHDR.RGBA[0] - 1.0f) < 1.0f / 128 && std::abs(decodedHDR.RGBA[1] - 0.5f) < 1.0f / 128 &&
 			  std::abs(decodedHDR.RGBA[2] - 0.25f) < 1.0f / 128 && decodedHDR.RGBA[3] == 1.0f);
 		Reject([&] { Aster::ImageDecoder::Decode(hdr); });
+		Aster::ImagePixels blackWhite{2, 1, {0, 0, 0, 255, 255, 255, 255, 255}};
+		auto srgbMips = Aster::BuildImageMipChain(blackWhite, Aster::ImageColorSpace::SRGB);
+		auto linearMips = Aster::BuildImageMipChain(blackWhite, Aster::ImageColorSpace::Linear);
+		Check(srgbMips.size() == 2 && srgbMips[1].Width == 1 && srgbMips[1].RGBA[0] >= 187 &&
+			  srgbMips[1].RGBA[0] <= 188);
+		Check(linearMips[1].RGBA[0] >= 127 && linearMips[1].RGBA[0] <= 128 && linearMips[1].RGBA[3] == 255);
+		Aster::ImagePixels odd{3, 1, {0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255, 255}};
+		auto oddMips = Aster::BuildImageMipChain(odd, Aster::ImageColorSpace::Linear);
+		Check(oddMips.back().RGBA[0] == 85);
+		Aster::ImagePixels constant{7, 5, std::vector<uint8_t>(7 * 5 * 4, 255)};
+		auto constantMips = Aster::BuildImageMipChain(constant, Aster::ImageColorSpace::SRGB);
+		Check(constantMips.size() == 3 && constantMips[1].Width == 3 && constantMips[1].Height == 2 &&
+			  constantMips.back().Width == 1);
+		for (const auto& mip : constantMips)
+			for (auto channel : mip.RGBA)
+				Check(channel == 255);
+		Reject([]
+			   { Aster::BuildImageMipChain(Aster::ImagePixels{2, 1, {0, 0, 0, 255}}, Aster::ImageColorSpace::SRGB); });
 		std::string oversizedHeader = "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 20000 +X 1\n";
 		Reject(
 			[&]

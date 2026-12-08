@@ -41,7 +41,7 @@ Vulkan-capable driver is needed to run graphics, and macOS requires MoltenVK.
 For a CPU-only build use `-DASTER_BUILD_GRAPHICS=OFF`, or `Build.ps1 -Headless`.
 
 Run `build/debug/AsterSceneCheck` (`.exe` on Windows) to exercise the scene core.
-`AsterRuntime` opens a Vulkan window with an optional unlit mesh preview:
+`AsterRuntime` opens a Vulkan 1.3 window with an optional textured material preview:
 
 ```powershell
 ./build/debug/AsterRuntime.exe --gpu-test
