@@ -12,5 +12,6 @@ file(WRITE "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/AsterRuntimeInfo.json" "{\n\
   \"architecture\": \"@CMAKE_SYSTEM_PROCESSOR@\",\n\
   \"compiler\": \"@CMAKE_CXX_COMPILER_ID@ @CMAKE_CXX_COMPILER_VERSION@\",\n\
   \"toolchain\": \"@ASTER_RUNTIME_TOOLCHAIN@\",\n\
-  \"staticMinGWRuntime\": @ASTER_RUNTIME_STATIC_MINGW@\n\
+  \"staticMinGWRuntime\": @ASTER_RUNTIME_STATIC_MINGW@,\n\
+  \"staticMSVCRuntime\": @ASTER_RUNTIME_STATIC_MSVC@\n\
 }\n")

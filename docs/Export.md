@@ -21,9 +21,19 @@ restores dynamic compiler runtime linking for development; callers must then
 provide the required DLLs. ZIP export requires static MinGW compiler runtimes.
 The verified LLVM-MinGW distribution's runtime notices are retained verbatim.
 
+MSVC builds default to ASTER_STATIC_MSVC_RUNTIME=ON. Aster and source-built
+dependencies use matching static Debug/Release CRT settings, including Jolt and
+GLFW. The selection uses CMake's
+[runtime-library abstraction](https://cmake.org/cmake/help/latest/variable/CMAKE_MSVC_RUNTIME_LIBRARY.html).
+Set the option OFF for dynamic-CRT development builds; distribute the appropriate
+redistributables separately in that mode. ZIP export requires static MSVC runtime
+metadata. Windows CI inspects runtime/tool imports for compiler-runtime DLLs and
+creates/verifies the validation-game archive without requiring a GPU.
+MSVC results for this change remain pending; local Windows checks use MinGW.
+
 The installed executable still requires a compatible OS, graphics driver and
-Vulkan loader. It does not install system software. MSVC redistributables,
-Linux shared-library deployment and macOS MoltenVK/signing/bundling are not
+Vulkan loader. It does not install system software. Linux shared-library
+deployment and macOS MoltenVK/signing/bundling are not
 handled by this initial component. Their installation output alone does not
 establish portability to a clean machine.
 

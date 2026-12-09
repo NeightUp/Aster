@@ -83,6 +83,8 @@ def runtime_metadata(data, runtime):
         raise ValueError("Runtime SDK does not support this game package format")
     if info.get("toolchain") == "MinGW" and info.get("staticMinGWRuntime") is not True:
         raise ValueError("Game export requires static MinGW compiler runtimes")
+    if info.get("toolchain") == "MSVC" and info.get("staticMSVCRuntime") is not True:
+        raise ValueError("Game export requires static MSVC compiler runtimes")
     return info
 
 

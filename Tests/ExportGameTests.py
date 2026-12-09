@@ -120,7 +120,8 @@ def main():
     (sdk / "bin" / runtime).write_bytes(b"opaque runtime fixture; never executed")
     info_file = sdk / "AsterRuntimeInfo.json"
     original_info = json.loads(info_file.read_text(encoding="utf-8"))
-    for change in ({"gameFormatVersion": 2}, {"toolchain": "MinGW", "staticMinGWRuntime": False}):
+    for change in ({"gameFormatVersion": 2}, {"toolchain": "MinGW", "staticMinGWRuntime": False},
+                   {"toolchain": "MSVC", "staticMSVCRuntime": False}, {"toolchain": "MSVC"}):
         info_file.write_text(json.dumps(original_info | change), encoding="utf-8")
         try:
             exporter.export_game(args.scene_tool, sdk, project, recipe, root / "UnsupportedSDK.zip")
@@ -128,6 +129,12 @@ def main():
             pass
         else:
             raise RuntimeError("Unsupported runtime SDK was accepted")
+    info_file.write_text(json.dumps(original_info), encoding="utf-8")
+    for toolchain, field in (("MinGW", "staticMinGWRuntime"), ("MSVC", "staticMSVCRuntime")):
+        info_file.write_text(json.dumps(original_info | {"toolchain": toolchain, field: True}), encoding="utf-8")
+        static_output = root / f"Static-{toolchain}.zip"
+        exporter.export_game(args.scene_tool, sdk, project, recipe, static_output)
+        exporter.verify_package(static_output)
     info_file.write_text(json.dumps(original_info), encoding="utf-8")
     for name in ("../escape", "/absolute", ".", "a//b", "NUL.txt", "A\\B", "C:file"):
         try:

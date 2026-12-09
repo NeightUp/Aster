@@ -234,8 +234,10 @@ entry if earlier work might have destroyed it. Snapshots do not keep entities al
 ## Next milestones
 
 Distribution now has a runtime-only CMake install component with embedded shaders,
-retained notices and static MinGW compiler runtimes. A read-only export planner
-validates explicit file manifests and scene assets through the shared project
+retained notices and static MinGW compiler runtimes.
+MSVC builds also select a consistent static CRT across engine/dependency targets;
+the new MSVC import inspection and packaging CI checks remain pending.
+A read-only export planner validates explicit file manifests and scene assets through the shared project
 model. CLI ZIP export copies only listed files, revalidates staged assets, binds
 SDK/binary hashes and writes a checked integrity manifest. Packaged startup finds
 adjacent metadata/content without scene arguments or working-directory coupling.

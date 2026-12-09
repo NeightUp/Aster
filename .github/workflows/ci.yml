@@ -74,6 +74,23 @@ jobs:
         run: cmake --build build/graphics --config Debug --parallel 2
       - name: Agent transport
         run: ctest --test-dir build/graphics -C Debug --output-on-failure -R "^Editor.AgentTransport$"
+      - name: Windows runtime dependencies and export
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $asterDumpbin = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find 'VC/Tools/MSVC/**/bin/Hostx64/x64/dumpbin.exe' | Select-Object -First 1
+          if (-not $asterDumpbin) { throw 'MSVC dependency inspector is unavailable' }
+          foreach ($asterBinary in @('build/graphics/Debug/AsterRuntime.exe', 'build/graphics/Debug/AsterSceneTool.exe')) {
+            $asterImports = & $asterDumpbin /dependents $asterBinary
+            if ($LASTEXITCODE -ne 0) { throw 'Dependency inspection failed' }
+            if ($asterImports -match '(?i)^\s*(vcruntime\d[^\s]*|msvcp\d[^\s]*|msvcr\d[^\s]*|concrt\d[^\s]*|ucrtbased)\.dll\s*$') { throw 'Unexpected MSVC compiler runtime DLL dependency' }
+          }
+          cmake --install build/graphics --config Debug --prefix build/runtime-sdk --component AsterRuntime
+          if ($LASTEXITCODE -ne 0) { throw 'Runtime SDK install failed' }
+          python tools/ExportGame.py create --scene-tool build/graphics/Debug/AsterSceneTool.exe --runtime-install build/runtime-sdk --project Examples/EngineValidation.asterproject --recipe Examples/EngineValidation.asterexport --output build/EngineValidation-Windows.zip
+          if ($LASTEXITCODE -ne 0) { throw 'MSVC game export failed' }
+          python tools/ExportGame.py verify build/EngineValidation-Windows.zip
+          if ($LASTEXITCODE -ne 0) { throw 'MSVC game verification failed' }
       - name: Linux validated GPU readback
         if: runner.os == 'Linux'
         run: ./build/graphics/AsterRuntime --gpu-test --require-validation

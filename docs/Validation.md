@@ -1,5 +1,21 @@
 # Validation record
 
+## Consistent MSVC runtime selection — 2026-12-09
+
+Windows LLVM-MinGW Debug and Release configure/build and all 71 CTest entries
+pass. Expanded archive tests reject missing/false MSVC static-runtime metadata
+and accept matching static MSVC/MinGW SDK fixtures. The final positive cases also
+passed an additional Debug archive-test rerun. Local PE inspection of the actual
+MinGW runtime lists Windows/UCRT system imports and no compiler-runtime DLLs.
+
+MSVC targets now select a consistent static CRT before creating dependencies,
+with matching Jolt/GLFW policies and an explicit dynamic development option.
+SDK metadata records the selection. Windows graphics CI adds dumpbin import
+inspection and SDK export/verification. Those MSVC checks are pending; no local
+MSVC build or clean-machine claim is made. Review covered CMake policy/target
+initialization, dependency ABI consistency, SDK compatibility and CI error
+propagation. Whitespace checks pass.
+
 ## Integrated engine validation game — 2026-12-09
 
 Windows Debug and Release configure/build and all 71 CTest entries pass.
