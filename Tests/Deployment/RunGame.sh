@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+
+asterDriver=$(find /usr/share/vulkan/icd.d -maxdepth 1 -name '*lvp*.json' -type f -print -quit)
+if [ -z "$asterDriver" ]; then
+    echo 'Mesa software Vulkan driver is unavailable' >&2
+    exit 1
+fi
+export VK_DRIVER_FILES="$asterDriver"
+export XDG_RUNTIME_DIR=/tmp/aster-runtime
+export MESA_SHADER_CACHE_DISABLE=true
+export LP_NUM_THREADS=2
+mkdir -p "$XDG_RUNTIME_DIR"
+chmod 700 "$XDG_RUNTIME_DIR"
+cd /tmp
+exec xvfb-run -a -s '-screen 0 1280x720x24' "$@"

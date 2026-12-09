@@ -138,6 +138,12 @@ jobs:
       - name: Linux validated exported game
         if: runner.os == 'Linux'
         run: xvfb-run -a python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/export-game-smoke-output --config Debug --require-validation
+      - name: Linux clean runtime image
+        if: runner.os == 'Linux'
+        run: docker build --tag aster-runtime-check:local --file Tests/Deployment/Ubuntu24.Dockerfile Tests/Deployment
+      - name: Linux exported game without build dependencies
+        if: runner.os == 'Linux'
+        run: python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/clean-export-smoke-output --config Debug --require-validation --container-image aster-runtime-check:local
       - name: Linux validated gizmo gestures
         if: runner.os == 'Linux'
         run: ./build/graphics/Tests/AsterGizmoTests --require-validation

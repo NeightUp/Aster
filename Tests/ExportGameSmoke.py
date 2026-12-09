@@ -23,9 +23,12 @@ def main():
     parser.add_argument("--config", default="Release")
     parser.add_argument("--require-validation", action="store_true")
     parser.add_argument("--loader-only", action="store_true")
+    parser.add_argument("--container-image", help="Run the game in a prebuilt Linux runtime-only Docker image")
     args = parser.parse_args()
     if args.loader_only and args.require_validation:
         parser.error("Loader-only checks do not perform GPU validation")
+    if args.container_image and (sys.platform != "linux" or args.loader_only):
+        parser.error("Container checks require a Linux game and full game smoke mode")
     root = args.scratch.resolve() / str(uuid.uuid4())
     root.mkdir(parents=True)
     sdk = root / "sdk"
@@ -50,7 +53,12 @@ def main():
     command = [str(executable), "--loader-test"] if args.loader_only else [str(executable), "--smoke", "--silent-audio"]
     if args.require_validation:
         command.append("--require-validation")
-    result = run(command, cwd=unrelated, env=environment, timeout=45)
+    if args.container_image:
+        command = ["docker", "run", "--rm", "--network", "none", "--read-only",
+                   "--tmpfs", "/tmp:rw,exec,mode=1777", "--user", "65534:65534",
+                   "--mount", f"type=bind,src={game},dst=/game,readonly", "--workdir", "/tmp",
+                   args.container_image, "/game/" + manifest["runtime"], *command[1:]]
+    result = run(command, cwd=unrelated, env=environment, timeout=90 if args.container_image else 45)
     if args.loader_only:
         if "Vulkan loader version " not in result.stdout:
             raise RuntimeError("Packaged loader check did not complete: " + result.stdout + result.stderr)

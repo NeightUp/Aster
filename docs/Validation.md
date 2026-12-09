@@ -1,5 +1,22 @@
 # Validation record
 
+## Clean Ubuntu runtime check configuration — 2026-12-09
+
+Windows Debug and Release configure/build and all 71 CTest entries pass.
+The existing native export smoke remains unchanged by default. An explicit Linux
+container mode now runs the extracted validation game with no network, read-only
+game/root files, an unprivileged UID and temporary writable storage. The image
+uses a verified immutable official Ubuntu 24.04 digest, OS runtime packages,
+Mesa software Vulkan, Khronos validation and Xvfb; its build rejects compiler,
+CMake or Python commands being present.
+
+Review checked the image boundary, argument forwarding, working-directory
+independence, software-driver selection, source permissions and cleanup.
+Whitespace checks pass. Docker is unavailable locally and was not installed;
+the actual image build and clean-runtime result remain pending in Linux CI.
+macOS native-loader/package and expanded transport sanitizer results also remain
+pending. This configuration is not a claim of hardware or clean-machine success.
+
 ## Headless transport sanitizer coverage — 2026-12-09
 
 Windows headless Debug configure/build and all 55 CTest entries pass, including

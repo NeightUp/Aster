@@ -247,6 +247,9 @@ adjacent metadata/content without scene arguments or working-directory coupling.
 macOS graphics builds fetch pinned MoltenVK into .tools, use the same adjacent
 provider for GLFW/NVRHI, and include hashed native libraries in SDK/game archives.
 New macOS loader/package CI checks are pending and do not establish GPU support.
+A pinned Ubuntu 24 runtime-only container check is configured to run exported
+content without build tools, networking or writable game files; its result is
+pending. It uses Mesa software Vulkan and offline audio.
 GUI export, remaining native deployment/signing and complete platform deployment
 validation remain pending; see `docs/Export.md`.
 

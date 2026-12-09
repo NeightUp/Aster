@@ -37,6 +37,29 @@ deployment and macOS signing/notarization are not handled automatically.
 Installation output alone does not
 establish portability to a clean machine.
 
+## Ubuntu deployment check
+
+CI builds a runtime-only Ubuntu 24.04 container from the official image pinned
+in Tests/Deployment/Ubuntu24.Dockerfile. It installs OS runtime libraries, Mesa
+software Vulkan, Khronos validation and Xvfb; no compiler, CMake or Python is
+added to the image. OS packages use the Ubuntu 24 repositories and their updates.
+This is a test environment, not an image or dependency set shipped in a game.
+
+The exported validation game is mounted read-only and runs as an unprivileged
+UID, with network disabled and only temporary storage writable. It starts from
+/tmp without --scene, exercises eight ticks/frames and requires Vulkan validation.
+This checks runtime dependency closure without borrowing build-runner libraries.
+It uses software Vulkan and offline audio; it does not replace hardware checks.
+The new container result remains pending. Docker is unavailable on the current
+Windows workspace, so no local Docker installation was attempted.
+
+On a Linux development host with Docker already available:
+
+```sh
+docker build -t aster-runtime-check:local -f Tests/Deployment/Ubuntu24.Dockerfile Tests/Deployment
+python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/release build/release/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/clean-export-smoke-output --config Release --require-validation --container-image aster-runtime-check:local
+```
+
 ## macOS Vulkan runtime
 
 Graphics builds on macOS default to ASTER_BUNDLE_MOLTENVK=ON. Configuration
