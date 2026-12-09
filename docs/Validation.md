@@ -1,5 +1,23 @@
 # Validation record
 
+## Clean-runtime timeout diagnostics — 2026-12-09
+
+The first clean Ubuntu image built successfully, including its no-build-tools
+check, but the graphical run exceeded the 90-second subprocess deadline. The
+existing helper discarded partial output, so no startup phase can yet be named.
+The failure is not described as missing hardware or a successful deployment.
+
+Smoke mode now flushes window/context/asset/first-tick/frame progress. Container
+startup reports dependencies, UID and loader API version. Timeout errors retain
+partial stdout/stderr; a focused child-process check confirmed both streams are
+included. Each container has a unique owned name and is removed in finally,
+including timeout paths. The deadline remains unchanged pending diagnosis.
+
+Windows Debug and Release configure/build and all 71 tests pass after the
+diagnostic changes. Review and whitespace checks pass. A new Linux CI run is
+needed to locate and resolve the clean-runtime stall; macOS GPU checks and
+retained artifact results remain pending.
+
 ## Platform validation archives and macOS GPU checks — 2026-12-09
 
 Review adds retained macOS/Linux validation ZIPs using MIT-licensed

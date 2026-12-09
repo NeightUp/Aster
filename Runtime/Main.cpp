@@ -68,6 +68,8 @@ int main(int argc, char** argv)
 			throw std::invalid_argument("--model is for windowed preview; omit it for --gpu-test");
 		if ((!scenePath.empty() && !modelPath.empty()) || (gpuTest && !scenePath.empty()))
 			throw std::invalid_argument("--scene is mutually exclusive with --model and --gpu-test");
+		if (smoke)
+			std::cout << std::unitbuf << "Smoke: preparing startup\n";
 		std::unique_ptr<Aster::Scene> scene;
 		std::filesystem::path sceneRoot;
 		std::optional<Aster::GamePackage> game;
@@ -125,7 +127,11 @@ int main(int argc, char** argv)
 		if (game)
 			windowSettings.Title = game->Name;
 		Aster::Window window(windowSettings);
+		if (smoke)
+			std::cout << "Smoke: window ready\n";
 		Aster::VulkanContext context(&window, settings);
+		if (smoke)
+			std::cout << "Smoke: Vulkan context ready\n";
 		std::unique_ptr<Aster::SceneRenderer> renderer;
 		std::unique_ptr<Aster::PhysicsWorld> physics;
 		std::unique_ptr<Aster::AudioWorld> audio;
@@ -154,6 +160,8 @@ int main(int argc, char** argv)
 					audio.get(), &window.GetInput());
 			renderer = std::make_unique<Aster::SceneRenderer>(context.GetRHIDevice());
 			renderer->Update(*scene, sceneRoot);
+			if (smoke)
+				std::cout << "Smoke: scene assets ready\n";
 			// Use the first authored camera in creation order. Without one, fit
 			// an inspection camera to the mesh bounds, like the editor's Frame All.
 			bool foundCamera = false;
@@ -217,6 +225,8 @@ int main(int argc, char** argv)
 					clock.Advance(smoke ? Aster::FixedStepClock::Delta : elapsed,
 								  [&]
 								  {
+									  if (smoke && simulationSteps == 0)
+										  std::cout << "Smoke: first gameplay tick starting\n";
 									  if (scripts)
 										  scripts->Step();
 									  if (physics)
@@ -244,6 +254,8 @@ int main(int argc, char** argv)
 										  }
 									  }
 									  window.EndInputTick();
+									  if (smoke && simulationSteps == 0)
+										  std::cout << "Smoke: first gameplay tick ready\n";
 								  });
 				simulationSteps += result.Steps;
 				if (result.Steps)
@@ -268,7 +280,11 @@ int main(int argc, char** argv)
 				};
 			if (context.Present({0.035f, 0.06f, 0.10f, 1.0f}, {}, drawScene,
 								renderer ? renderer->GetSettings().ExposureEV : 0))
+			{
 				++frames;
+				if (smoke)
+					std::cout << "Smoke: presented frame " << frames << '\n';
+			}
 			else
 				std::this_thread::sleep_for(std::chrono::milliseconds(10));
 			if (smoke && frames == 3)

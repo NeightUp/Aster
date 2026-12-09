@@ -10,7 +10,12 @@ import zipfile
 
 
 def run(command, **options):
-    result = subprocess.run(command, capture_output=True, text=True, **options)
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, **options)
+    except subprocess.TimeoutExpired as error:
+        def decoded(value):
+            return value.decode("utf-8", errors="replace") if isinstance(value, bytes) else value or ""
+        raise RuntimeError(f"Command timed out: {command}\n{decoded(error.stdout)}{decoded(error.stderr)}") from error
     if result.returncode:
         raise RuntimeError(f"Command failed ({result.returncode}): {command}\n{result.stdout}{result.stderr}")
     return result
@@ -53,12 +58,21 @@ def main():
     command = [str(executable), "--loader-test"] if args.loader_only else [str(executable), "--smoke", "--silent-audio"]
     if args.require_validation:
         command.append("--require-validation")
-    if args.container_image:
-        command = ["docker", "run", "--rm", "--network", "none", "--read-only",
+    container_name = "aster-validation-" + uuid.uuid4().hex if args.container_image else None
+    if container_name:
+        command = ["docker", "run", "--rm", "--name", container_name, "--network", "none", "--read-only",
                    "--tmpfs", "/tmp:rw,exec,mode=1777", "--user", "65534:65534",
                    "--mount", f"type=bind,src={game},dst=/game,readonly", "--workdir", "/tmp",
                    args.container_image, "/game/" + manifest["runtime"], *command[1:]]
-    result = run(command, cwd=unrelated, env=environment, timeout=90 if args.container_image else 45)
+    try:
+        result = run(command, cwd=unrelated, env=environment, timeout=90 if args.container_image else 45)
+    finally:
+        if container_name:
+            try:
+                subprocess.run(["docker", "rm", "--force", container_name], capture_output=True,
+                               env=environment, timeout=15)
+            except (OSError, subprocess.TimeoutExpired) as error:
+                print("Container cleanup could not complete:", error, file=sys.stderr)
     if args.loader_only:
         if "Vulkan loader version " not in result.stdout:
             raise RuntimeError("Packaged loader check did not complete: " + result.stdout + result.stderr)

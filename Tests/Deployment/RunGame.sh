@@ -13,4 +13,8 @@ export LP_NUM_THREADS=2
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
 cd /tmp
-exec xvfb-run -a -s '-screen 0 1280x720x24' "$@"
+echo "Runtime fixture UID: $(id -u)"
+ldd "$1"
+"$1" --loader-test
+echo 'Starting graphical smoke under Xvfb'
+exec xvfb-run -a -s '-screen 0 1280x720x24' stdbuf -oL -eL "$@"
