@@ -1,4 +1,6 @@
 #include "Aster/Scene/CameraComponent.h"
+#include "Aster/Scene/Scene.h"
+#include "Aster/Scene/SceneCamera.h"
 #include "Aster/Scene/TransformComponent.h"
 
 #include <cmath>
@@ -44,12 +46,45 @@ namespace
 				Check(Near(actual[column][row], expected[column][row]));
 	}
 
+	void CameraSelection()
+	{
+		Aster::Scene scene;
+		Check(!Aster::GetSceneCamera(scene));
+		auto first = scene.CreateEntity("First camera");
+		auto second = scene.CreateEntity("Second camera");
+		scene.AddComponent<Aster::CameraComponent>(second).NearClip = 0.25f;
+		Check(Aster::GetSceneCamera(scene)->Owner == second);
+		scene.AddComponent<Aster::CameraComponent>(first).NearClip = 0.5f;
+		scene.AddComponent<Aster::TransformComponent>(first).Position = {3, 4, 5};
+		auto snapshot = *Aster::GetSceneCamera(scene);
+		Check(snapshot.Owner == first && Near(snapshot.Camera.NearClip, 0.5f));
+		Check(snapshot.Transform.Position == glm::vec3(3, 4, 5));
+		scene.RemoveComponent<Aster::TransformComponent>(first);
+		Check(Aster::GetSceneCamera(scene)->Transform.Position == glm::vec3(0));
+		scene.RemoveComponent<Aster::CameraComponent>(first);
+		auto fallback = *Aster::GetSceneCamera(scene);
+		Check(fallback.Owner == second && Near(fallback.Camera.NearClip, 0.25f));
+		MatrixNear(fallback.Transform.GetMatrix(), glm::mat4(1));
+		scene.DestroyEntity(second);
+		Check(!Aster::GetSceneCamera(scene));
+		scene.AddComponent<Aster::CameraComponent>(first);
+		Check(Aster::GetSceneCamera(scene)->Owner == first);
+		scene.DestroyEntity(first);
+		Check(!Aster::GetSceneCamera(scene));
+		// Previously returned values survive component removal and owner destruction.
+		Check(Near(snapshot.Camera.NearClip, 0.5f));
+		Check(snapshot.Transform.Position == glm::vec3(3, 4, 5));
+		Aster::Scene other;
+		Check(!Aster::GetSceneCamera(other) && !other.IsAlive(snapshot.Owner));
+	}
+
 }
 
 int main()
 {
 	try
 	{
+		CameraSelection();
 		Aster::TransformComponent transform;
 		MatrixNear(transform.GetMatrix(), glm::mat4(1.0f));
 		MatrixNear(transform.GetViewMatrix(), glm::mat4(1.0f));

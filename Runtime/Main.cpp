@@ -10,6 +10,7 @@
 #include "Aster/Runtime/GamePackage.h"
 #include "Aster/Scene/CameraComponent.h"
 #include "Aster/Scene/Prefab.h"
+#include "Aster/Scene/SceneCamera.h"
 #include "Aster/Scene/SceneSerializer.h"
 #include "Aster/Scene/TransformComponent.h"
 #include "Aster/Scripting/ScriptWorld.h"
@@ -137,7 +138,6 @@ int main(int argc, char** argv)
 		std::unique_ptr<Aster::AudioWorld> audio;
 		std::unique_ptr<Aster::ScriptWorld> scripts;
 		Aster::CameraComponent camera;
-		Aster::Entity activeCamera;
 		Aster::TransformComponent cameraTransform;
 		cameraTransform.Position = {0, 0, 5};
 		if (scene)
@@ -164,19 +164,13 @@ int main(int argc, char** argv)
 				std::cout << "Smoke: scene assets ready\n";
 			// Use the first authored camera in creation order. Without one, fit
 			// an inspection camera to the mesh bounds, like the editor's Frame All.
-			bool foundCamera = false;
-			for (auto entity : scene->GetEntities())
-				if (scene->HasComponent<Aster::CameraComponent>(entity))
-				{
-					camera = scene->GetComponent<Aster::CameraComponent>(entity);
-					activeCamera = entity;
-					cameraTransform = scene->HasComponent<Aster::TransformComponent>(entity)
-										  ? scene->GetComponent<Aster::TransformComponent>(entity)
-										  : Aster::TransformComponent{};
-					foundCamera = true;
-					break;
-				}
-			if (!foundCamera && !renderer->GetMeshes().empty())
+			auto authoredCamera = Aster::GetSceneCamera(*scene);
+			if (authoredCamera)
+			{
+				camera = authoredCamera->Camera;
+				cameraTransform = authoredCamera->Transform;
+			}
+			if (!authoredCamera && !renderer->GetMeshes().empty())
 			{
 				auto minimum = renderer->GetMeshes().front().Minimum;
 				auto maximum = renderer->GetMeshes().front().Maximum;
@@ -237,11 +231,8 @@ int main(int argc, char** argv)
 										  if (audio->GetVoiceCount())
 										  {
 											  auto transform = cameraTransform;
-											  if (scene->IsAlive(activeCamera))
-												  transform =
-													  scene->HasComponent<Aster::TransformComponent>(activeCamera)
-														  ? scene->GetComponent<Aster::TransformComponent>(activeCamera)
-														  : Aster::TransformComponent{};
+											  if (auto authoredCamera = Aster::GetSceneCamera(*scene))
+												  transform = authoredCamera->Transform;
 											  auto rotation = glm::normalize(transform.Rotation);
 											  audio->SetListener(transform.Position, rotation * glm::vec3(0, 0, -1),
 																 rotation * glm::vec3(0, 1, 0));
@@ -261,12 +252,13 @@ int main(int argc, char** argv)
 				if (result.Steps)
 					renderer->Update(*scene, sceneRoot);
 			}
-			if (scene && scene->IsAlive(activeCamera))
+			if (scene)
 			{
-				camera = scene->GetComponent<Aster::CameraComponent>(activeCamera);
-				cameraTransform = scene->HasComponent<Aster::TransformComponent>(activeCamera)
-									  ? scene->GetComponent<Aster::TransformComponent>(activeCamera)
-									  : Aster::TransformComponent{};
+				if (auto authoredCamera = Aster::GetSceneCamera(*scene))
+				{
+					camera = authoredCamera->Camera;
+					cameraTransform = authoredCamera->Transform;
+				}
 			}
 			Aster::VulkanContext::FrameScene drawScene;
 			if (renderer)

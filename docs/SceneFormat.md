@@ -11,6 +11,13 @@ Tag; names can be empty or duplicate. Entity UUIDs must be non-nil and unique in
 the scene. Identical UUIDs in separately loaded scenes are allowed; process-local
 Entity handles still cannot cross scene boundaries.
 
+The runtime selects the first Camera in entity creation order. Selection is
+resolved again after gameplay changes and for the audio listener; removing a
+camera or destroying its entity can select the next camera. A missing Transform
+means identity. With no cameras, the runtime keeps its last camera values (or
+the initial fitted inspection camera) until one becomes available. Selection
+snapshots copy values and never retain component references across callbacks.
+
 `MeshRenderer` contains `asset` (a project-relative path with forward slashes) and
 `mesh` (a uint32 integer index into that model). Empty, absolute, drive-qualified,
 backslash-containing, dot, or traversing path segments are rejected. Scene loading

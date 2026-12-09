@@ -1,6 +1,7 @@
 -- Exercises the public gameplay API with real project assets and services.
 -- QA launches this scene with --silent-audio; all assertions are intentional.
 local ticks = 0
+local runtimeCamera, cameraFov, cameraNear, cameraFar
 local function number(value) assert(type(value) == 'number') end
 local function boolean(value) assert(type(value) == 'boolean') end
 
@@ -8,6 +9,8 @@ return {
     OnCreate = function(self)
         assert(self:IsAlive() and Aster.FindEntity(self:GetUUID()) == self)
         assert(#Aster.GetEntities() == 4)
+        runtimeCamera = Aster.FindEntity('0b4d5bb5-54e8-4e7d-9e00-000000000300')
+        cameraFov,cameraNear,cameraFar = runtimeCamera:GetCamera()
         local temp = Aster.CreateEntity('Validation temporary')
         temp:SetName('Temporary renamed'); assert(temp:GetName() == 'Temporary renamed')
         local x,y,z = temp:GetPosition(); assert(x == 0 and y == 0 and z == 0)
@@ -79,6 +82,9 @@ return {
         local x,y = Aster.Input.GetCursorPosition(); number(x); number(y)
         x,y = Aster.Input.GetScroll(); number(x); number(y)
         ticks = ticks + 1
+        -- Removing the selected camera must not leave the runtime caching its component.
+        if ticks == 1 then assert(runtimeCamera:RemoveCamera()) end
+        if ticks == 2 then runtimeCamera:SetCamera(cameraFov,cameraNear,cameraFar) end
         self:SetName('Validation tick ' .. ticks)
     end,
     OnDestroy = function(self)

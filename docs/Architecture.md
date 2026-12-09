@@ -84,6 +84,9 @@ callbacks and overlap/shape queries remain pending. Closest-hit
 segment ray queries are available in the physics adapter and Lua; see `docs/Physics.md`.
 Editor play/pause/single-step uses an isolated scene clone with offline audio,
 shared GUI/agent controls and protected authoring history; see `docs/PlayMode.md`.
+Runtime camera selection uses owned value snapshots and is refreshed after
+gameplay changes, so camera removal/replacement does not retain component
+references. With none available it keeps the last view until a camera returns.
 
 ## Audio foundation
 

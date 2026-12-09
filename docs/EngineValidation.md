@@ -14,6 +14,8 @@ play/pause/resume/stop; and all keyboard/mouse/focus/cursor/scroll queries.
 Lua entity equality is checked through FindEntity. Temporary entities and
 prefab instances are destroyed after their checks. One visible sphere then
 simulates above the floor while the script counts ticks. OnDestroy stops audio.
+The first update removes the active Camera and the second restores it, exercising
+runtime camera reselection without retaining a removed component.
 
 The headless Integration.EngineValidationGame test opens the saved project
 through ProjectDocument, validates its export plan and real asset imports, and
