@@ -35,6 +35,7 @@ endif()
 target_link_libraries(AsterGltfParser PRIVATE AsterSanitizers)
 target_link_libraries(AsterImageDecoder PRIVATE AsterSanitizers)
 target_link_libraries(AsterMikkTSpace PRIVATE AsterSanitizers)
+target_link_libraries(Jolt PRIVATE AsterSanitizers)
 
 add_library(Aster STATIC
     Aster/src/Aster/Core/UUID.cpp
@@ -44,6 +45,8 @@ add_library(Aster STATIC
     Aster/src/Aster/Scene/SceneSerializer.cpp
     Aster/src/Aster/Scene/SceneLighting.cpp
     Aster/src/Aster/Scene/ShadowCamera.cpp
+    Aster/src/Aster/Physics/PhysicsScene.cpp
+    Aster/src/Aster/Physics/PhysicsWorld.cpp
     Aster/src/Aster/Assets/GltfImporter.cpp
     Aster/src/Aster/Assets/ImageDecoder.cpp
     Aster/src/Aster/Assets/ImageMipChain.cpp
@@ -59,7 +62,7 @@ target_compile_features(Aster PUBLIC cxx_std_20)
 target_link_libraries(Aster PUBLIC glm::glm)
 target_link_libraries(Aster PRIVATE AsterBuildOptions)
 target_link_libraries(Aster PRIVATE nlohmann_json::nlohmann_json)
-target_link_libraries(Aster PRIVATE AsterGltfParser AsterImageDecoder AsterMikkTSpace)
+target_link_libraries(Aster PRIVATE AsterGltfParser AsterImageDecoder AsterMikkTSpace Jolt)
 set_target_properties(Aster PROPERTIES CXX_EXTENSIONS OFF)
 
 add_executable(AsterSceneCheck Tests/ValidationScene.cpp)

@@ -1,3 +1,4 @@
+#include "Aster/Physics/PhysicsWorld.h"
 #include "Aster/Scene/CameraComponent.h"
 #include "Aster/Scene/DirectionalLightComponent.h"
 #include "Aster/Scene/EnvironmentComponent.h"
@@ -25,6 +26,10 @@ int main()
 		scene.AddComponent<Aster::EnvironmentComponent>(object, "Environments/Studio.hdr", 1.0f, 0.0f).Validate();
 		scene.AddComponent<Aster::DirectionalLightComponent>(object).Validate();
 		scene.AddComponent<Aster::RenderSettingsComponent>(object).Validate();
+		scene.AddComponent<Aster::RigidBodyComponent>(object).Validate();
+		scene.AddComponent<Aster::ColliderComponent>(object).Validate();
+		Aster::PhysicsWorld physics(scene);
+		physics.Step();
 		auto temporary = scene.CreateEntity("Validation/Temporary");
 		if (!scene.DestroyEntity(temporary) || scene.IsAlive(temporary))
 			throw std::runtime_error("Entity destruction failed");

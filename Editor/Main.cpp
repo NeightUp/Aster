@@ -5,6 +5,7 @@
 #include "Aster/Editor/SceneDocument.h"
 #include "Aster/Editor/SceneViewport.h"
 #include "Aster/Editor/TransformGizmo.h"
+#include "Aster/Physics/PhysicsComponents.h"
 #include "Aster/Platform/Window.h"
 #include "Aster/Renderer/VulkanContext.h"
 #include <algorithm>
@@ -147,6 +148,9 @@ int main(int argc, char** argv)
 		float lightIntensity = 3;
 		std::string renderDraftEntity, renderDraftSource;
 		Aster::RenderSettingsComponent renderDraft;
+		std::string physicsDraftEntity, physicsDraftSource;
+		Aster::RigidBodyComponent physicsBodyDraft;
+		Aster::ColliderComponent colliderDraft;
 		std::string status = "Ready";
 		unsigned frame = 0;
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
@@ -473,6 +477,110 @@ int main(int argc, char** argv)
 					if (components.contains("RenderSettings") && ImGui::Button("Remove render settings"))
 						apply(nlohmann::json::array(
 							{{{"op", "remove"}, {"path", prefix + "/components/RenderSettings"}}}));
+				}
+				const auto physicsSource = components.contains("RigidBody")
+											   ? components["RigidBody"].dump() + components["Collider"].dump()
+											   : "";
+				if (physicsDraftEntity != selection || physicsDraftSource != physicsSource)
+				{
+					physicsBodyDraft = {};
+					colliderDraft = {};
+					if (components.contains("RigidBody"))
+					{
+						const auto& body = components["RigidBody"];
+						auto motion = body["motion"].get<std::string>();
+						physicsBodyDraft.Motion = motion == "static"	  ? Aster::BodyMotion::Static
+												  : motion == "kinematic" ? Aster::BodyMotion::Kinematic
+																		  : Aster::BodyMotion::Dynamic;
+						physicsBodyDraft.Mass = body["mass"].get<float>();
+						physicsBodyDraft.Friction = body["friction"].get<float>();
+						physicsBodyDraft.Restitution = body["restitution"].get<float>();
+						physicsBodyDraft.GravityScale = body["gravityScale"].get<float>();
+						physicsBodyDraft.Sensor = body["sensor"].get<bool>();
+						physicsBodyDraft.Continuous = body["continuous"].get<bool>();
+						const auto velocity = body["linearVelocity"].get<std::array<float, 3>>();
+						physicsBodyDraft.InitialLinearVelocity = {velocity[0], velocity[1], velocity[2]};
+						const auto& collider = components["Collider"];
+						auto shape = collider["shape"].get<std::string>();
+						colliderDraft.Shape = shape == "box"	  ? Aster::ColliderShape::Box
+											  : shape == "sphere" ? Aster::ColliderShape::Sphere
+																  : Aster::ColliderShape::Capsule;
+						if (colliderDraft.Shape == Aster::ColliderShape::Box)
+						{
+							auto extents = collider["halfExtents"].get<std::array<float, 3>>();
+							colliderDraft.HalfExtents = {extents[0], extents[1], extents[2]};
+						}
+						else
+							colliderDraft.Radius = collider["radius"].get<float>();
+						if (colliderDraft.Shape == Aster::ColliderShape::Capsule)
+							colliderDraft.HalfHeight = collider["halfHeight"].get<float>();
+					}
+					physicsDraftEntity = selection;
+					physicsDraftSource = physicsSource;
+				}
+				if (ImGui::CollapsingHeader("Physics",
+											components.contains("RigidBody") ? ImGuiTreeNodeFlags_DefaultOpen : 0))
+				{
+					int motion = static_cast<int>(physicsBodyDraft.Motion),
+						shape = static_cast<int>(colliderDraft.Shape);
+					if (ImGui::Combo("Motion", &motion, "Static\0Kinematic\0Dynamic\0"))
+						physicsBodyDraft.Motion = static_cast<Aster::BodyMotion>(motion);
+					if (ImGui::Combo("Collider", &shape, "Box\0Sphere\0Capsule\0"))
+						colliderDraft.Shape = static_cast<Aster::ColliderShape>(shape);
+					if (colliderDraft.Shape == Aster::ColliderShape::Box)
+						ImGui::InputFloat3("Half extents", &colliderDraft.HalfExtents.x);
+					else
+						ImGui::InputFloat("Radius", &colliderDraft.Radius);
+					if (colliderDraft.Shape == Aster::ColliderShape::Capsule)
+						ImGui::InputFloat("Cylinder half height", &colliderDraft.HalfHeight);
+					ImGui::InputFloat("Mass (kg)", &physicsBodyDraft.Mass);
+					ImGui::InputFloat("Friction", &physicsBodyDraft.Friction);
+					ImGui::InputFloat("Restitution", &physicsBodyDraft.Restitution);
+					ImGui::InputFloat("Gravity scale", &physicsBodyDraft.GravityScale);
+					ImGui::InputFloat3("Initial velocity", &physicsBodyDraft.InitialLinearVelocity.x);
+					ImGui::Checkbox("Sensor", &physicsBodyDraft.Sensor);
+					ImGui::Checkbox("Continuous collision", &physicsBodyDraft.Continuous);
+					if (ImGui::Button("Set physics"))
+					{
+						const char* motions[]{"static", "kinematic", "dynamic"};
+						nlohmann::json collider;
+						if (colliderDraft.Shape == Aster::ColliderShape::Box)
+							collider = {{"shape", "box"},
+										{"halfExtents",
+										 {colliderDraft.HalfExtents.x, colliderDraft.HalfExtents.y,
+										  colliderDraft.HalfExtents.z}}};
+						else if (colliderDraft.Shape == Aster::ColliderShape::Sphere)
+							collider = {{"shape", "sphere"}, {"radius", colliderDraft.Radius}};
+						else
+							collider = {{"shape", "capsule"},
+										{"radius", colliderDraft.Radius},
+										{"halfHeight", colliderDraft.HalfHeight}};
+						auto patch = nlohmann::json::array(
+							{{{"op", "add"},
+							  {"path", prefix + "/components/RigidBody"},
+							  {"value",
+							   {{"motion", motions[static_cast<int>(physicsBodyDraft.Motion)]},
+								{"mass", physicsBodyDraft.Mass},
+								{"friction", physicsBodyDraft.Friction},
+								{"restitution", physicsBodyDraft.Restitution},
+								{"gravityScale", physicsBodyDraft.GravityScale},
+								{"sensor", physicsBodyDraft.Sensor},
+								{"continuous", physicsBodyDraft.Continuous},
+								{"linearVelocity",
+								 {physicsBodyDraft.InitialLinearVelocity.x, physicsBodyDraft.InitialLinearVelocity.y,
+								  physicsBodyDraft.InitialLinearVelocity.z}}}}},
+							 {{"op", "add"}, {"path", prefix + "/components/Collider"}, {"value", collider}}});
+						if (!components.contains("Transform"))
+							patch.push_back(
+								{{"op", "add"},
+								 {"path", prefix + "/components/Transform"},
+								 {"value",
+								  {{"position", {0, 0, 0}}, {"rotation", {1, 0, 0, 0}}, {"scale", {1, 1, 1}}}}});
+						apply(patch);
+					}
+					if (components.contains("RigidBody") && ImGui::Button("Remove physics"))
+						apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/RigidBody"}},
+													 {{"op", "remove"}, {"path", prefix + "/components/Collider"}}}));
 				}
 				if (ImGui::Button("Delete entity"))
 				{

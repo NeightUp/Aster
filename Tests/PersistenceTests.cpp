@@ -1,3 +1,4 @@
+#include "Aster/Physics/PhysicsScene.h"
 #include "Aster/Scene/CameraComponent.h"
 #include "Aster/Scene/DirectionalLightComponent.h"
 #include "Aster/Scene/EnvironmentComponent.h"
@@ -36,6 +37,48 @@ namespace
 			return;
 		}
 		throw std::runtime_error("Expected invalid persistence input to be rejected");
+	}
+
+	void PhysicsDocuments()
+	{
+		Aster::Scene scene;
+		auto entity = scene.CreateEntity("Body");
+		scene.AddComponent<Aster::TransformComponent>(entity);
+		scene.AddComponent<Aster::RigidBodyComponent>(entity);
+		scene.AddComponent<Aster::ColliderComponent>(entity);
+		auto valid = Json::parse(Aster::SceneSerializer::Serialize(scene));
+		auto reject = [&](auto edit)
+		{
+			auto changed = valid;
+			edit(changed["entities"][0]["components"]);
+			Reject([&] { Aster::SceneSerializer::Deserialize(changed.dump()); });
+		};
+		reject([](Json& c) { c["RigidBody"]["motion"] = "unknown"; });
+		reject([](Json& c) { c["RigidBody"]["sensor"] = 1; });
+		reject([](Json& c) { c["RigidBody"]["continuous"] = "true"; });
+		reject([](Json& c) { c["RigidBody"]["mass"] = 0; });
+		reject([](Json& c) { c["RigidBody"]["friction"] = 2; });
+		reject([](Json& c) { c["RigidBody"]["restitution"] = -1; });
+		reject([](Json& c) { c["RigidBody"]["gravityScale"] = 11; });
+		reject([](Json& c) { c["RigidBody"]["linearVelocity"] = {10001, 0, 0}; });
+		reject([](Json& c) { c["Collider"]["shape"] = "mesh"; });
+		reject([](Json& c) { c["Collider"]["halfExtents"] = {0, 1, 1}; });
+		reject([](Json& c) { c["Collider"]["radius"] = 1; });
+		reject([](Json& c) { c["Collider"] = {{"shape", "sphere"}, {"radius", -1}}; });
+		reject([](Json& c) { c["Collider"] = {{"shape", "capsule"}, {"radius", 1}, {"halfHeight", 0}}; });
+		reject([](Json& c) { c.erase("RigidBody"); });
+		reject([](Json& c) { c.erase("Collider"); });
+		reject([](Json& c) { c.erase("Transform"); });
+		reject([](Json& c) { c["Transform"]["scale"] = {0, 1, 1}; });
+		reject([](Json& c) { c["Transform"]["position"] = {1000001, 0, 0}; });
+		for (size_t index = 1; index <= Aster::MaxPhysicsBodies; ++index)
+		{
+			auto extra = scene.CreateEntity();
+			scene.AddComponent<Aster::TransformComponent>(extra);
+			scene.AddComponent<Aster::RigidBodyComponent>(extra);
+			scene.AddComponent<Aster::ColliderComponent>(extra);
+		}
+		Reject([&] { Aster::PreparePhysicsBodies(scene); });
 	}
 
 	void UUIDs()
@@ -214,6 +257,7 @@ int main()
 		UUIDs();
 		RoundTrip();
 		InvalidDocuments();
+		PhysicsDocuments();
 		std::cout << "UUID lifecycle, scene round-trip, schema validation and transactional loading passed\n";
 		return 0;
 	}

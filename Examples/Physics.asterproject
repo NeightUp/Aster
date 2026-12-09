@@ -1,0 +1,6 @@
+{
+  "format": "aster.project",
+  "version": 1,
+  "name": "Aster falling spheres",
+  "startScene": "Physics.aster.json"
+}

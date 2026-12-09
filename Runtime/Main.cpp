@@ -1,4 +1,6 @@
 #include "Aster/Assets/ModelAsset.h"
+#include "Aster/Physics/FixedStepClock.h"
+#include "Aster/Physics/PhysicsWorld.h"
 #include "Aster/Platform/Window.h"
 #include "Aster/Renderer/SceneRenderer.h"
 #include "Aster/Renderer/VulkanContext.h"
@@ -91,11 +93,15 @@ int main(int argc, char** argv)
 		Aster::Window window;
 		Aster::VulkanContext context(&window, settings);
 		std::unique_ptr<Aster::SceneRenderer> renderer;
+		std::unique_ptr<Aster::PhysicsWorld> physics;
 		Aster::CameraComponent camera;
+		Aster::Entity activeCamera;
 		Aster::TransformComponent cameraTransform;
 		cameraTransform.Position = {0, 0, 5};
 		if (scene)
 		{
+			if (!Aster::PreparePhysicsBodies(*scene).empty())
+				physics = std::make_unique<Aster::PhysicsWorld>(*scene);
 			renderer = std::make_unique<Aster::SceneRenderer>(context.GetRHIDevice());
 			renderer->Update(*scene, sceneRoot);
 			// Use the first authored camera in creation order. Without one, fit
@@ -105,6 +111,7 @@ int main(int argc, char** argv)
 				if (scene->HasComponent<Aster::CameraComponent>(entity))
 				{
 					camera = scene->GetComponent<Aster::CameraComponent>(entity);
+					activeCamera = entity;
 					cameraTransform = scene->HasComponent<Aster::TransformComponent>(entity)
 										  ? scene->GetComponent<Aster::TransformComponent>(entity)
 										  : Aster::TransformComponent{};
@@ -142,10 +149,30 @@ int main(int argc, char** argv)
 		}
 		std::cout << "Vulkan device: " << context.GetDeviceName() << '\n';
 		int frames = 0;
+		Aster::FixedStepClock clock;
+		auto previousTime = std::chrono::steady_clock::now();
+		size_t simulationSteps = 0;
 		auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
 		while (!window.ShouldClose())
 		{
 			window.PollEvents();
+			auto now = std::chrono::steady_clock::now();
+			double elapsed = std::chrono::duration<double>(now - previousTime).count();
+			previousTime = now;
+			if (physics)
+			{
+				auto result = clock.Advance(smoke ? Aster::FixedStepClock::Delta : elapsed, [&] { physics->Step(); });
+				simulationSteps += result.Steps;
+				if (result.Steps)
+					renderer->Update(*scene, sceneRoot);
+			}
+			if (scene && scene->IsAlive(activeCamera))
+			{
+				camera = scene->GetComponent<Aster::CameraComponent>(activeCamera);
+				cameraTransform = scene->HasComponent<Aster::TransformComponent>(activeCamera)
+									  ? scene->GetComponent<Aster::TransformComponent>(activeCamera)
+									  : Aster::TransformComponent{};
+			}
 			Aster::VulkanContext::FrameScene drawScene;
 			if (renderer)
 				drawScene = [&](nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer)
@@ -173,6 +200,8 @@ int main(int argc, char** argv)
 		if (smoke && frames < 8)
 			throw std::runtime_error("Window closed before smoke test completed");
 		std::cout << "Presented " << frames << " frames\n";
+		if (physics)
+			std::cout << "Simulated " << simulationSteps << " fixed physics steps\n";
 		return 0;
 	}
 	catch (const std::exception& error)

@@ -1,5 +1,25 @@
 # Validation record
 
+## Rigid bodies and fixed-step runtime — 2026-12-09
+
+Windows Debug and Release builds pass all 50 CTest entries on the GTX 1660 SUPER.
+Tests cover real Jolt contact settling, impulses and mass, thin-floor CCD,
+sensors, capsules, minimum-radius spheres, kinematic targets, multiple worlds,
+stale/foreign handles, invalid-input recovery and all collider/motion codecs.
+Strict persistence checks reject malformed physics fields, orphan components,
+invalid scale/position and excessive body counts. Clock tests cover fragmented
+time, bounded catch-up, invalid elapsed time and retry after callback failure.
+The live editor agent authors both physics components, undoes/redoes and saves
+them. The runtime physics scene presents and resizes through the shared renderer.
+
+Review covered backend ownership/registration, exception cleanup, preflight
+validation, bounded work, stale entity identity, dependency isolation, license
+identity and formatting. Local Khronos layers remain unavailable; NVRHI validation
+is enabled. Physics CI and Linux sanitizer results are pending for this commit.
+The preceding SSAO (`cfa6053`) and render-settings (`0d3fad1`) workflows both
+completed successfully, including strict Linux Vulkan checks and sanitizers.
+Lua gameplay, audio, editor play mode and packaged export remain unfinished.
+
 ## HDR sky background — 2026-12-08
 
 Windows Debug and Release pass 42/42 CTest entries. GPU sky readback checks use

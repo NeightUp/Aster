@@ -91,6 +91,10 @@ def main():
             {"op": "replace", "path": "/entities/0/components/Environment/intensity", "value": 2},
             {"op": "replace", "path": "/entities/0/components/Environment/rotation", "value": 0.5},
             {"op": "add", "path": "/entities/0/components/DirectionalLight", "value": {"color": [1, 0.5, 0.25], "intensity": 4}},
+            {"op": "add", "path": "/entities/0/components/RigidBody", "value": {
+                "motion": "static", "mass": 1, "friction": 0.5, "restitution": 0,
+                "gravityScale": 1, "sensor": False, "continuous": True, "linearVelocity": [0, 0, 0]}},
+            {"op": "add", "path": "/entities/0/components/Collider", "value": {"shape": "box", "halfExtents": [0.5, 0.5, 0.5]}},
             {"op": "add", "path": "/entities/0/components/RenderSettings", "value": {
                 "exposure": 1, "shadows": False,
                 "ambientOcclusion": {"enabled": False, "radius": 1, "bias": 0.05, "strength": 2}}}]}
@@ -107,6 +111,9 @@ def main():
             raise RuntimeError("Agent light undo failed")
         if "RenderSettings" in call("scene.get")["scene"]["entities"][0]["components"]:
             raise RuntimeError("Agent render settings undo failed")
+        undone = call("scene.get")["scene"]["entities"][0]["components"]
+        if "RigidBody" in undone or "Collider" in undone:
+            raise RuntimeError("Agent physics undo failed")
         call("scene.redo", {"expectedRevision": revision()})
         call("viewport.frame", {"expectedRevision": revision()})
         call("assets.reload", {"expectedRevision": revision()})
@@ -118,6 +125,10 @@ def main():
             raise RuntimeError("Agent environment save failed")
         if saved["entities"][0]["components"]["DirectionalLight"] != {"color": [1, 0.5, 0.25], "intensity": 4}:
             raise RuntimeError("Agent light save failed")
+        for patch in commands["patch"]:
+            component = patch["path"].rsplit("/", 1)[-1]
+            if component in ("RigidBody", "Collider") and saved["entities"][0]["components"][component] != patch["value"]:
+                raise RuntimeError("Agent physics save failed")
         saved_settings = saved["entities"][0]["components"]["RenderSettings"]
         saved_bias = saved_settings["ambientOcclusion"]["bias"]
         if saved_settings != {

@@ -41,7 +41,8 @@ supersedes the example remote in the original specification.
   destruction, or scene destruction. Do not cache them across those operations.
 - New third-party dependencies need immutable version pins, license review, and
   a clear module boundary. Selected stack: GLFW, NVRHI/Vulkan, GLM, miniaudio, Lua.
-  Physics remains to be selected. Do not substitute a different renderer silently.
+  Physics uses pinned Jolt 5.7.0 behind the headless PhysicsWorld adapter. Do not
+  substitute a different renderer silently.
 
 ## Validation and review
 

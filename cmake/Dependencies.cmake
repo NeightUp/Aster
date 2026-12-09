@@ -20,6 +20,7 @@ function(aster_dependency name repository revision)
         UPDATE_DISCONNECTED TRUE
         SOURCE_DIR "${source_dir}"
         SYSTEM
+        ${ARGN}
     )
     FetchContent_MakeAvailable(${name})
     execute_process(COMMAND git -C "${source_dir}" rev-parse HEAD
@@ -37,6 +38,29 @@ aster_dependency(glm https://github.com/g-truc/glm.git 0af55ccecd98d4e5a8d1fad7d
 set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
 set(JSON_Install OFF CACHE BOOL "" FORCE)
 aster_dependency(json https://github.com/nlohmann/json.git 55f93686c01528224f448c19128836e7df245f72)
+
+# CPU-only baseline; keep Jolt's build policy local and its public ABI consistent.
+set(OVERRIDE_CXX_FLAGS OFF CACHE BOOL "" FORCE)
+set(INTERPROCEDURAL_OPTIMIZATION OFF CACHE BOOL "" FORCE)
+set(USE_STATIC_MSVC_RUNTIME_LIBRARY OFF CACHE BOOL "" FORCE)
+set(ENABLE_ALL_WARNINGS OFF CACHE BOOL "" FORCE)
+set(ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+set(ENABLE_OBJECT_STREAM OFF CACHE BOOL "" FORCE)
+set(DOUBLE_PRECISION ON CACHE BOOL "" FORCE)
+set(CROSS_PLATFORM_DETERMINISTIC ON CACHE BOOL "" FORCE)
+set(CPP_EXCEPTIONS_ENABLED ON CACHE BOOL "" FORCE)
+set(CPP_RTTI_ENABLED ON CACHE BOOL "" FORCE)
+set(FLOATING_POINT_EXCEPTIONS_ENABLED OFF CACHE BOOL "" FORCE)
+set(DEBUG_RENDERER_IN_DEBUG_AND_RELEASE OFF CACHE BOOL "" FORCE)
+set(DEBUG_RENDERER_IN_DISTRIBUTION OFF CACHE BOOL "" FORCE)
+set(PROFILER_IN_DEBUG_AND_RELEASE OFF CACHE BOOL "" FORCE)
+set(PROFILER_IN_DISTRIBUTION OFF CACHE BOOL "" FORCE)
+set(JPH_BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+foreach(aster_jolt_feature IN ITEMS USE_SSE4_1 USE_SSE4_2 USE_AVX USE_AVX2 USE_AVX512 USE_LZCNT USE_TZCNT USE_F16C USE_FMADD JPH_USE_DX12 JPH_USE_VK JPH_USE_MTL JPH_USE_CPU_COMPUTE)
+    set(${aster_jolt_feature} OFF CACHE BOOL "" FORCE)
+endforeach()
+aster_dependency(jolt https://github.com/jrouwe/JoltPhysics.git cf16769bb0ede9c45d57d06068ff0689e9702f5c SOURCE_SUBDIR Build)
+
 aster_dependency(cgltf https://github.com/jkuhlmann/cgltf.git 360db1a95480fe102ae9c69b27c5d101167ff5ba)
 add_library(AsterGltfParser STATIC "${PROJECT_SOURCE_DIR}/third_party/Cgltf.c")
 target_include_directories(AsterGltfParser SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/.cache/upstream/cgltf")

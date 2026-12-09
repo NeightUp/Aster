@@ -1,4 +1,5 @@
 #include "Aster/Scene/SceneSerializer.h"
+#include "Aster/Physics/PhysicsScene.h"
 #include "Aster/Scene/CameraComponent.h"
 #include "Aster/Scene/DirectionalLightComponent.h"
 #include "Aster/Scene/EnvironmentComponent.h"
@@ -66,6 +67,7 @@ namespace Aster
 		Json entities = Json::array();
 		(void)PrepareDirectionalLights(scene);
 		(void)PrepareRenderSettings(scene);
+		(void)PreparePhysicsBodies(scene);
 		bool hasEnvironment = false;
 		for (auto entity : scene.GetEntities())
 		{
@@ -73,7 +75,8 @@ namespace Aster
 				if (type != typeid(TagComponent) && type != typeid(TransformComponent) &&
 					type != typeid(CameraComponent) && type != typeid(MeshRendererComponent) &&
 					type != typeid(EnvironmentComponent) && type != typeid(DirectionalLightComponent) &&
-					type != typeid(RenderSettingsComponent))
+					type != typeid(RenderSettingsComponent) && type != typeid(RigidBodyComponent) &&
+					type != typeid(ColliderComponent))
 					throw std::invalid_argument("Scene contains a component without a serialization codec");
 			Json components = Json::object();
 			if (scene.HasComponent<TagComponent>(entity))
@@ -116,6 +119,29 @@ namespace Aster
 												  {"radius", settings.AmbientRadius},
 												  {"bias", settings.AmbientBias},
 												  {"strength", settings.AmbientStrength}}}};
+			}
+			if (scene.HasComponent<RigidBodyComponent>(entity))
+			{
+				const auto& body = scene.GetComponent<RigidBodyComponent>(entity);
+				const char* motion = body.Motion == BodyMotion::Static		? "static"
+									 : body.Motion == BodyMotion::Kinematic ? "kinematic"
+																			: "dynamic";
+				components["RigidBody"] = {{"motion", motion},
+										   {"mass", body.Mass},
+										   {"friction", body.Friction},
+										   {"restitution", body.Restitution},
+										   {"gravityScale", body.GravityScale},
+										   {"sensor", body.Sensor},
+										   {"continuous", body.Continuous},
+										   {"linearVelocity", Vector(body.InitialLinearVelocity)}};
+				const auto& collider = scene.GetComponent<ColliderComponent>(entity);
+				if (collider.Shape == ColliderShape::Box)
+					components["Collider"] = {{"shape", "box"}, {"halfExtents", Vector(collider.HalfExtents)}};
+				else if (collider.Shape == ColliderShape::Sphere)
+					components["Collider"] = {{"shape", "sphere"}, {"radius", collider.Radius}};
+				else
+					components["Collider"] = {
+						{"shape", "capsule"}, {"radius", collider.Radius}, {"halfHeight", collider.HalfHeight}};
 			}
 			if (scene.HasComponent<EnvironmentComponent>(entity))
 			{
@@ -237,6 +263,58 @@ namespace Aster
 						settings.Validate();
 						scene->AddComponent<RenderSettingsComponent>(entity, settings);
 					}
+					else if (position.key() == "RigidBody")
+					{
+						Fields(component, {"motion", "mass", "friction", "restitution", "gravityScale", "sensor",
+										   "continuous", "linearVelocity"});
+						RigidBodyComponent body;
+						auto motion = component.at("motion").get<std::string>();
+						if (motion == "static")
+							body.Motion = BodyMotion::Static;
+						else if (motion == "kinematic")
+							body.Motion = BodyMotion::Kinematic;
+						else if (motion == "dynamic")
+							body.Motion = BodyMotion::Dynamic;
+						else
+							throw std::invalid_argument("Unknown rigid body motion");
+						body.Mass = Number(component.at("mass"));
+						body.Friction = Number(component.at("friction"));
+						body.Restitution = Number(component.at("restitution"));
+						body.GravityScale = Number(component.at("gravityScale"));
+						body.Sensor = Boolean(component.at("sensor"));
+						body.Continuous = Boolean(component.at("continuous"));
+						body.InitialLinearVelocity = Vector(component.at("linearVelocity"));
+						body.Validate();
+						scene->AddComponent<RigidBodyComponent>(entity, body);
+					}
+					else if (position.key() == "Collider")
+					{
+						ColliderComponent collider;
+						auto shape = component.at("shape").get<std::string>();
+						if (shape == "box")
+						{
+							Fields(component, {"shape", "halfExtents"});
+							collider.Shape = ColliderShape::Box;
+							collider.HalfExtents = Vector(component.at("halfExtents"));
+						}
+						else if (shape == "sphere")
+						{
+							Fields(component, {"shape", "radius"});
+							collider.Shape = ColliderShape::Sphere;
+							collider.Radius = Number(component.at("radius"));
+						}
+						else if (shape == "capsule")
+						{
+							Fields(component, {"shape", "radius", "halfHeight"});
+							collider.Shape = ColliderShape::Capsule;
+							collider.Radius = Number(component.at("radius"));
+							collider.HalfHeight = Number(component.at("halfHeight"));
+						}
+						else
+							throw std::invalid_argument("Unknown collider shape");
+						collider.Validate();
+						scene->AddComponent<ColliderComponent>(entity, collider);
+					}
 					else if (position.key() == "Environment")
 					{
 						Fields(component, {"asset", "intensity", "rotation"});
@@ -255,6 +333,7 @@ namespace Aster
 			}
 			(void)PrepareDirectionalLights(*scene);
 			(void)PrepareRenderSettings(*scene);
+			(void)PreparePhysicsBodies(*scene);
 			return scene;
 		}
 		catch (const Json::exception& error)

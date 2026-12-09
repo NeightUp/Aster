@@ -53,9 +53,20 @@ is a test failure, not silently skipped. CI compiles graphics on all platforms
 and uses Mesa software Vulkan plus Khronos validation on Linux. macOS runtime
 validation still requires a MoltenVK-capable environment.
 
-No complete PBR scene rendering, physics, audio, Lua binding, or export
-pipeline is implemented yet. The validation scene exercises tag, transform, and
-camera components plus validated mesh and environment references.
+No complete PBR scene rendering, audio, Lua binding, or export
+pipeline is implemented yet. The validation scene exercises tag, transform,
+camera, lighting, render settings, mesh/environment references and rigid bodies.
+
+## Rigid body simulation
+
+Pinned Jolt 5.7.0 supplies CPU rigid bodies behind a headless, single-threaded
+`PhysicsWorld` adapter. Box, sphere and capsule components support static,
+kinematic and dynamic motion, mass, friction, restitution, gravity scaling,
+sensors and continuous collision detection. Scene persistence and transactional
+inspector/agent authoring share validation. Runtime advances bodies at 60 Hz with
+bounded catch-up and updates shared scene rendering. See `docs/Physics.md` for
+ownership, scale limits, fault recovery, commands and outstanding features.
+Lua control, contact callbacks, physics queries and editor play mode remain pending.
 
 ## Scene persistence
 
@@ -217,5 +228,5 @@ Coding conventions follow the [Hazel developer guide](https://docs.hazelengine.c
 The requested stack is [GLFW](https://github.com/glfw/glfw),
 [NVRHI](https://github.com/NVIDIA-RTX/NVRHI), [GLM](https://github.com/g-truc/glm),
 [miniaudio](https://github.com/mackron/miniaudio), and Lua. Integration versions,
-licenses, platform constraints, and physics selection will be documented when
+licenses, platform constraints, and integration decisions are documented when
 each dependency is introduced, rather than adding untested dependency scaffolding.

@@ -4,6 +4,8 @@
 Regenerate them with `tools/GenerateAssetFixtures.py` and
 `tools/GenerateMaterialGallery.py`. The studio fixture is a constant HDR color;
 the gallery contains spheres and a floor with known PBR parameters.
+`tools/GeneratePhysicsExample.py` creates the falling-spheres scene/project using
+these same meshes and HDRI; it adds no third-party assets.
 
 `StudioSmall09_1k.hdr` is **Studio Small 09** by **Sergej Majboroda**, from
 [Poly Haven](https://polyhaven.com/a/studio_small_09), provided under

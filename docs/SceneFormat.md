@@ -44,6 +44,11 @@ SSAO work and restores full screen visibility. Disabled shadows skip shadow
 passes. Exposure applies to the complete HDR scene before editor UI composition.
 The inspector and agent commands share validation, history and persistence.
 
+`RigidBody` and `Collider` require each other and a `Transform` on the same entity.
+Their strict fields, motion types, shape dimensions, scaling rules and scene body
+limit are specified in `docs/Physics.md`. All three components must be added
+together in a single command transaction when authoring a new physics entity.
+
 Generated UUIDs use random version-4/variant bits, are unrelated to process-local
 handles, and are not security tokens. UUID parsing accepts upper/lowercase hex;
 writing uses canonical lowercase. UUID metadata is immutable during an entity's
