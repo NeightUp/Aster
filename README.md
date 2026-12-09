@@ -44,6 +44,8 @@ Vulkan-capable driver is needed to run graphics, and macOS requires MoltenVK.
 For a CPU-only build use `-DASTER_BUILD_GRAPHICS=OFF`, or `Build.ps1 -Headless`.
 
 Run `build/debug/AsterSceneCheck` (`.exe` on Windows) to exercise the scene core.
+The [integrated validation game](docs/EngineValidation.md) exercises every current
+component and the gameplay API with real assets, physics, audio and export.
 `AsterEditor` opens the initial standalone scene editor. Entity edits commit on
 Enter and share validated transactions and undo/redo with the agent tool. Run
 `./build/debug/AsterEditor.exe --smoke` for its UI pixel, history and resize checks.

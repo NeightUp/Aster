@@ -1,5 +1,28 @@
 # Validation record
 
+## Integrated engine validation game — 2026-12-09
+
+Windows Debug and Release configure/build and all 71 CTest entries pass.
+EngineValidation contains all eleven current serialized component types. Its Lua
+script exercises every registered gameplay function and entity equality; review
+compared the 63 registration names against its call sites (62 named functions
+plus __eq). Assertions run with actual scene assets, prefab spawning, physics,
+offline audio and input. The headless shared-model check completes eight ticks
+and preserves the authoring document/revision. Both configurations also render
+the authored game and export/extract/launch it from an unrelated directory.
+
+The Windows export wrapper created and verified
+build/exports/EngineValidation-Windows.zip with 31 hashed files. No binary/archive
+is committed. Review checked fixture provenance, complete asset recipes, temporary
+entity/voice cleanup, isolated editor playback, scripting coverage and generated
+project reproducibility. Formatting and whitespace checks pass.
+
+Export commit `86b0cce` has nine successful CI jobs, including Linux strict Vulkan
+export startup and sanitizers. Its macOS Release job was cancelled; the log
+endpoint returned unavailable, so no cancellation cause is asserted. Subsequent
+CI remains queued/pending. macOS GPU execution, native dependency bundling and
+clean-machine deployment remain unverified.
+
 ## Export permission validation — 2026-12-09
 
 Windows Debug and Release configure/build and all 69 CTest entries pass.

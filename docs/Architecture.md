@@ -263,6 +263,11 @@ Extend the validation scene for every implemented component and scripting API as
 these milestones land. The full specification remains the long-term acceptance
 target; this foundation is the first incremental deliverable.
 
+The runnable EngineValidation project now contains all eleven serialized
+components and exercises the public Lua gameplay API. Headless tests use the
+shared project and isolated play models, while GPU/export checks launch the same
+content. See `docs/EngineValidation.md` for coverage and its limits.
+
 ## Sources and decisions
 
 Coding conventions follow the [Hazel developer guide](https://docs.hazelengine.com/HazelForEngineers/DeveloperGuide#naming).

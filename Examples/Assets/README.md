@@ -12,6 +12,8 @@ PrefabPhysics uses the Aster-authored SpawnSpheres.lua script and generated
 Prefabs/Sphere.aster.json to create three independently scripted bodies.
 `Tone.wav` is an Aster-authored 440 Hz PCM fixture generated with
 `tools/GenerateAudioFixtures.py`; Audio.aster.json uses it for scripted playback.
+EngineValidation uses the same authored fixtures and retained HDRI provenance.
+Its gameplay script and `tools/GenerateEngineValidation.py` are Aster-authored.
 
 `StudioSmall09_1k.hdr` is **Studio Small 09** by **Sergej Majboroda**, from
 [Poly Haven](https://polyhaven.com/a/studio_small_09), provided under
