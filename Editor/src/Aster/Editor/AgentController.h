@@ -1,6 +1,7 @@
 #pragma once
 #include "Aster/Editor/ProjectDocument.h"
 #include <functional>
+#include <stdexcept>
 
 namespace Aster
 {
@@ -9,6 +10,8 @@ namespace Aster
 		std::function<void()> FrameViewport;
 		std::function<void()> ReloadAssets;
 		std::function<void()> CloseEditor = {};
+		std::function<bool()> IsPlaying = {};
+		std::function<std::string(std::string_view)> PlayAction = {};
 	};
 
 	// Main-thread command dispatcher. Transports must marshal requests onto the
@@ -19,6 +22,8 @@ namespace Aster
 		AgentController(ProjectDocument& project, std::string& selection, AgentActions actions = {})
 			: m_Project(project), m_Selection(selection), m_Actions(std::move(actions))
 		{
+			if (static_cast<bool>(m_Actions.IsPlaying) != static_cast<bool>(m_Actions.PlayAction))
+				throw std::invalid_argument("Play action and busy-state callbacks must be supplied together");
 		}
 		std::string Execute(std::string_view request);
 

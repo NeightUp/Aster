@@ -1,0 +1,128 @@
+#include "Aster/Audio/AudioSourceComponent.h"
+#include "Aster/Editor/PlaySession.h"
+#include "Aster/Physics/PhysicsComponents.h"
+#include "Aster/Scene/TransformComponent.h"
+#include "Aster/Scripting/ScriptComponent.h"
+#include <fstream>
+#include <iostream>
+#include <limits>
+#include <source_location>
+
+namespace
+{
+	void Check(bool value, std::source_location location = std::source_location::current())
+	{
+		if (!value)
+			throw std::runtime_error("Play session check failed at line " + std::to_string(location.line()));
+	}
+	template <typename Function>
+	void Reject(Function&& function)
+	{
+		try
+		{
+			function();
+		}
+		catch (const std::exception&)
+		{
+			return;
+		}
+		throw std::runtime_error("Expected play session rejection");
+	}
+}
+int main(int argc, char** argv)
+{
+	try
+	{
+		if (argc != 3)
+			throw std::invalid_argument("Expected scratch and fixture roots");
+		const auto root = std::filesystem::path(argv[1]) / Aster::UUID::Generate().ToString();
+		std::filesystem::create_directories(root);
+		std::filesystem::copy_file(std::filesystem::path(argv[2]) / "Tone.wav", root / "Tone.wav");
+		std::ofstream script(root / "Play.lua");
+		script << R"(local presses = 0
+return {OnCreate = function(self) self:PlayAudio() end,
+OnUpdate = function(self)
+local x,y,z = self:GetPosition(); self:SetPosition(x+1,y,z)
+if Aster.Input.WasKeyPressed('Space') then presses = presses + 1 end
+self:SetName(tostring(presses))
+end})";
+		script.close();
+		Check(static_cast<bool>(script));
+		Aster::Scene source;
+		auto body = source.CreateEntity("Authoring");
+		const auto id = source.GetUUID(body);
+		source.AddComponent<Aster::TransformComponent>(body).Position.y = 5;
+		source.AddComponent<Aster::RigidBodyComponent>(body);
+		source.AddComponent<Aster::ColliderComponent>(body);
+		source.AddComponent<Aster::ScriptComponent>(body, "Play.lua");
+		source.AddComponent<Aster::AudioSourceComponent>(body, "Tone.wav", 0.1f, true, false, false);
+		Aster::SceneDocument document;
+		document.Load(Aster::SceneSerializer::Serialize(source));
+		const auto baseline = document.Save();
+		Aster::InputState input;
+		Aster::PlaySession play;
+		Check(play.GetState() == Aster::PlayState::Stopped && !play.GetScene());
+		Reject([&] { play.Step(); });
+		Reject([&] { play.SetPaused(true); });
+		Reject([&] { play.Start(document, root / "Absent", &input); });
+		Check(play.GetState() == Aster::PlayState::Stopped);
+		document.BeginTransaction();
+		Reject([&] { play.Start(document, root, &input); });
+		document.CancelTransaction();
+		const auto revision = document.GetRevision();
+		play.Start(document, root, &input);
+		const auto runningRevision = play.GetRevision();
+		Check(!play.GetScene()->IsAlive(body));
+		Reject([&] { play.Start(document, root, &input); });
+		Reject([&] { play.Step(); });
+		input.SetKey(Aster::Key::Space, true);
+		Check(play.Advance(0.001).Steps == 0 && input.WasKeyPressed(Aster::Key::Space));
+		Check(play.Advance(3 * Aster::FixedStepClock::Delta).Steps == 3);
+		Check(play.GetRevision() == runningRevision);
+		const auto entity = play.GetScene()->FindEntity(id);
+		Check(play.GetTickCount() == 3 && play.GetScene()->GetComponent<Aster::TagComponent>(entity).Tag == "1");
+		const auto pose = play.GetScene()->GetComponent<Aster::TransformComponent>(entity);
+		Check(pose.Position.x == 3 && pose.Position.y < 5 && !input.WasKeyPressed(Aster::Key::Space));
+		play.SetPaused(true);
+		const auto pausedRevision = play.GetRevision();
+		Check(pausedRevision != runningRevision);
+		play.SetPaused(true);
+		Check(play.GetRevision() == pausedRevision);
+		Check(play.Advance(100).Steps == 0 && play.GetTickCount() == 3);
+		Reject([&] { play.Advance(std::numeric_limits<double>::quiet_NaN()); });
+		Check(play.GetState() == Aster::PlayState::Paused);
+		play.Step();
+		Check(play.GetRevision() != pausedRevision);
+		Check(play.GetTickCount() == 4);
+		play.SetPaused(false);
+		Check(play.Advance(0).Steps == 0);
+		Check(play.Advance(1).Steps == Aster::FixedStepClock::MaxSteps);
+		play.Stop();
+		const auto stoppedRevision = play.GetRevision();
+		play.Stop();
+		Check(play.GetRevision() == stoppedRevision);
+		Check(play.GetState() == Aster::PlayState::Stopped && !play.GetScene() && play.GetTickCount() == 0);
+		Check(document.Save() == baseline && document.GetRevision() == revision && !document.CanUndo());
+		std::ofstream fault(root / "Play.lua");
+		fault << "return {OnUpdate = function(self) error('tick') end, OnDestroy = function(self) error('stop') end}";
+		fault.close();
+		Check(static_cast<bool>(fault));
+		play.Start(document, root, &input);
+		const auto faultStartRevision = play.GetRevision();
+		Reject([&] { play.Advance(Aster::FixedStepClock::Delta); });
+		Check(play.GetState() == Aster::PlayState::Faulted);
+		Check(play.GetRevision() != faultStartRevision);
+		Reject([&] { play.Step(); });
+		Reject([&] { play.SetPaused(true); });
+		Reject([&] { play.Stop(); });
+		Check(play.GetState() == Aster::PlayState::Stopped && !play.GetScene());
+		Check(document.Save() == baseline && document.GetRevision() == revision);
+		std::cout << "Isolated play/pause/step, input, physics, offline audio, fault cleanup and document preservation "
+					 "passed\n";
+	}
+	catch (const std::exception& error)
+	{
+		std::cerr << error.what() << '\n';
+		return 1;
+	}
+}

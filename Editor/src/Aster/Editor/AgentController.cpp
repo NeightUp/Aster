@@ -63,6 +63,8 @@ namespace Aster
 			const auto method = request["method"].get<std::string>();
 			const auto& parameters = request["params"];
 			auto& document = m_Project.GetDocument();
+			auto busy = [&]
+			{ return document.IsTransactionActive() || (m_Actions.IsPlaying && m_Actions.IsPlaying()); };
 			auto status = [&]
 			{
 				Json project = nullptr;
@@ -79,12 +81,16 @@ namespace Aster
 					methods.push_back("assets.reload");
 				if (m_Actions.CloseEditor)
 					methods.push_back("editor.close");
+				if (m_Actions.PlayAction)
+					for (const char* name : {"play.status", "play.get", "play.start", "play.pause", "play.resume",
+											 "play.step", "play.stop"})
+						methods.push_back(name);
 				Json selected = nullptr;
 				if (!m_Selection.empty() &&
 					document.GetScene().IsAlive(document.GetScene().FindEntity(UUID::Parse(m_Selection))))
 					selected = m_Selection;
 				return Json{{"revision", document.GetRevision().ToString()},
-							{"busy", document.IsTransactionActive()},
+							{"busy", busy()},
 							{"modified", m_Project.IsModified()},
 							{"canUndo", document.CanUndo()},
 							{"canRedo", document.CanRedo()},
@@ -92,10 +98,10 @@ namespace Aster
 							{"project", project},
 							{"methods", methods}};
 			};
-			auto ready = [&]
+			auto ready = [&](bool allowPlay = false)
 			{
-				if (document.IsTransactionActive())
-					throw CommandError("busy", "A GUI gesture is in progress");
+				if (document.IsTransactionActive() || (!allowPlay && busy()))
+					throw CommandError("busy", "A GUI gesture or play session is in progress");
 				if (!parameters["expectedRevision"].is_string())
 					throw CommandError("invalid_params", "expectedRevision must be a UUID string");
 				if (UUID::Parse(parameters["expectedRevision"].get<std::string>()) != document.GetRevision())
@@ -112,7 +118,7 @@ namespace Aster
 				Fields(parameters, {});
 				result = {{"scene", Json::parse(document.Save())},
 						  {"revision", document.GetRevision().ToString()},
-						  {"busy", document.IsTransactionActive()}};
+						  {"busy", busy()}};
 			}
 			else if (method == "scene.apply")
 			{
@@ -190,6 +196,29 @@ namespace Aster
 					throw CommandError("unavailable", "This editor action is unavailable");
 				action();
 				result = status();
+			}
+			else if (method == "play.status" || method == "play.get" || method == "play.start" ||
+					 method == "play.pause" || method == "play.resume" || method == "play.step" ||
+					 method == "play.stop")
+			{
+				if (method == "play.status" || method == "play.get")
+					Fields(parameters, {});
+				else
+				{
+					Fields(parameters, {"expectedRevision", "expectedPlayRevision"});
+					ready(true);
+					if (!m_Actions.PlayAction)
+						throw CommandError("unavailable", "Play controls are unavailable");
+					if (!parameters["expectedPlayRevision"].is_string())
+						throw CommandError("invalid_params", "expectedPlayRevision must be a UUID string");
+					const auto current = Json::parse(m_Actions.PlayAction("status"));
+					if (UUID::Parse(parameters["expectedPlayRevision"].get<std::string>()) !=
+						UUID::Parse(current.at("playRevision").get<std::string>()))
+						throw CommandError("stale_play_revision", "Read the current play status before controlling it");
+				}
+				if (!m_Actions.PlayAction)
+					throw CommandError("unavailable", "Play controls are unavailable");
+				result = Json::parse(m_Actions.PlayAction(std::string_view(method).substr(5)));
 			}
 			else
 				throw CommandError("unknown_method", "Unsupported editor method");

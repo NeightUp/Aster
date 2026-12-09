@@ -74,8 +74,10 @@ semantics and API coverage. Validated prefab spawning preserves components,
 assigns fresh UUIDs and supports Lua placement with rollback on failure; see
 `docs/Prefabs.md`. Keyboard/mouse/focus input feeds shared Lua snapshots with
 fixed-tick transition consumption; see `docs/Input.md`. General component editing, contact
-callbacks, overlap/shape queries and editor play mode remain pending. Closest-hit
+callbacks and overlap/shape queries remain pending. Closest-hit
 segment ray queries are available in the physics adapter and Lua; see `docs/Physics.md`.
+Editor play/pause/single-step uses an isolated scene clone with offline audio,
+shared GUI/agent controls and protected authoring history; see `docs/PlayMode.md`.
 
 ## Audio foundation
 

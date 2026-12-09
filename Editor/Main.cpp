@@ -2,6 +2,7 @@
 #include "Aster/Editor/AgentController.h"
 #include "Aster/Editor/AgentServer.h"
 #include "Aster/Editor/GuiRenderer.h"
+#include "Aster/Editor/PlaySession.h"
 #include "Aster/Editor/ProjectDocument.h"
 #include "Aster/Editor/SceneDocument.h"
 #include "Aster/Editor/SceneViewport.h"
@@ -108,11 +109,41 @@ int main(int argc, char** argv)
 		std::string viewportError;
 		std::filesystem::path renderedRoot;
 		auto& document = project.GetDocument();
+		Aster::InputState playInput;
+		Aster::PlaySession play;
 		std::array<char, 4096> projectInput{};
 		if (projectPath.size() < projectInput.size())
 			std::memcpy(projectInput.data(), projectPath.data(), projectPath.size());
 		std::string selection;
 		bool agentCloseRequested = false;
+		auto playAction = [&](std::string_view action)
+		{
+			if (action == "start")
+				play.Start(document, project.IsOpen() ? project.GetRoot() : std::filesystem::current_path(),
+						   &playInput);
+			else if (action == "pause")
+				play.SetPaused(true);
+			else if (action == "resume")
+				play.SetPaused(false);
+			else if (action == "step")
+				play.Step();
+			else if (action == "stop")
+				play.Stop();
+			const auto state = play.GetState();
+			const char* name = state == Aster::PlayState::Stopped	? "stopped"
+							   : state == Aster::PlayState::Running ? "running"
+							   : state == Aster::PlayState::Paused	? "paused"
+																	: "faulted";
+			nlohmann::json result = {{"state", name},
+									 {"ticks", play.GetTickCount()},
+									 {"revision", document.GetRevision().ToString()},
+									 {"playRevision", play.GetRevision().ToString()}};
+			if (action == "get")
+				result["scene"] = play.GetScene()
+									  ? nlohmann::json::parse(Aster::SceneSerializer::Serialize(*play.GetScene()))
+									  : nlohmann::json(nullptr);
+			return result.dump();
+		};
 		Aster::AgentController agentController(
 			project, selection,
 			{[&]
@@ -127,7 +158,8 @@ int main(int argc, char** argv)
 				 sceneViewport.ReloadAssets();
 				 renderedSnapshot.clear();
 			 },
-			 [&] { agentCloseRequested = true; }});
+			 [&] { agentCloseRequested = true; }, [&] { return play.GetState() != Aster::PlayState::Stopped; },
+			 playAction});
 		std::unique_ptr<Aster::AgentServer> agentServer;
 		if (enableAgent)
 		{
@@ -186,11 +218,34 @@ int main(int argc, char** argv)
 			apply(nlohmann::json::array({{{"op", "add"}, {"path", "/entities/-"}, {"value", entity}}}));
 		};
 		bool running = true;
+		bool capturePlayInput = false;
+		auto previousTime = std::chrono::steady_clock::now();
 		while (running)
 		{
 			window.PollEvents();
+			const auto now = std::chrono::steady_clock::now();
+			const auto elapsed = std::chrono::duration<double>(now - previousTime).count();
+			previousTime = now;
+			if (capturePlayInput)
+				playInput = window.GetInput();
+			else
+				playInput.SetFocused(false);
 			if (agentServer)
 				agentServer->PumpOne([&](std::string_view request) { return agentController.Execute(request); });
+			try
+			{
+				if (play.GetState() == Aster::PlayState::Running)
+				{
+					if (play.Advance(elapsed).Steps)
+						window.EndInputTick();
+				}
+			}
+			catch (const std::exception& error)
+			{
+				status = error.what();
+			}
+			if (!capturePlayInput || play.GetState() != Aster::PlayState::Running)
+				window.EndInputTick();
 			if (agentCloseRequested)
 				break;
 			const bool closeRequested = window.ShouldClose();
@@ -230,7 +285,39 @@ int main(int argc, char** argv)
 			};
 			place(0, 0, 1, 0.25f);
 			ImGui::Begin("Scene");
-			ImGui::BeginDisabled(document.IsTransactionActive());
+			for (const char* action : {"start", "pause", "resume", "step", "stop"})
+			{
+				const auto state = play.GetState();
+				const std::string_view command(action);
+				const bool enabled = !document.IsTransactionActive() &&
+									 (command == "start"						 ? state == Aster::PlayState::Stopped
+									  : command == "pause"						 ? state == Aster::PlayState::Running
+									  : command == "resume" || command == "step" ? state == Aster::PlayState::Paused
+																				 : state != Aster::PlayState::Stopped);
+				ImGui::BeginDisabled(!enabled);
+				const char* label = command == "start"	  ? "Play"
+									: command == "pause"  ? "Pause"
+									: command == "resume" ? "Resume"
+									: command == "step"	  ? "Step"
+														  : "Stop";
+				if (ImGui::Button(label))
+				{
+					try
+					{
+						playAction(action);
+						status = std::string(label) + " completed";
+					}
+					catch (const std::exception& error)
+					{
+						status = error.what();
+					}
+				}
+				ImGui::EndDisabled();
+				ImGui::SameLine();
+			}
+			ImGui::NewLine();
+			ImGui::Text("Play ticks: %llu (offline audio)", static_cast<unsigned long long>(play.GetTickCount()));
+			ImGui::BeginDisabled(document.IsTransactionActive() || play.GetState() != Aster::PlayState::Stopped);
 			ImGui::TextUnformatted("Aster scene document");
 			ImGui::Text("Project: %s%s", project.IsOpen() ? project.GetName().c_str() : "Untitled",
 						project.IsModified() ? " *" : "");
@@ -306,7 +393,8 @@ int main(int argc, char** argv)
 				addEntity();
 			ImGui::EndDisabled();
 			ImGui::End();
-			auto snapshot = nlohmann::json::parse(document.Save());
+			auto snapshot = nlohmann::json::parse(play.GetScene() ? Aster::SceneSerializer::Serialize(*play.GetScene())
+																  : document.Save());
 			place(0, 0.25f, 0.25f, 0.55f);
 			ImGui::Begin("Hierarchy");
 			ImGui::BeginDisabled(document.IsTransactionActive());
@@ -323,7 +411,7 @@ int main(int argc, char** argv)
 			ImGui::End();
 			place(0.7f, 0.25f, 0.3f, 0.55f);
 			ImGui::Begin("Inspector");
-			ImGui::BeginDisabled(document.IsTransactionActive());
+			ImGui::BeginDisabled(document.IsTransactionActive() || play.GetState() != Aster::PlayState::Stopped);
 			for (size_t index = 0; index < snapshot["entities"].size(); ++index)
 			{
 				const auto& entity = snapshot["entities"][index];
@@ -703,7 +791,8 @@ int main(int argc, char** argv)
 			ImGui::End();
 			place(0.25f, 0.25f, 0.45f, 0.55f);
 			ImGui::Begin("Viewport");
-			const auto currentSnapshot = document.Save();
+			const auto& visibleScene = play.GetScene() ? *play.GetScene() : document.GetScene();
+			const auto currentSnapshot = Aster::SceneSerializer::Serialize(visibleScene);
 			const auto currentRoot = project.IsOpen() ? project.GetRoot() : std::filesystem::current_path();
 			ImGui::BeginDisabled(gizmo.IsActive());
 			if (ImGui::Button("Reload assets"))
@@ -715,7 +804,7 @@ int main(int argc, char** argv)
 			{
 				try
 				{
-					sceneViewport.Update(document.GetScene(), currentRoot);
+					sceneViewport.Update(visibleScene, currentRoot);
 					viewportError.clear();
 				}
 				catch (const std::exception& error)
@@ -755,6 +844,7 @@ int main(int argc, char** argv)
 			ImGui::EndDisabled();
 			ImGui::TextUnformatted("Right: orbit | Middle: pan | Wheel: zoom | Esc: cancel drag");
 			const auto available = ImGui::GetContentRegionAvail();
+			capturePlayInput = false;
 			if (available.x >= 1 && available.y >= 1)
 			{
 				const auto scale = ImGui::GetIO().DisplayFramebufferScale;
@@ -762,10 +852,12 @@ int main(int argc, char** argv)
 									 static_cast<uint32_t>(std::clamp(available.y * scale.y, 1.0f, 4096.0f)));
 				ImGui::Image(sceneViewport.GetImage(), available);
 				const bool imageHovered = ImGui::IsItemHovered();
+				capturePlayInput = imageHovered && ImGui::IsWindowFocused() && !ImGui::IsAnyItemActive();
 				const auto imageStart = ImGui::GetItemRectMin();
 				try
 				{
-					gizmo.Draw(document, selection, sceneViewport, ImGui::GetItemRectMin(), available);
+					if (play.GetState() == Aster::PlayState::Stopped)
+						gizmo.Draw(document, selection, sceneViewport, ImGui::GetItemRectMin(), available);
 				}
 				catch (const std::exception& error)
 				{
@@ -843,6 +935,7 @@ int main(int argc, char** argv)
 					throw std::runtime_error("Editor smoke test timed out");
 			}
 		}
+		play.Stop();
 		if (graphics.GetErrorCount())
 			throw std::runtime_error("Editor graphics validation errors");
 		std::cout << "Aster editor closed cleanly\n";

@@ -57,7 +57,7 @@ Application responses use HTTP 200; check `ok` as well as HTTP status.
 
 `scene.get` returns the complete scene plus its ephemeral UUID revision token.
 `editor.status` returns revision, busy/modified/history flags, selection, available
-methods and project name/manifest/root/startScene information. All other methods
+methods and project name/manifest/root/startScene information. Other mutation methods
 require `expectedRevision` in params. A mismatch returns
 `stale_revision` without executing the command. Revisions change on effective
 edits, load, undo, redo and gesture cancellation; no-op edits preserve them.
@@ -75,12 +75,28 @@ Revisions are document identities, not authentication secrets or saved scene dat
 | `viewport.frame` | None | Refresh assets and frame scene bounds |
 | `assets.reload` | None | Clear the asset cache for reimport |
 | `editor.close` | Optional `discardChanges` | Close after responding |
+| `play.status` | None; no revision required | State, tick count, authoring revision and playRevision |
+| `play.get` | None; no revision required | Play status plus simulation scene, or null when stopped |
+| `play.start`, `play.pause`, `play.resume`, `play.step`, `play.stop` | `expectedPlayRevision` | Shared editor play controls |
 
 `project.open` and `editor.close` reject modified scenes unless `discardChanges`
 is explicitly true. Agent mutations return `busy` during a GUI gesture; reads can
 inspect its current preview. Unknown methods/fields and malformed parameters are
 rejected. Use JSON Patch `test` operations on entity UUIDs before indexed edits.
 IDs correlate responses; they do not provide a persistent deduplication journal.
+
+Play commands require both the current authoring `expectedRevision` and the
+`expectedPlayRevision` returned by play.status. A mismatch in the latter returns
+`stale_play_revision` without running the control. This prevents replaying a
+single-step request after a lost response. Play revisions change on control
+transitions, single steps and faults, while automatic running ticks leave them
+stable. A repeated pause/resume/stop that changes nothing preserves the revision.
+Read play.get while paused for a stable simulation snapshot. scene.get always
+returns the authoring document. Authoring mutations return busy during play;
+stop play before opening/saving projects, changing selection through the agent,
+reloading assets or closing the editor. Play controls also reject active gestures.
+Simulation changes never enter authoring history. See `docs/PlayMode.md` for
+offline audio, input routing and lifecycle limitations.
 
 ## Bounds and timeout handling
 
@@ -98,5 +114,5 @@ Queue saturation/shutdown returns HTTP 503. This is a local
 trusted-agent interface; project paths intentionally grant control of the projects
 opened by that agent. Remote hosting and browser CORS access are not supported.
 
-Project creation UI, game export, simulation controls and frame capture remain
+Project creation UI, game export and frame capture remain
 pending and are not advertised as API capabilities.

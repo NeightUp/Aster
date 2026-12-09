@@ -58,6 +58,10 @@ For live agent control, see `docs/LiveAgent.md` and `tools/EditorAgent.py`. The
 authenticated loopback endpoint is opt-in and uses the GUI's validated document
 operations and undo history.
 
+The Scene panel also provides isolated Play/Pause/Step controls. Simulation uses
+a separate scene and offline audio; Stop restores the authoring view without
+changing its history. See [play mode](docs/PlayMode.md) for agent controls and limits.
+
 `AsterRuntime` opens a Vulkan 1.3 window with an optional textured material preview:
 
 ```powershell

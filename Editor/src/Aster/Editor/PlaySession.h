@@ -1,0 +1,46 @@
+#pragma once
+#include "Aster/Editor/SceneDocument.h"
+#include "Aster/Input/InputState.h"
+#include "Aster/Physics/FixedStepClock.h"
+#include <filesystem>
+
+namespace Aster
+{
+	enum class PlayState
+	{
+		Stopped,
+		Running,
+		Paused,
+		Faulted
+	};
+	// Editor-thread simulation on an isolated UUID-preserving scene clone. Never
+	// writes the authoring document. Optional input must outlive the session and
+	// is consumed after each successful tick. Audio is mixed offline only.
+	class PlaySession
+	{
+	public:
+		PlaySession();
+		~PlaySession(); // Releases resources; call Stop for OnDestroy callbacks.
+		PlaySession(const PlaySession&) = delete;
+		PlaySession& operator=(const PlaySession&) = delete;
+		void Start(const SceneDocument& document, const std::filesystem::path& root, InputState* input = nullptr);
+		void Stop(); // Discards the clone even if an OnDestroy callback fails.
+		void SetPaused(bool paused);
+		FixedStepResult Advance(double elapsed);
+		void Step(); // Exactly one tick, only while paused.
+		PlayState GetState() const;
+		const Scene* GetScene() const; // Expires on Stop/destruction; requery handles by UUID.
+		uint64_t GetTickCount() const;
+		// Control revision changes on start/pause/resume/step/stop/fault. Automatic
+		// running ticks leave it stable so a running session can be paused reliably.
+		UUID GetRevision() const
+		{
+			return m_Revision;
+		}
+
+	private:
+		class Impl;
+		std::unique_ptr<Impl> m_Impl;
+		UUID m_Revision = UUID::Generate();
+	};
+}

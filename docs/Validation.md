@@ -1,5 +1,27 @@
 # Validation record
 
+## Isolated editor play controls — 2026-12-09
+
+Windows LLVM-MinGW Debug and Release pass 61/61 CTest entries. Headless session
+tests cover independent scene/entity identities, preserved authoring revision and
+history, start failure, invalid transitions, fixed-step catch-up, pause debt reset,
+single steps, shared input, physics movement, offline audio, script faults and
+cleanup after OnDestroy failure. Control revisions stay stable during automatic
+ticks/no-op controls and change on pause, step and fault.
+
+The live editor agent starts, pauses, steps, inspects, resumes and stops the same
+session used by the GUI. It verifies busy rejection of authoring/save/close during
+play, unchanged authoring data, and rejection of a replayed single-step request
+without another tick. Existing renderer/gizmo/runtime GPU checks pass on the
+GTX 1660 SUPER with NVRHI validation. Formatting and whitespace checks pass.
+
+Review covered clone ownership, input lifetime/viewport routing, adapter teardown,
+fault inspection, callback cleanup, authoring gates and dual revision checks.
+Editor audio is offline; no additional device check was run. Manual play-toolbar
+ergonomics and cross-platform play integration remain unverified. Linux/macOS
+sanitizer and graphics CI for this increment remain pending; local Khronos layers
+are unavailable.
+
 ## Linux callback-test include fix — 2026-12-09
 
 CI for 57044b0 passed Windows/Linux/macOS Debug and Release CPU jobs, Linux

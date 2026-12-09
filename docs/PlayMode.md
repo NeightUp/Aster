@@ -1,0 +1,44 @@
+# Isolated editor play mode
+
+Play clones the current validated SceneDocument, preserving persistent UUIDs while
+creating independent process-local entity handles. Lua, physics and offline audio
+run on the editor thread against that clone. The authoring document, revision,
+undo/redo history and saved scene remain unchanged. Stop discards the clone.
+There is no apply-play-changes operation.
+
+The Scene panel provides Play, Pause, Resume, Step and Stop. Pause clears pending
+clock debt; Step advances exactly one 1/60-second tick while paused. Resume does
+not catch up time spent paused. Running catch-up retains the clock's eight-tick
+limit and dropped-time reporting. Scripts run before physics, then audio sources
+synchronize and mix 800 stereo frames. The first authored camera supplies the
+audio listener; without one it stays at the origin. No audio device is opened.
+Audible editor preview remains pending.
+
+Hierarchy, inspector and viewport show the simulation clone. Authoring edits,
+project open/save, undo/redo and gizmos are disabled during play; navigation and
+selection remain available. The viewport keeps its independent editor camera.
+Gameplay input routes while the viewport is hovered/focused, using the preceding
+GUI frame's capture state. Outside it, held gameplay controls are released and
+pending window presses are discarded. Returning to edit mode restores authoring
+data; selection remains a UUID and cannot retain an expired simulation handle.
+
+Script or simulation failure faults the session and leaves its clone available
+for inspection. Stop still discards it, even if OnDestroy reports an error.
+Start validates/copies the document and constructs adapters before publishing the
+session. Lua modules and audio files load on their first simulation use; failures
+therefore can appear on the first tick. All created script instances receive the
+normal explicit Stop cleanup attempt. Destruction without Stop releases resources
+without running Lua callbacks.
+
+`PlaySession` lives in headless AsterEditorCore. SceneDocument is needed only when
+starting; optional input must outlive the session. GetScene pointers expire on
+Stop/destruction. Calls are single-threaded. The API also exposes a control
+revision, changing on start/pause/resume/single-step/stop/fault. Automatic running
+ticks leave that revision stable so a pause request does not race the clock.
+Inspect tick counts or pause before requiring a stable simulation snapshot.
+
+Live agents use the same session through the commands in `docs/LiveAgent.md`.
+Behavioral tests cover scene isolation, fixed timing, input consumption, physics,
+offline audio, invalid state transitions, script faults and cleanup. A real
+editor integration test covers controls, stale single-step rejection and preserved
+authoring data. Platform and GPU outcomes are tracked in `docs/Validation.md`.

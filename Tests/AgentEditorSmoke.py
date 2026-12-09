@@ -37,6 +37,7 @@ def main():
                                    "name": "Agent smoke", "startScene": "Scene.json"}), encoding="utf-8")
     shutil.copyfile(Path(__file__).parent / "Fixtures" / "Triangle.glb", root / "Triangle.glb")
     shutil.copyfile(Path(__file__).parent / "Fixtures" / "Tone.wav", root / "Tone.wav")
+    (root / "Behavior.lua").write_text("return {OnUpdate = function(self) local x,y,z = self:GetPosition(); self:SetPosition(x+1,y,z); self:SetName('Playing') end}", encoding="utf-8")
     (root / "Studio.hdr").write_bytes(b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n" + bytes([128, 64, 32, 131]))
     token = secrets.token_hex(32)
     environment = os.environ.copy()
@@ -154,6 +155,37 @@ def main():
                 "exposure": 1, "shadows": False,
                 "ambientOcclusion": {"enabled": False, "radius": 1, "bias": saved_bias, "strength": 2}} or not math.isclose(saved_bias, 0.05, rel_tol=1e-6):
             raise RuntimeError("Agent render settings save failed")
+        authored = call("scene.get")["scene"]
+        authored_revision = revision()
+        def control(action):
+            return call("play." + action, {"expectedRevision": authored_revision,
+                        "expectedPlayRevision": call("play.status")["playRevision"]})
+
+        started = control("start")
+        if started["state"] != "running":
+            raise RuntimeError("Play did not start")
+        call("scene.apply", {"expectedRevision": authored_revision, "commands": commands}, "busy")
+        call("project.save", {"expectedRevision": authored_revision}, "busy")
+        call("editor.close", {"expectedRevision": authored_revision}, "busy")
+        paused = control("pause")
+        stepped = control("step")
+        if stepped["state"] != "paused" or stepped["ticks"] != paused["ticks"] + 1:
+            raise RuntimeError("Paused single step failed")
+        call("play.step", {"expectedRevision": authored_revision,
+             "expectedPlayRevision": paused["playRevision"]}, "stale_play_revision")
+        if call("play.status")["ticks"] != stepped["ticks"]:
+            raise RuntimeError("Stale single step advanced simulation")
+        preview = call("play.get")["scene"]["entities"][0]["components"]
+        if preview["Tag"]["name"] != "Playing" or preview["Transform"]["position"][0] <= 0:
+            raise RuntimeError("Play scene did not run Lua")
+        if call("scene.get")["scene"] != authored or revision() != authored_revision:
+            raise RuntimeError("Play mutated authoring data")
+        if control("resume")["state"] != "running":
+            raise RuntimeError("Play did not resume")
+        if control("stop")["state"] != "stopped":
+            raise RuntimeError("Play did not stop")
+        if call("play.get")["scene"] is not None or call("scene.get")["scene"] != authored:
+            raise RuntimeError("Stopping play failed to restore authoring view")
         call("editor.close", {"expectedRevision": revision()})
         if process.wait(timeout=10) != 0:
             raise RuntimeError("Editor exited with an error")
