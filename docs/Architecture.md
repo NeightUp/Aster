@@ -84,7 +84,8 @@ Device output opens hardware. See `docs/Audio.md` for limits and lifetime rules.
 AudioSource scene components, bounded root-confined caching, inspector/agent
 authoring and Lua play/stop/pause/resume controls are integrated. Runtime follows
 the camera listener and offers silent offline mixing for automated integration
-checks. Speaker/platform validation and streaming remain pending.
+checks. Windows default-device playback/shutdown passed with the user's audible
+confirmation; other device/platform checks and streaming remain pending.
 
 ## Scene persistence
 

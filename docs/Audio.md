@@ -72,7 +72,8 @@ per 60-Hz tick and reports a peak, providing a device-free integration path.
 
 `AsterRuntime --smoke --silent-audio --scene Examples/Audio.aster.json` exercises
 Lua play/pause/resume/stop without speakers. Omitting silent mode uses hardware;
-the example emits a brief tone near startup. Actual speaker/platform validation
-remains pending. Offline passes establish mixing behavior, not audible output or
+the example emits a brief tone near startup. The approved Windows default-device
+check completed successfully, and the user confirmed hearing it. Other audio
+devices/platforms remain unverified; offline passes alone do not establish their
 hardware compatibility. Streaming, effects and additional listener policies remain
 future work.

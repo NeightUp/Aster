@@ -1,5 +1,14 @@
 # Validation record
 
+## Authorized default-device audio check — 2026-12-09
+
+After explicit user approval, Release AsterRuntime ran the audio scene with the
+real default device, presented/resized eight frames, ran eight simulation ticks
+and one Lua instance, and exited successfully without Vulkan/NVRHI errors. The
+user confirmed hearing the brief tone. This validates local audible playback and
+shutdown on this Windows workstation; other devices/platforms remain unverified.
+The earlier automatic-review block was resolved by the user's explicit approval.
+
 ## Scene audio, Lua controls and silent runtime — 2026-12-09
 
 Windows LLVM-MinGW Debug and Release pass 57/57 CTest entries. Scene audio tests
