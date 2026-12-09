@@ -1,5 +1,33 @@
 # Validation record
 
+## Pinned macOS Vulkan runtime bundling — 2026-12-09
+
+Windows LLVM-MinGW Debug and Release configure/build and all 71 CTest entries
+pass. Final expanded native-library archive cases also pass targeted reruns in
+both configurations. Checks cover SDK/native hash binding, missing or malformed
+native manifests, path/count/case collisions, changed library bytes and archive
+corruption even when the ordinary file hash record is updated. Installed-runtime
+checks accept only the declared binary/native-library set.
+
+Both local runtime configurations report Vulkan loader 1.4 through --loader-test;
+mixed flags are rejected. This creates no window, device or audio output.
+The official MoltenVK 1.4.2 public-API macOS archive and universal dylib hashes
+were verified locally. Reusing the pinned cache and repairing a deliberately
+corrupted extracted member also passed without another download. A hard-link
+setup attempt was denied by Windows; the check used a regular workspace copy.
+
+Review covered library/GLFW entry-point lifetimes, adjacent native lookup,
+private dependency boundaries, bounded regular-member extraction, immutable pins,
+retained licenses, SDK copy/verification, incremental copy targets and explicit
+separation between loader checks and GPU validation. Formatting and whitespace
+checks pass. No binaries or tool caches are committed.
+
+The preceding b684fb8 CI passed all ten jobs: Windows/Linux/macOS CPU builds,
+Linux sanitizers, graphics builds, Windows MSVC import/export checks and Linux
+strict Vulkan validation-game export startup. This increment adds macOS build
+and exported-loader checks; those results remain pending. Actual macOS GPU
+execution, signing/notarization and clean-machine deployment remain unverified.
+
 ## Consistent MSVC runtime selection — 2026-12-09
 
 Windows LLVM-MinGW Debug and Release configure/build and all 71 CTest entries

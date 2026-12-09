@@ -121,7 +121,7 @@ def main():
     info_file = sdk / "AsterRuntimeInfo.json"
     original_info = json.loads(info_file.read_text(encoding="utf-8"))
     for change in ({"gameFormatVersion": 2}, {"toolchain": "MinGW", "staticMinGWRuntime": False},
-                   {"toolchain": "MSVC", "staticMSVCRuntime": False}, {"toolchain": "MSVC"}):
+                   {"toolchain": "MSVC", "staticMSVCRuntime": False}, {"toolchain": "MSVC"}, {"platform": "Darwin"}):
         info_file.write_text(json.dumps(original_info | change), encoding="utf-8")
         try:
             exporter.export_game(args.scene_tool, sdk, project, recipe, root / "UnsupportedSDK.zip")
@@ -135,6 +135,54 @@ def main():
         static_output = root / f"Static-{toolchain}.zip"
         exporter.export_game(args.scene_tool, sdk, project, recipe, static_output)
         exporter.verify_package(static_output)
+    info_file.write_text(json.dumps(original_info), encoding="utf-8")
+    library_name = "libMoltenVK.dylib"
+    library_bytes = b"opaque native library fixture; never loaded"
+    library_path = sdk / "bin" / library_name
+    library_path.write_bytes(library_bytes)
+    library_record = {"path": library_name, "sha256": hashlib.sha256(library_bytes).hexdigest()}
+    native_info = original_info | {"platform": "Darwin", "nativeLibraries": [library_record]}
+    info_file.write_text(json.dumps(native_info), encoding="utf-8")
+    native_output = root / "Native.zip"
+    exporter.export_game(args.scene_tool, sdk, project, recipe, native_output)
+    exporter.verify_package(native_output)
+    library_path.write_bytes(b"changed native library")
+    try:
+        exporter.export_game(args.scene_tool, sdk, project, recipe, root / "MismatchedNative.zip")
+    except ValueError:
+        pass
+    else:
+        raise RuntimeError("Mismatched SDK native library was accepted")
+    for libraries in (None, [{}], [library_record] * 33,
+                      [library_record, library_record | {"path": library_name.upper()}],
+                      [library_record | {"path": "../Escape.dylib"}],
+                      [library_record | {"path": "Content"}], [library_record | {"path": runtime}]):
+        try:
+            exporter.runtime_metadata(json.dumps(original_info | {"nativeLibraries": libraries}).encode(), runtime)
+        except ValueError:
+            pass
+        else:
+            raise RuntimeError("Invalid SDK native library record was accepted")
+    changed_library = b"X" + library_bytes[1:]
+    corrupt_native = root / "CorruptNative.zip"
+    with zipfile.ZipFile(native_output) as package, zipfile.ZipFile(corrupt_native, "x") as changed:
+        for info in package.infolist():
+            data = package.read(info)
+            if info.filename == library_name:
+                data = changed_library
+            if info.filename == "AsterManifest.json":
+                packet = json.loads(data)
+                for record in packet["files"]:
+                    if record["path"] == library_name:
+                        record["sha256"] = hashlib.sha256(changed_library).hexdigest()
+                data = json.dumps(packet).encode()
+            changed.writestr(info, data)
+    try:
+        exporter.verify_package(corrupt_native)
+    except ValueError:
+        pass
+    else:
+        raise RuntimeError("Packaged native library was not bound to SDK metadata")
     info_file.write_text(json.dumps(original_info), encoding="utf-8")
     for name in ("../escape", "/absolute", ".", "a//b", "NUL.txt", "A\\B", "C:file"):
         try:

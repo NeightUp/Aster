@@ -1,17 +1,22 @@
 set(aster_runtime_file "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/bin/$<TARGET_FILE_NAME:AsterRuntime>")
 file(SHA256 "${aster_runtime_file}" aster_runtime_hash)
-file(WRITE "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/AsterRuntimeInfo.json" "{\n\
-  \"format\": \"aster.runtime\",\n\
-  \"version\": 1,\n\
-  \"gameFormatVersion\": 1,\n\
-  \"engineVersion\": \"@PROJECT_VERSION@\",\n\
-  \"runtime\": \"$<TARGET_FILE_NAME:AsterRuntime>\",\n\
-  \"runtimeSHA256\": \"${aster_runtime_hash}\",\n\
-  \"configuration\": \"$<CONFIG>\",\n\
-  \"platform\": \"@CMAKE_SYSTEM_NAME@\",\n\
-  \"architecture\": \"@CMAKE_SYSTEM_PROCESSOR@\",\n\
-  \"compiler\": \"@CMAKE_CXX_COMPILER_ID@ @CMAKE_CXX_COMPILER_VERSION@\",\n\
-  \"toolchain\": \"@ASTER_RUNTIME_TOOLCHAIN@\",\n\
-  \"staticMinGWRuntime\": @ASTER_RUNTIME_STATIC_MINGW@,\n\
-  \"staticMSVCRuntime\": @ASTER_RUNTIME_STATIC_MSVC@\n\
-}\n")
+set(aster_runtime_info [==[
+{
+  "format": "aster.runtime",
+  "version": 1,
+  "gameFormatVersion": 1,
+  "engineVersion": "@PROJECT_VERSION@",
+  "runtime": "$<TARGET_FILE_NAME:AsterRuntime>",
+  "runtimeSHA256": null,
+  "configuration": "$<CONFIG>",
+  "platform": "@CMAKE_SYSTEM_NAME@",
+  "architecture": "@CMAKE_SYSTEM_PROCESSOR@",
+  "compiler": "@CMAKE_CXX_COMPILER_ID@ @CMAKE_CXX_COMPILER_VERSION@",
+  "toolchain": "@ASTER_RUNTIME_TOOLCHAIN@",
+  "staticMinGWRuntime": @ASTER_RUNTIME_STATIC_MINGW@,
+  "staticMSVCRuntime": @ASTER_RUNTIME_STATIC_MSVC@,
+  "nativeLibraries": @ASTER_RUNTIME_NATIVE_JSON@
+}
+]==])
+string(JSON aster_runtime_info SET "${aster_runtime_info}" runtimeSHA256 "\"${aster_runtime_hash}\"")
+file(WRITE "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/AsterRuntimeInfo.json" "${aster_runtime_info}\n")

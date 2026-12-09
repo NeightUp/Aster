@@ -1,4 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
+if(CMAKE_HOST_APPLE AND NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET AND NOT DEFINED ENV{MACOSX_DEPLOYMENT_TARGET})
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
+endif()
 project(Aster VERSION 0.1.0 LANGUAGES C CXX)
 
 include(CTest)
@@ -105,6 +108,7 @@ set_target_properties(AsterSceneTool PROPERTIES CXX_EXTENSIONS OFF)
 
 if(ASTER_BUILD_GRAPHICS)
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    include(cmake/MacRuntime.cmake)
     add_library(AsterEditorAgent STATIC Editor/src/Aster/Editor/AgentServer.cpp)
     target_link_libraries(AsterEditorAgent PUBLIC AsterEditorCore PRIVATE AsterBuildOptions httplib::httplib nlohmann_json::nlohmann_json)
     set_target_properties(AsterEditorAgent PROPERTIES CXX_EXTENSIONS OFF)
@@ -116,6 +120,7 @@ if(ASTER_BUILD_GRAPHICS)
         Aster/src/Aster/Renderer/EnvironmentTextures.cpp
         Aster/src/Aster/Renderer/SkyRenderer.cpp
         Aster/src/Aster/Renderer/ToneMapper.cpp
+        Aster/src/Aster/Renderer/VulkanLibrary.cpp
         Aster/src/Aster/Renderer/VulkanContext.cpp)
     include(cmake/Shaders.cmake)
     target_link_libraries(AsterGraphics PUBLIC Aster::Aster PRIVATE
@@ -127,6 +132,7 @@ if(ASTER_BUILD_GRAPHICS)
         VK_NO_PROTOTYPES VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1 GLFW_INCLUDE_VULKAN GLFW_INCLUDE_NONE NOMINMAX)
     set_target_properties(AsterGraphics PROPERTIES CXX_EXTENSIONS OFF)
     add_executable(AsterRuntime Runtime/Main.cpp)
+    aster_attach_mac_runtime(AsterRuntime)
     target_link_libraries(AsterRuntime PRIVATE AsterGraphics AsterBuildOptions)
     if(MINGW AND ASTER_STATIC_MINGW_RUNTIME)
         target_link_options(AsterRuntime PRIVATE -static)
@@ -157,6 +163,7 @@ if(ASTER_BUILD_GRAPHICS)
     target_link_libraries(AsterEditorUI PUBLIC AsterGraphics AsterEditorCore AsterImGui imguizmo nvrhi PRIVATE AsterBuildOptions nlohmann_json::nlohmann_json)
     target_include_directories(AsterEditorUI PRIVATE "${PROJECT_BINARY_DIR}/generated")
     add_executable(AsterEditor Editor/Main.cpp)
+    aster_attach_mac_runtime(AsterEditor)
     set_target_properties(AsterEditor PROPERTIES CXX_EXTENSIONS OFF)
     target_link_libraries(AsterEditor PRIVATE AsterEditorUI AsterEditorAgent AsterBuildOptions nlohmann_json::nlohmann_json)
     foreach(stage IN ITEMS vert frag)

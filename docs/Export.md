@@ -29,13 +29,37 @@ Set the option OFF for dynamic-CRT development builds; distribute the appropriat
 redistributables separately in that mode. ZIP export requires static MSVC runtime
 metadata. Windows CI inspects runtime/tool imports for compiler-runtime DLLs and
 creates/verifies the validation-game archive without requiring a GPU.
-MSVC results for this change remain pending; local Windows checks use MinGW.
+The MSVC import/export checks passed CI for b684fb8; local Windows checks use MinGW.
 
 The installed executable still requires a compatible OS, graphics driver and
 Vulkan loader. It does not install system software. Linux shared-library
-deployment and macOS MoltenVK/signing/bundling are not
-handled by this initial component. Their installation output alone does not
+deployment and macOS signing/notarization are not handled automatically.
+Installation output alone does not
 establish portability to a clean machine.
+
+## macOS Vulkan runtime
+
+Graphics builds on macOS default to ASTER_BUNDLE_MOLTENVK=ON. Configuration
+fetches the official public-API MoltenVK 1.4.2 archive into .tools, verifies its
+immutable SHA-256 and copies only the bounded regular dylib/license members.
+Runtime/editor/test build directories receive the adjacent universal dylib.
+The runtime install component includes it and SDK metadata records its hash.
+Exports copy and verify only explicitly recorded native libraries; missing,
+changed, colliding or root-escaping dependencies fail before publication.
+The same hashes are checked again by archive verification.
+
+The default macOS deployment target is 12.0; an explicitly older target is
+rejected when bundling. ASTER_BUNDLE_MOLTENVK=OFF retains system-loader development
+behavior; macOS ZIP export requires the bundled library. Vulkan-Hpp/NVRHI and GLFW share the adjacent library provider, so
+packaged startup does not depend on a system SDK or working directory.
+Retained dependency revisions/licenses are listed in third_party/README.md.
+
+`AsterRuntime --loader-test` queries the provider's API version without creating
+a window, Vulkan instance/device or audio service. It must be used alone. macOS
+CI checks this on the build and exported archive through --loader-only smoke
+mode. These checks do not establish renderer correctness or Metal GPU support.
+The new macOS checks are pending; actual macOS GPU execution and signing remain
+unverified. Local Windows GPU tests continue to use the installed Vulkan driver.
 
 ## Export asset plans
 
@@ -124,5 +148,5 @@ The normal game launch needs no arguments. QA can add --smoke --silent-audio to
 exercise eight frames/ticks without opening an audio device. Explicit --scene or
 --model keeps the development preview behavior and overrides packaged startup.
 The runtime has no editor or live agent transport. Signing/notarization,
-macOS native dependency bundling, GUI export controls and clean-machine checks
+GUI export controls and clean-machine checks
 on all target systems remain pending. macOS GPU execution is unverified.

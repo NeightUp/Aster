@@ -94,6 +94,11 @@ jobs:
       - name: Linux validated GPU readback
         if: runner.os == 'Linux'
         run: ./build/graphics/AsterRuntime --gpu-test --require-validation
+      - name: macOS bundled loader and exported archive
+        if: runner.os == 'macOS'
+        run: |
+          ctest --test-dir build/graphics --output-on-failure -R '^Graphics.BundledVulkanLoader$'
+          python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/export-loader-smoke-output --config Debug --loader-only
       - name: Linux validated presentation and resize
         if: runner.os == 'Linux'
         run: xvfb-run -a ./build/graphics/AsterRuntime --smoke --model Tests/Fixtures/Triangle.glb --require-validation

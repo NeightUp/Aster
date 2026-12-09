@@ -5,6 +5,7 @@
 #include "Aster/Renderer/MeshPreview.h"
 #include "Aster/Renderer/SkyRenderer.h"
 #include "Aster/Renderer/ToneMapper.h"
+#include "Aster/Renderer/VulkanLibrary.h"
 
 #include <GLFW/glfw3.h>
 #include <nvrhi/validation.h>
@@ -92,7 +93,7 @@ namespace Aster
 	class VulkanContext::Impl : public nvrhi::IMessageCallback
 	{
 	public:
-		Impl(Window* window, const GraphicsSettings& settings) : m_Window(window)
+		Impl(Window* window, const GraphicsSettings& settings) : m_Loader(GetVulkanLibraryPath()), m_Window(window)
 		{
 			try
 			{

@@ -1,6 +1,10 @@
 #include "Aster/Platform/Window.h"
 
 #include <GLFW/glfw3.h>
+#ifdef __APPLE__
+#include "Aster/Renderer/VulkanLibrary.h"
+#include <vulkan/vulkan.hpp>
+#endif
 
 #include <cmath>
 #include <optional>
@@ -81,8 +85,20 @@ namespace Aster
 	{
 		if (settings.Width <= 0 || settings.Height <= 0)
 			throw std::invalid_argument("Window dimensions must be positive");
-		if (s_WindowCount == 0 && !glfwInit())
-			throw std::runtime_error("GLFW initialization failed; a working display is required");
+		if (s_WindowCount == 0)
+		{
+#ifdef __APPLE__
+			// Process lifetime: GLFW keeps this entry point until glfwTerminate,
+			// and windows can be recreated after all contexts have been destroyed.
+			static vk::detail::DynamicLoader s_Library(GetVulkanLibraryPath());
+			auto getProc = s_Library.getProcAddress<PFN_vkGetInstanceProcAddr>("vkGetInstanceProcAddr");
+			if (!getProc)
+				throw std::runtime_error("Vulkan loader entry point is unavailable");
+			glfwInitVulkanLoader(getProc);
+#endif
+			if (!glfwInit())
+				throw std::runtime_error("GLFW initialization failed; a working display is required");
+		}
 		glfwDefaultWindowHints();
 		glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
 		glfwWindowHint(GLFW_VISIBLE, settings.Visible ? GLFW_TRUE : GLFW_FALSE);

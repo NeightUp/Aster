@@ -22,7 +22,10 @@ def main():
         parser.add_argument(argument, type=Path)
     parser.add_argument("--config", default="Release")
     parser.add_argument("--require-validation", action="store_true")
+    parser.add_argument("--loader-only", action="store_true")
     args = parser.parse_args()
+    if args.loader_only and args.require_validation:
+        parser.error("Loader-only checks do not perform GPU validation")
     root = args.scratch.resolve() / str(uuid.uuid4())
     root.mkdir(parents=True)
     sdk = root / "sdk"
@@ -44,13 +47,16 @@ def main():
     executable.chmod(0o755)
     unrelated = root / "unrelated-working-directory"
     unrelated.mkdir()
-    command = [str(executable), "--smoke", "--silent-audio"]
+    command = [str(executable), "--loader-test"] if args.loader_only else [str(executable), "--smoke", "--silent-audio"]
     if args.require_validation:
         command.append("--require-validation")
     result = run(command, cwd=unrelated, env=environment, timeout=45)
-    if "Presented 8 frames" not in result.stdout or "Updated 1 script instances" not in result.stdout:
+    if args.loader_only:
+        if "Vulkan loader version " not in result.stdout:
+            raise RuntimeError("Packaged loader check did not complete: " + result.stdout + result.stderr)
+    elif "Presented 8 frames" not in result.stdout or "Updated 1 script instances" not in result.stdout:
         raise RuntimeError("Packaged startup did not run the game: " + result.stdout + result.stderr)
-    print("Verified exported game started without --scene from an unrelated working directory:", archive)
+    print("Verified exported", "loader (no GPU test)" if args.loader_only else "game", "from an unrelated working directory:", archive)
 
 
 if __name__ == "__main__":

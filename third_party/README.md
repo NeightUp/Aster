@@ -13,6 +13,12 @@ These additional notices do not make editor libraries dependencies of a game.
 
 | Dependency | Version / revision | License selected | Notice |
 | --- | --- | --- | --- |
+| MoltenVK (bundled macOS runtime only) | 1.4.2 / `db66022459ffb663aa2b50f6b018bc2e124f5edf` | Apache-2.0 | `licenses/MoltenVK.txt` |
+| MoltenVK SPIRV-Cross | `6c09849fe88c48eaed08413aa022aaa136a3a057` | Apache-2.0 | `licenses/Apache-2.0.txt` |
+| MoltenVK cereal | `a56bad8bbb770ee266e930c95d37fff2a5be7fea` | BSD-3-Clause | `licenses/cereal.txt` |
+| MoltenVK build inputs: SPIRV-Headers | `29981f65241605e08b0ede4cfeb999fe3b723c6a` | Upstream per-file notices, retained in full | `licenses/SPIRV-Headers.txt` |
+| MoltenVK build inputs: SPIRV-Tools | `0d6fd73ca73830ccab5fa1f00ed5ed40124e2c55` | Apache-2.0 | `licenses/Apache-2.0.txt` |
+| MoltenVK build inputs: Volk | `776893306c5d3b22b6185b5d4a258b81d94572bf` | MIT | `licenses/Volk.txt` |
 | miniaudio | 0.11.26 / `877ea4a7c2601c7b0f2a44e83dfac42e6470fea6` | MIT No Attribution (dual-license choice) | `licenses/miniaudio.txt` |
 | Lua | 5.5.1 / `7579fc9d7ed90240487251dfb69168f8e64e9294` | MIT | `licenses/Lua.txt` |
 | Jolt Physics (CPU only) | 5.7.0 / `cf16769bb0ede9c45d57d06068ff0689e9702f5c` | MIT | `licenses/Jolt.txt` |
@@ -32,5 +38,18 @@ These additional notices do not make editor libraries dependencies of a game.
 These permissive dependencies permit redistribution; preserve upstream copyright
 and license notices. No proprietary NVIDIA SDKs or DirectX backend are enabled.
 The optional portable development tools are not runtime dependencies and are not
-redistributed with the engine. Driver, validation-layer, and MoltenVK deployment
-requirements remain platform-specific and must be checked during packaging.
+redistributed with the engine. Driver and validation-layer requirements remain
+platform-specific and must be checked during packaging.
+
+MoltenVK is Copyright (c) 2015-2026 The Brenwill Workshop Ltd.
+The optional macOS bundle uses the official public-API MoltenVK-macos.tar release,
+not the private-API variant. Its SHA-256 is
+`f95765a6229cb7b915990a2890ce12ebe36a730b021545d3d52ae69ce4c4024e`;
+the universal arm64/x86_64 dylib SHA-256 is
+`aef00b13bcc808adf15b85bef9ae67393d92be7ed5dfe41cad16fa809e4a4c5f`.
+Upstream dependency revisions come from that MoltenVK commit's ExternalRevisions.
+These additional notices do not imply every build tool is linked into the dylib.
+MoltenVK's Vulkan headers are revision
+`e3b1eec08173d6b825cd3ac88c885a63b621504a`, under the existing Apache/MIT notices.
+No MoltenVK binary or source cache is committed. See `docs/Export.md` for actual
+bundling and platform validation status.

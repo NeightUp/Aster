@@ -85,6 +85,19 @@ def runtime_metadata(data, runtime):
         raise ValueError("Game export requires static MinGW compiler runtimes")
     if info.get("toolchain") == "MSVC" and info.get("staticMSVCRuntime") is not True:
         raise ValueError("Game export requires static MSVC compiler runtimes")
+    libraries = info.get("nativeLibraries", [])
+    if not isinstance(libraries, list) or len(libraries) > 32:
+        raise ValueError("Invalid native library manifest")
+    names = {path_key(name) for name in (runtime, "AsterGame.json", "AsterRuntimeInfo.json", "AsterManifest.json", "Content", "notices")}
+    for library in libraries:
+        if not isinstance(library, dict) or set(library) != {"path", "sha256"}:
+            raise ValueError("Invalid native library record")
+        name = library["path"]
+        if len(relative_path(name).parts) != 1 or path_key(name) in names or not isinstance(library["sha256"], str) or not re.fullmatch("[0-9a-f]{64}", library["sha256"]):
+            raise ValueError("Invalid native library name or hash")
+        names.add(path_key(name))
+    if info.get("platform") == "Darwin" and not any(library["path"] == "libMoltenVK.dylib" for library in libraries):
+        raise ValueError("macOS game export requires the bundled MoltenVK runtime")
     return info
 
 
@@ -137,6 +150,9 @@ def verify_package(archive):
         info = runtime_metadata(package.read("AsterRuntimeInfo.json"), runtime)
         if info["runtimeSHA256"] != hashes[runtime]:
             raise ValueError("Packaged runtime does not match SDK metadata")
+        for library in info.get("nativeLibraries", []):
+            if hashes.get(library["path"]) != library["sha256"]:
+                raise ValueError("Packaged native library does not match SDK metadata")
         return manifest
 
 
@@ -212,6 +228,10 @@ def export_game(tool, runtime_install, project, recipe, output):
         register(runtime, source=binaries[0], allowed_root=runtime_install, executable=True)
         if records[-1]["sha256"] != runtime_info["runtimeSHA256"]:
             raise ValueError("Runtime binary does not match SDK metadata")
+        for library in runtime_info.get("nativeLibraries", []):
+            register(library["path"], source=bin_root / relative_path(library["path"]), allowed_root=runtime_install)
+            if records[-1]["sha256"] != library["sha256"]:
+                raise ValueError("Native library does not match SDK metadata")
         register("AsterRuntimeInfo.json", data=info_bytes)
         notice_root = (runtime_install / "notices").resolve(strict=True)
         if not notice_root.is_dir() or not notice_root.is_relative_to(runtime_install):

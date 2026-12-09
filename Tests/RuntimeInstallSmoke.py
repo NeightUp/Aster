@@ -1,5 +1,6 @@
 """Install only the runtime component and exercise it outside the build tree."""
 import argparse
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -27,7 +28,9 @@ def main():
                     "--config", args.config, "--prefix", str(root), "--component", "AsterRuntime"],
         timeout=30)
     executable = root / "bin" / ("AsterRuntime.exe" if os.name == "nt" else "AsterRuntime")
-    if not executable.is_file() or list((root / "bin").iterdir()) != [executable]:
+    info = json.loads((root / "AsterRuntimeInfo.json").read_text(encoding="utf-8"))
+    expected = {executable} | {root / "bin" / library["path"] for library in info.get("nativeLibraries", [])}
+    if not executable.is_file() or set((root / "bin").iterdir()) != expected:
         raise RuntimeError("Runtime installation missing or contains unexpected executables")
     for notice in ("GLFW.txt", "Jolt.txt", "Lua.txt", "miniaudio.txt", "LLVM.txt", "MinGW-w64-runtime.txt"):
         if not (root / "notices" / "licenses" / notice).is_file():

@@ -6,6 +6,7 @@
 #include "Aster/Platform/Window.h"
 #include "Aster/Renderer/SceneRenderer.h"
 #include "Aster/Renderer/VulkanContext.h"
+#include "Aster/Renderer/VulkanLibrary.h"
 #include "Aster/Runtime/GamePackage.h"
 #include "Aster/Scene/CameraComponent.h"
 #include "Aster/Scene/Prefab.h"
@@ -29,13 +30,15 @@ int main(int argc, char** argv)
 {
 	try
 	{
-		bool gpuTest = false, smoke = false, requireValidation = false, silentAudio = false;
+		bool gpuTest = false, smoke = false, requireValidation = false, silentAudio = false, loaderTest = false;
 		std::string modelPath, scenePath;
 		for (int index = 1; index < argc; ++index)
 		{
 			std::string option = argv[index];
 			if (option == "--gpu-test")
 				gpuTest = true;
+			else if (option == "--loader-test")
+				loaderTest = true;
 			else if (option == "--smoke")
 				smoke = true;
 			else if (option == "--require-validation")
@@ -48,6 +51,16 @@ int main(int argc, char** argv)
 				scenePath = argv[++index];
 			else
 				throw std::invalid_argument("Unknown option: " + option);
+		}
+		if (loaderTest)
+		{
+			if (argc != 2)
+				throw std::invalid_argument("--loader-test must be used by itself");
+			const auto version = Aster::GetVulkanLoaderVersion();
+			if (version < ((1u << 22) | (3u << 12)))
+				throw std::runtime_error("Aster requires a Vulkan 1.3 or newer loader");
+			std::cout << "Vulkan loader version " << (version >> 22) << '.' << ((version >> 12) & 1023) << '\n';
+			return 0;
 		}
 		if (gpuTest && smoke)
 			throw std::invalid_argument("Choose --gpu-test or --smoke");

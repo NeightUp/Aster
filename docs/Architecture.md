@@ -236,12 +236,15 @@ entry if earlier work might have destroyed it. Snapshots do not keep entities al
 Distribution now has a runtime-only CMake install component with embedded shaders,
 retained notices and static MinGW compiler runtimes.
 MSVC builds also select a consistent static CRT across engine/dependency targets;
-the new MSVC import inspection and packaging CI checks remain pending.
+MSVC import inspection and packaging passed CI for `b684fb8`.
 A read-only export planner validates explicit file manifests and scene assets through the shared project
 model. CLI ZIP export copies only listed files, revalidates staged assets, binds
 SDK/binary hashes and writes a checked integrity manifest. Packaged startup finds
 adjacent metadata/content without scene arguments or working-directory coupling.
-GUI export, native dependency bundling/signing and complete platform deployment
+macOS graphics builds fetch pinned MoltenVK into .tools, use the same adjacent
+provider for GLFW/NVRHI, and include hashed native libraries in SDK/game archives.
+New macOS loader/package CI checks are pending and do not establish GPU support.
+GUI export, remaining native deployment/signing and complete platform deployment
 validation remain pending; see `docs/Export.md`.
 
 1. Platform and graphics bootstrap: pinned GLFW, NVRHI, GLM; Vulkan device lifecycle,
