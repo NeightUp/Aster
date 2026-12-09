@@ -1,5 +1,22 @@
 # Validation record
 
+## Lua script and audio component authoring — 2026-12-09
+
+Windows Debug and Release configure/build and all 68 CTest entries pass.
+The new suite verifies running-script replacement and removal with exactly-once
+OnDestroy cleanup, replacement OnCreate timing, unchanged handles, same-asset
+assignment, malformed references/types, and rollback when adding a 257th script
+or audio reference. Real offline AudioWorld mixing confirms autoplay, volume
+changes and voice release after source removal. No audio device is opened.
+The validation scene exercises both component accessors.
+
+Review covered copied getter values across Lua allocation/GC, nonthrowing
+rollback, bounded reference counts, callback-only writes and the existing
+script/audio synchronization boundaries. Formatting and whitespace checks pass.
+Cross-platform CI for `86b0cce` and `cdbe36d` was still queued when checked;
+this increment's CI is also pending. Body-definition editing and native platform
+deployment work remain unfinished.
+
 ## Lua render component control — 2026-12-09
 
 Windows Debug and Release configure/build and all 67 CTest entries pass.

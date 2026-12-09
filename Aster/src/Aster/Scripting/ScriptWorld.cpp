@@ -18,6 +18,7 @@
 #include <lua.h>
 #include <lualib.h>
 #include <map>
+#include <type_traits>
 
 namespace Aster
 {
@@ -91,6 +92,12 @@ namespace Aster
 			GetRenderSettings,
 			SetRenderSettings,
 			RemoveRenderSettings,
+			GetScript,
+			SetScript,
+			RemoveScript,
+			GetAudioSource,
+			SetAudioSource,
+			RemoveAudioSource,
 		};
 		struct Instance
 		{
@@ -202,7 +209,7 @@ namespace Aster
 			return lua_toboolean(state, index) != 0;
 		}
 		template <typename Component, bool Get, bool Set>
-		static int RenderComponent(lua_State* state, Scene& scene, Entity entity)
+		static int ComponentAccess(lua_State* state, Scene& scene, Entity entity)
 		{
 			if constexpr (Get)
 			{
@@ -213,7 +220,22 @@ namespace Aster
 				}
 				// Copy before allocating Lua strings: GC may invoke gameplay finalizers.
 				const auto value = scene.GetComponent<Component>(entity);
-				if constexpr (std::is_same_v<Component, CameraComponent>)
+				if constexpr (std::is_same_v<Component, ScriptComponent> ||
+							  std::is_same_v<Component, AudioSourceComponent>)
+				{
+					lua_pushlstring(state, value.Asset.data(), value.Asset.size());
+					if constexpr (std::is_same_v<Component, ScriptComponent>)
+						return 1;
+					else
+					{
+						lua_pushnumber(state, value.Volume);
+						lua_pushboolean(state, value.Loop);
+						lua_pushboolean(state, value.Spatial);
+						lua_pushboolean(state, value.AutoPlay);
+						return 5;
+					}
+				}
+				else if constexpr (std::is_same_v<Component, CameraComponent>)
 					return PushVector(state, {value.VerticalFovRadians, value.NearClip, value.FarClip});
 				else if constexpr (std::is_same_v<Component, DirectionalLightComponent>)
 				{
@@ -256,7 +278,12 @@ namespace Aster
 				else
 				{
 					Component value;
-					if constexpr (std::is_same_v<Component, CameraComponent>)
+					if constexpr (std::is_same_v<Component, ScriptComponent>)
+						value = {String(state, 2)};
+					else if constexpr (std::is_same_v<Component, AudioSourceComponent>)
+						value = {String(state, 2), Number(state, 3), Boolean(state, 4), Boolean(state, 5),
+								 Boolean(state, 6)};
+					else if constexpr (std::is_same_v<Component, CameraComponent>)
 					{
 						value = {Number(state, 2), Number(state, 3), Number(state, 4)};
 						(void)value.GetProjection(1);
@@ -286,7 +313,11 @@ namespace Aster
 						scene.AddComponent<Component>(entity, std::move(value));
 					try
 					{
-						if constexpr (std::is_same_v<Component, DirectionalLightComponent>)
+						if constexpr (std::is_same_v<Component, ScriptComponent>)
+							ValidateSceneScripts(scene);
+						else if constexpr (std::is_same_v<Component, AudioSourceComponent>)
+							(void)PrepareAudioSources(scene);
+						else if constexpr (std::is_same_v<Component, DirectionalLightComponent>)
 							(void)PrepareDirectionalLights(scene);
 						else if constexpr (std::is_same_v<Component, RenderSettingsComponent>)
 							(void)PrepareRenderSettings(scene);
@@ -492,22 +523,28 @@ namespace Aster
 					return 0;
 				}
 				else if constexpr (Operation >= Command::GetCamera && Operation <= Command::RemoveCamera)
-					return RenderComponent<CameraComponent, Operation == Command::GetCamera,
+					return ComponentAccess<CameraComponent, Operation == Command::GetCamera,
 										   Operation == Command::SetCamera>(state, scene, entity);
 				else if constexpr (Operation >= Command::GetMeshRenderer && Operation <= Command::RemoveMeshRenderer)
-					return RenderComponent<MeshRendererComponent, Operation == Command::GetMeshRenderer,
+					return ComponentAccess<MeshRendererComponent, Operation == Command::GetMeshRenderer,
 										   Operation == Command::SetMeshRenderer>(state, scene, entity);
 				else if constexpr (Operation >= Command::GetEnvironment && Operation <= Command::RemoveEnvironment)
-					return RenderComponent<EnvironmentComponent, Operation == Command::GetEnvironment,
+					return ComponentAccess<EnvironmentComponent, Operation == Command::GetEnvironment,
 										   Operation == Command::SetEnvironment>(state, scene, entity);
 				else if constexpr (Operation >= Command::GetDirectionalLight &&
 								   Operation <= Command::RemoveDirectionalLight)
-					return RenderComponent<DirectionalLightComponent, Operation == Command::GetDirectionalLight,
+					return ComponentAccess<DirectionalLightComponent, Operation == Command::GetDirectionalLight,
 										   Operation == Command::SetDirectionalLight>(state, scene, entity);
 				else if constexpr (Operation >= Command::GetRenderSettings &&
 								   Operation <= Command::RemoveRenderSettings)
-					return RenderComponent<RenderSettingsComponent, Operation == Command::GetRenderSettings,
+					return ComponentAccess<RenderSettingsComponent, Operation == Command::GetRenderSettings,
 										   Operation == Command::SetRenderSettings>(state, scene, entity);
+				else if constexpr (Operation >= Command::GetScript && Operation <= Command::RemoveScript)
+					return ComponentAccess<ScriptComponent, Operation == Command::GetScript,
+										   Operation == Command::SetScript>(state, scene, entity);
+				else if constexpr (Operation >= Command::GetAudioSource && Operation <= Command::RemoveAudioSource)
+					return ComponentAccess<AudioSourceComponent, Operation == Command::GetAudioSource,
+										   Operation == Command::SetAudioSource>(state, scene, entity);
 				else if constexpr (Operation >= Command::PlayAudio && Operation <= Command::IsAudioPlaying)
 				{
 					if (!owner.m_Audio)
@@ -628,6 +665,12 @@ namespace Aster
 			lua_pushliteral(state, "Aster.Entity");
 			lua_setfield(state, -2, "__metatable");
 			const luaL_Reg methods[]{{"__eq", Dispatch<Command::Equal>},
+									 {"GetScript", Dispatch<Command::GetScript>},
+									 {"SetScript", Dispatch<Command::SetScript>},
+									 {"RemoveScript", Dispatch<Command::RemoveScript>},
+									 {"GetAudioSource", Dispatch<Command::GetAudioSource>},
+									 {"SetAudioSource", Dispatch<Command::SetAudioSource>},
+									 {"RemoveAudioSource", Dispatch<Command::RemoveAudioSource>},
 									 {"GetCamera", Dispatch<Command::GetCamera>},
 									 {"SetCamera", Dispatch<Command::SetCamera>},
 									 {"RemoveCamera", Dispatch<Command::RemoveCamera>},

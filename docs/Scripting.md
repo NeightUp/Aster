@@ -94,6 +94,27 @@ methods work without a GPU. Reads copy values and never expose component storage
 to Lua. Mutations are restricted to lifecycle callbacks. Removing a component is
 immediate; later rendering uses the new scene data.
 
+`GetScript()` returns the asset string or nil; `SetScript(asset)` adds/replaces
+the reference and `RemoveScript()` returns whether it removed one. Reassigning
+the same asset keeps its VM. Changing/removing a running script finishes the
+current callback, then the world's cleanup calls its OnDestroy once and releases
+that VM. A replacement for the current instance starts on the next Step. Adding
+a script to an existing entity later in the current creation-ordered snapshot
+can start it in that same Step; newly created entities wait for the next snapshot.
+OnDestroy may edit references, but shutdown does not start new instances.
+
+`GetAudioSource()` returns asset, volume, loop, spatial and autoPlay, or nil.
+`SetAudioSource(asset, volume, loop, spatial, autoPlay)` adds/replaces those values;
+the last three arguments must be booleans. `RemoveAudioSource()` returns whether
+it removed one. These operations validate the 256-source limit, paths, volume
+and transform bounds without opening a device or decoding clips. The next audio
+synchronization loads changed assets, applies volume and releases removed voices.
+Structural changes retain AudioWorld's existing restart/autoplay behavior;
+use StopAudio before removal when immediate voice release is needed.
+Script setters similarly preflight the 256-reference limit without loading code.
+Rejected writes restore prior values or remove a tentative addition. Assets
+selected dynamically must be included in the export recipe.
+
 Transform getters return identity defaults when absent; setters add Transform.
 Physics shape/scale constraints also apply to transform writes. All numbers must
 fit finite floats; body commands retain the bounds in `docs/Physics.md`. Names
@@ -119,7 +140,7 @@ Run `AsterRuntime --scene Examples/ScriptedPhysics.aster.json` for independently
 scripted bouncing spheres. Validated prefab spawning is documented in `docs/Prefabs.md`.
 Keyboard/mouse queries and fixed-tick edge handling are documented in `docs/Input.md`.
 Closest-hit `Aster.RayCast` queries and return values are documented in `docs/Physics.md`.
-Script/audio/body-definition editing remains pending. Editor play controls run a separate
+Body-definition editing remains pending. Editor play controls run a separate
 scene clone; see `docs/PlayMode.md`.
 Audio sources and lifecycle controls are
 documented in `docs/Audio.md`.

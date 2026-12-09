@@ -52,6 +52,8 @@ int main()
 					   "local p,i,r = self:GetEnvironment(); self:SetEnvironment(p,i,r); "
 					   "local r,g,b,i = self:GetDirectionalLight(); self:SetDirectionalLight(r,g,b,i); "
 					   "local e,s,a,r,b,v = self:GetRenderSettings(); self:SetRenderSettings(e,s,a,r,b,v); "
+					   "self:SetScript(self:GetScript()); "
+					   "local p,v,l,s,a = self:GetAudioSource(); self:SetAudioSource(p,v,l,s,a); "
 					   "self:SetName('Simulated') end}";
 			},
 			&physics, {}, nullptr, &input);

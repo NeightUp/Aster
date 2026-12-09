@@ -75,7 +75,9 @@ assigns fresh UUIDs and supports Lua placement with rollback on failure; see
 `docs/Prefabs.md`. Keyboard/mouse/focus input feeds shared Lua snapshots with
 fixed-tick transition consumption; see `docs/Input.md`. Lua can add, read, update
 and remove camera, mesh, environment, directional light and render settings
-components with validated writes. Script/audio/body-definition editing, contact
+components with validated writes. Script-reference and audio-source setters
+preflight limits and preserve values on rejected writes; lifecycle/audio adapters
+apply changes during their normal synchronization. Body-definition editing, contact
 callbacks and overlap/shape queries remain pending. Closest-hit
 segment ray queries are available in the physics adapter and Lua; see `docs/Physics.md`.
 Editor play/pause/single-step uses an isolated scene clone with offline audio,
