@@ -69,6 +69,7 @@ int main()
 		Check(Send(port, {{"Authorization", "Bearer " + token}, {"Host", "example.test"}}).Status == 403);
 		Check(Send(port, authorized, "text/plain").Status == 415);
 		Check(Send(port, {{"Authorization", "Bearer " + token}, {"Content-Encoding", "gzip"}}).Status == 415);
+		std::cerr << "Transport stage: authentication complete\n";
 		int executions = 0;
 		const auto owner = std::this_thread::get_id();
 		auto request = std::async(std::launch::async, [&] { return Send(port, authorized); });
@@ -101,6 +102,7 @@ int main()
 										  return false;
 									  });
 		Check(wrongThread.get());
+		std::cerr << "Transport stage: dispatch complete\n";
 		{
 			Aster::AgentServer expiring({0, token, std::chrono::milliseconds(100)});
 			const auto expired = Send(expiring.GetPort(), authorized);
@@ -116,6 +118,7 @@ int main()
 		}
 		{
 			Aster::AgentServer stopping({0, token});
+			std::cerr << "Transport stage: pending shutdown\n";
 			const auto stoppingPort = stopping.GetPort();
 			auto pending = std::async(std::launch::async, [&] { return Send(stoppingPort, authorized); });
 			Wait([&] { return stopping.GetPendingRequestCount() == 1; });
@@ -125,6 +128,7 @@ int main()
 		}
 		{
 			Aster::AgentServer slow({0, token, std::chrono::milliseconds(1000)});
+			std::cerr << "Transport stage: running timeout\n";
 			const auto slowPort = slow.GetPort();
 			auto running = std::async(std::launch::async, [&] { return Send(slowPort, authorized); });
 			Wait([&] { return slow.GetPendingRequestCount() == 1; });
@@ -141,6 +145,7 @@ int main()
 			Check(executions == 2);
 		}
 		server.Stop();
+		std::cerr << "Transport stage: shutdown complete\n";
 		server.Stop();
 		std::cout
 			<< "Agent authentication, origin/host checks, thread dispatch, timeout cancellation and shutdown passed\n";

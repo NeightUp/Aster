@@ -12,3 +12,5 @@
 *.jpg binary
 *.jpeg binary
 *.wav binary
+third_party/licenses/LLVM.txt -text -whitespace
+third_party/licenses/MinGW-w64-runtime.txt -text -whitespace

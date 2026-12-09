@@ -110,6 +110,9 @@ jobs:
       - name: Linux validated input runtime
         if: runner.os == 'Linux'
         run: xvfb-run -a ./build/graphics/AsterRuntime --smoke --silent-audio --scene Examples/Input.aster.json --require-validation
+      - name: Linux validated installed runtime
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python3 Tests/RuntimeInstallSmoke.py "$(command -v cmake)" build/graphics Examples/Input.aster.json build/runtime-install-test-output --config Debug --require-validation
       - name: Linux validated gizmo gestures
         if: runner.os == 'Linux'
         run: ./build/graphics/Tests/AsterGizmoTests --require-validation

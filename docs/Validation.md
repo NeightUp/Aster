@@ -1,5 +1,27 @@
 # Validation record
 
+## Runtime-only installation — 2026-12-09
+
+Windows LLVM-MinGW Debug and Release pass 62/62 CTest entries. A new GPU smoke
+installs only AsterRuntime and dependency notices, checks that no editor executable
+was installed, and runs from the installation directory with PATH restricted to
+System32. Both configurations present eight frames and run the input scene.
+Release PE import inspection confirms libc++.dll/libunwind.dll are no longer
+required. Retained LLVM/MinGW runtime notices match the verified tool distribution
+byte-for-byte. Formatting and whitespace checks pass. Asset packaging and complete
+game export remain unfinished; other-platform deployment is unverified.
+
+An earlier Release run reported one AgentTransport segfault without diagnostics.
+It has not reproduced: 20 immediate reruns, another 100 reruns with stage markers,
+25 debugger runs and subsequent full Debug/Release suites passed. Stage markers
+are retained to locate a recurrence. The cause remains unresolved; these reruns
+are not evidence of a fix.
+
+CI for 44d95a2 passed all ten jobs: Windows/Linux/macOS Debug and Release CPU
+tests, Linux sanitizers and all graphics builds. Linux strict Vulkan, editor,
+input and gizmo checks passed, confirming the earlier missing-OpenGL-header fix.
+CI for this installation increment is pending. macOS GPU execution is unverified.
+
 ## Isolated editor play controls — 2026-12-09
 
 Windows LLVM-MinGW Debug and Release pass 61/61 CTest entries. Headless session

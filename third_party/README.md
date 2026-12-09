@@ -4,6 +4,13 @@ Exact revisions are enforced in `cmake/Dependencies.cmake`. Sources are fetched
 from official upstream repositories into `.cache/upstream/` and excluded from Git.
 Retain these notices with distributed binaries and packaged source dependencies.
 
+The workspace LLVM-MinGW 20261202 compiler distribution is checksum-pinned in
+`tools/Bootstrap.ps1`. MinGW game executables link its compiler runtimes statically
+by default. Retained toolchain runtime notices are `licenses/LLVM.txt` (Apache-2.0
+with LLVM exceptions) and `licenses/MinGW-w64-runtime.txt` (the upstream collection
+of runtime notices). They are copied verbatim from that verified distribution.
+These additional notices do not make editor libraries dependencies of a game.
+
 | Dependency | Version / revision | License selected | Notice |
 | --- | --- | --- | --- |
 | miniaudio | 0.11.26 / `877ea4a7c2601c7b0f2a44e83dfac42e6470fea6` | MIT No Attribution (dual-license choice) | `licenses/miniaudio.txt` |
