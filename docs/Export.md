@@ -81,8 +81,23 @@ Retained dependency revisions/licenses are listed in third_party/README.md.
 a window, Vulkan instance/device or audio service. It must be used alone. macOS
 CI checks this on the build and exported archive through --loader-only smoke
 mode. These checks do not establish renderer correctness or Metal GPU support.
-The new macOS checks are pending; actual macOS GPU execution and signing remain
-unverified. Local Windows GPU tests continue to use the installed Vulkan driver.
+The macOS loader/export checks passed CI for 87541a6. Actual renderer, editor and
+exported-game GPU checks are now configured; their results and signing remain
+unverified. These macOS checks use NVRHI validation; Linux additionally requests
+Khronos validation. Local Windows GPU tests use the installed Vulkan driver.
+
+## CI validation archives
+
+macOS and Linux graphics jobs upload the checked validation-game ZIP for seven
+days. Filenames identify the platform, architecture, Debug configuration and
+source commit. These are internal test builds, not signed production releases.
+The macOS archive is retained after loader verification so manual graphics
+validation remains possible if the hosted runner cannot provide a suitable GPU.
+Linux uploads follow the clean-container smoke. Uploads use MIT-licensed
+actions/upload-artifact v7.0.2 pinned to immutable commit
+cf430e030ddbb5b0abf93d22962f4752f3646cd9. No archive is committed to Git.
+Artifact creation for this change remains pending. Run a downloaded game with
+--silent-audio for graphical validation without default-device playback.
 
 ## Export asset plans
 

@@ -1,5 +1,27 @@
 # Validation record
 
+## Platform validation archives and macOS GPU checks — 2026-12-09
+
+Review adds retained macOS/Linux validation ZIPs using MIT-licensed
+actions/upload-artifact v7.0.2 at immutable commit
+cf430e030ddbb5b0abf93d22962f4752f3646cd9. Names identify architecture, Debug
+configuration and source commit; retention is seven days. macOS upload follows
+loader/package verification, before new actual GPU checks, so an archive is
+available for manual validation if hosted hardware proves unsuitable. Linux
+upload follows the clean-container check. No production release is published.
+
+New macOS steps exercise readback, scene rendering, SSAO, editor smoke, gizmos,
+window input, live controls and exported-game presentation. Their outcome and
+artifact creation remain pending; loader checks alone do not prove these work.
+This workflow/documentation-only increment uses the preceding passing local
+71-test Debug/Release suites. Review and whitespace checks pass.
+
+Observed CI confirms the macOS loader/export job for 87541a6 succeeded, and
+16f80ee's Linux address/undefined sanitizer job passed all 55 headless tests with
+transport included. The earlier transport crash remains unresolved. The overall
+87541a6 run had an unexecuted/cancelled macOS Release job; it is not reported as
+an all-platform CI pass.
+
 ## Clean Ubuntu runtime check configuration — 2026-12-09
 
 Windows Debug and Release configure/build and all 71 CTest entries pass.

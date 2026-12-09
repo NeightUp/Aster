@@ -7,7 +7,7 @@ The runtime executable contains no agent server or GUI dependencies.
 
 Transport tests also build with ASTER_BUILD_GRAPHICS=OFF when BUILD_TESTING is
 enabled. The sanitized preset now instruments both the transport adapter and its
-pinned HTTP implementation; its CI result remains pending. These checks require
+pinned HTTP implementation; the 55-test Linux sanitizer job passed for 16f80ee. These checks require
 no window/GPU and cover memory/undefined behavior, not thread-sanitizer analysis.
 They do not establish that the earlier unreproduced transport crash is fixed.
 

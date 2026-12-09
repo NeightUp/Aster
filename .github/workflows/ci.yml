@@ -99,6 +99,33 @@ jobs:
         run: |
           ctest --test-dir build/graphics --output-on-failure -R '^Graphics.BundledVulkanLoader$'
           python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/export-loader-smoke-output --config Debug --loader-only
+      - name: Prepare macOS validation archive
+        if: runner.os == 'macOS'
+        run: cp "$(find build/export-loader-smoke-output -name Game.zip -print -quit)" "build/Aster-Validation-macOS-${{ runner.arch }}-Debug-${{ github.sha }}.zip"
+      - name: Upload macOS validation archive
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, MIT
+        with:
+          path: build/Aster-Validation-macOS-${{ runner.arch }}-Debug-${{ github.sha }}.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+      - name: macOS GPU readback
+        if: runner.os == 'macOS'
+        run: |
+          ./build/graphics/AsterRuntime --gpu-test
+          ./build/graphics/Tests/AsterSceneRendererTests Examples
+          ./build/graphics/Tests/AsterAmbientOcclusionTests
+      - name: macOS editor and live controls
+        if: runner.os == 'macOS'
+        run: |
+          ./build/graphics/AsterEditor --smoke --project Examples/EngineValidation.asterproject
+          ./build/graphics/Tests/AsterGizmoTests
+          ./build/graphics/Tests/AsterWindowInputTests
+          python3 Tests/AgentEditorSmoke.py ./build/graphics/AsterEditor ./build/graphics/agent-editor-test-output
+      - name: macOS exported game presentation
+        if: runner.os == 'macOS'
+        run: python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/export-gpu-smoke-output --config Debug
       - name: Linux validated presentation and resize
         if: runner.os == 'Linux'
         run: xvfb-run -a ./build/graphics/AsterRuntime --smoke --model Tests/Fixtures/Triangle.glb --require-validation
@@ -144,6 +171,17 @@ jobs:
       - name: Linux exported game without build dependencies
         if: runner.os == 'Linux'
         run: python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/clean-export-smoke-output --config Debug --require-validation --container-image aster-runtime-check:local
+      - name: Prepare Linux validation archive
+        if: runner.os == 'Linux'
+        run: cp "$(find build/clean-export-smoke-output -name Game.zip -print -quit)" "build/Aster-Validation-Linux-${{ runner.arch }}-Debug-${{ github.sha }}.zip"
+      - name: Upload Linux validation archive
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, MIT
+        with:
+          path: build/Aster-Validation-Linux-${{ runner.arch }}-Debug-${{ github.sha }}.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
       - name: Linux validated gizmo gestures
         if: runner.os == 'Linux'
         run: ./build/graphics/Tests/AsterGizmoTests --require-validation

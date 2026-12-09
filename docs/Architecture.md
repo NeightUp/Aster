@@ -129,8 +129,8 @@ revision preconditions to reject stale writes. GUI gestures exclude agent
 mutations. The separate `AsterEditorAgent` target owns the pinned HTTP dependency;
 the runtime does not link it. See `docs/LiveAgent.md` and `tools/EditorAgent.py`.
 Transport tests now build independently of graphics so the headless sanitizer
-configuration also covers the HTTP adapter and pinned implementation. CI for
-that expanded sanitizer coverage remains pending.
+configuration also covers the HTTP adapter and pinned implementation. The
+expanded 55-test Linux sanitizer suite passed CI for `16f80ee`.
 
 `AsterEditor` uses pinned Dear ImGui with its GLFW platform adapter and an owned
 NVRHI renderer, including dynamic font textures, clipping and vertex offsets.
@@ -246,7 +246,8 @@ SDK/binary hashes and writes a checked integrity manifest. Packaged startup find
 adjacent metadata/content without scene arguments or working-directory coupling.
 macOS graphics builds fetch pinned MoltenVK into .tools, use the same adjacent
 provider for GLFW/NVRHI, and include hashed native libraries in SDK/game archives.
-New macOS loader/package CI checks are pending and do not establish GPU support.
+macOS loader/package checks passed CI for `87541a6` and do not establish GPU support.
+Actual macOS renderer/editor/runtime checks are now configured and remain pending.
 A pinned Ubuntu 24 runtime-only container check is configured to run exported
 content without build tools, networking or writable game files; its result is
 pending. It uses Mesa software Vulkan and offline audio.
