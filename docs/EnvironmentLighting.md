@@ -1,8 +1,8 @@
 # HDR environment preparation
 
 `EnvironmentMap` owns decoded linear HDR radiance and prepares nine real spherical
-harmonic coefficients for diffuse lighting. It is currently a CPU asset API;
-scene authoring, GPU lighting, sky rendering and GGX specular prefiltering remain
+harmonic coefficients for diffuse lighting. Scene authoring and GPU diffuse
+lighting are implemented; sky rendering and GGX specular prefiltering remain
 pending. Decode Radiance HDR bytes with `ImageDecoder::DecodeHDR`, then pass the
 owned pixels to its constructor. No image flip or gamma conversion is performed.
 
@@ -11,6 +11,21 @@ Rows run north to south. Radiance sampling uses bilinear filtering, horizontal
 wrap and vertical clamp. Directions need not be unit length but must be finite
 and nonzero. The asset is noncopyable and nonmovable; share an immutable owner
 when needed. Const sampling is safe concurrently after construction.
+
+Add one `Environment` component in the inspector (HDR path, intensity and Y
+rotation), or use the same fields through scene commands. `SceneAssets` confines
+the HDR file to the project root, limits its encoded size to 64 MiB, and shares
+the decoded owner within its combined 16-asset/256-MiB model/environment cache.
+Reload is explicit. `Examples/Graphics.asterproject` includes an Aster-authored
+constant studio environment; no external download is needed for this fixture.
+
+The viewport evaluates the diffuse coefficients after normal mapping, applies
+intensity/rotation, diffuse Fresnel and metallic weighting, and multiplies ambient
+light by material occlusion. Unlit materials ignore lighting. Without an
+environment, the existing simple ambient term remains. Rendering copies the SH
+coefficients, so the source owner need not survive the draw. GPU coefficients
+are bounded to magnitude 1e30 to retain arithmetic headroom at intensity 10000.
+The runtime's whole-model preview does not yet load scene environments.
 
 Diffuse preparation integrates each SH polynomial over the complete spherical
 texel, treating source radiance as constant within that texel. This avoids polar

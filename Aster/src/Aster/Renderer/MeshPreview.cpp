@@ -38,10 +38,12 @@ namespace Aster
 			glm::vec4 CameraPosition{0, 0, 5, 1};
 			glm::vec4 LightDirection{0.35f, 0.75f, 1.0f, 0};
 			glm::vec4 LightColor{3, 3, 3, 0};
+			glm::vec4 Environment{0, 1, 0, 1};
+			std::array<glm::vec4, 9> Diffuse{};
 		};
 		static_assert(sizeof(DrawConstants) == 64);
 		static_assert(sizeof(MaterialConstants) == 224);
-		static_assert(sizeof(FrameConstants) == 112);
+		static_assert(sizeof(FrameConstants) == 272);
 		static_assert(std::is_standard_layout_v<MeshVertex>);
 	}
 
@@ -366,6 +368,26 @@ namespace Aster
 			throw std::runtime_error("Mesh upload did not complete");
 	}
 
+	void MeshPreview::SetEnvironment(const EnvironmentMap* environment, float intensity, float rotation)
+	{
+		if (!std::isfinite(intensity) || intensity < 0 || intensity > 10000 || !std::isfinite(rotation))
+			throw std::invalid_argument("Invalid preview environment intensity or rotation");
+		std::array<glm::vec4, 9> diffuse{};
+		if (environment)
+			for (size_t index = 0; index < diffuse.size(); ++index)
+			{
+				auto coefficient = environment->GetDiffuseCoefficients()[index];
+				for (int channel = 0; channel < 3; ++channel)
+					if (!std::isfinite(coefficient[channel]) || std::abs(coefficient[channel]) > 1e30f)
+						throw std::invalid_argument("Environment coefficients exceed GPU lighting range");
+				diffuse[index] = {coefficient, 0};
+			}
+		double angle = std::remainder(static_cast<double>(rotation), 6.283185307179586);
+		m_Environment = {environment ? 1.0f : 0.0f, intensity, static_cast<float>(std::sin(angle)),
+						 static_cast<float>(std::cos(angle))};
+		m_Diffuse = diffuse;
+	}
+
 	glm::vec3 MeshPreview::GetPreviewCameraPosition(float aspect) const
 	{
 		if (!std::isfinite(aspect) || aspect <= 0)
@@ -437,6 +459,8 @@ namespace Aster
 		for (int column = 0; column < 4; ++column)
 			frame.ViewProjection[column][1] *= -1;
 		frame.CameraPosition = glm::vec4(cameraPosition, 1);
+		frame.Environment = m_Environment;
+		frame.Diffuse = m_Diffuse;
 		commands->writeBuffer(m_FrameConstants, &frame, sizeof(frame));
 		const auto& info = framebuffer->getFramebufferInfo();
 		for (const auto& instance : instances)

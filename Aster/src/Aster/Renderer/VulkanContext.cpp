@@ -46,7 +46,13 @@ namespace Aster
 			OcclusionDirect,
 			EmissiveMap,
 			SharedColorData,
-			HDREmission
+			HDREmission,
+			DiffuseConstant,
+			DiffuseZero,
+			DiffuseRotatedBright,
+			DiffuseRotatedDark,
+			DiffuseOccluded,
+			DiffuseUnlit
 		};
 
 		struct ContextLease
@@ -503,7 +509,9 @@ namespace Aster
 				  MeshVerification::NormalNegativeY, MeshVerification::NormalX, MeshVerification::NormalMirroredX,
 				  MeshVerification::NormalMirroredY, MeshVerification::NormalScaleZero, MeshVerification::OcclusionMap,
 				  MeshVerification::OcclusionDirect, MeshVerification::EmissiveMap, MeshVerification::SharedColorData,
-				  MeshVerification::HDREmission})
+				  MeshVerification::HDREmission, MeshVerification::DiffuseConstant, MeshVerification::DiffuseZero,
+				  MeshVerification::DiffuseRotatedBright, MeshVerification::DiffuseRotatedDark,
+				  MeshVerification::DiffuseOccluded, MeshVerification::DiffuseUnlit})
 				VerifyMesh(mode);
 			if (Errors != 0)
 				throw std::runtime_error("GPU validation reported errors");
@@ -640,6 +648,24 @@ namespace Aster
 						vertex.Normal = {0, 0, -1};
 					expectedMap = {252, 0, 0};
 				}
+				else if (mode >= MeshVerification::DiffuseConstant)
+				{
+					expectedMap = {236, 25, 25};
+					if (mode == MeshVerification::DiffuseZero || mode == MeshVerification::DiffuseRotatedDark)
+						expectedMap = {222, 25, 25};
+					if (mode == MeshVerification::DiffuseOccluded)
+					{
+						material.OcclusionTexture = MaterialTexture{1};
+						material.OcclusionTexture->Scale = 0.5f;
+						model.Images[1].Pixels.RGBA[0] = 0;
+						expectedMap = {231, 25, 25};
+					}
+					if (mode == MeshVerification::DiffuseUnlit)
+					{
+						material.Unlit = true;
+						expectedMap = {232, 0, 0};
+					}
+				}
 			}
 			model.Meshes.emplace_back().Primitives.push_back(primitive);
 			// Draw an overlapping blue triangle afterward, farther from the camera.
@@ -658,6 +684,23 @@ namespace Aster
 				model.SceneRoots = {0};
 			}
 			MeshPreview preview(m_RHI, model);
+			if (mode >= MeshVerification::DiffuseConstant)
+			{
+				HDRPixels radiance{4, 2, std::vector<float>(32, 0)};
+				for (size_t pixel = 0; pixel < 8; ++pixel)
+					radiance.RGBA[pixel * 4] = 0.5f;
+				float intensity = mode == MeshVerification::DiffuseZero ? 0.0f : 1.0f, rotation = 0;
+				if (mode == MeshVerification::DiffuseRotatedBright || mode == MeshVerification::DiffuseRotatedDark)
+				{
+					for (size_t pixel = 0; pixel < 8; ++pixel)
+						radiance.RGBA[pixel * 4] = pixel % 4 == 1 || pixel % 4 == 2 ? 2.0f : 0.0f;
+					intensity = 0.25f;
+					rotation = mode == MeshVerification::DiffuseRotatedBright ? -1.57079632679f : 1.57079632679f;
+				}
+				EnvironmentMap environment(std::move(radiance));
+				preview.SetEnvironment(&environment, intensity, rotation);
+				// The source owner expires here; rendering uses the copied coefficients.
+			}
 			nvrhi::TextureDesc desc;
 			desc.setWidth(64)
 				.setHeight(64)

@@ -139,6 +139,9 @@ int main(int argc, char** argv)
 		std::string meshDraftEntity, meshDraftSource;
 		std::array<char, 4097> meshDraft{};
 		uint32_t meshIndexDraft = 0;
+		std::string environmentDraftEntity, environmentDraftSource;
+		std::array<char, 4097> environmentDraft{};
+		float environmentIntensity = 1, environmentRotation = 0;
 		std::string status = "Ready";
 		unsigned frame = 0;
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
@@ -367,6 +370,37 @@ int main(int argc, char** argv)
 												{"value", {{"asset", meshDraft.data()}, {"mesh", meshIndexDraft}}}}}));
 				if (components.contains("MeshRenderer") && ImGui::Button("Remove mesh"))
 					apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/MeshRenderer"}}}));
+				const auto environmentSource =
+					components.contains("Environment") ? components["Environment"].dump() : "";
+				if (environmentDraftEntity != selection || environmentDraftSource != environmentSource)
+				{
+					environmentDraft.fill(0);
+					environmentIntensity = 1;
+					environmentRotation = 0;
+					if (components.contains("Environment"))
+					{
+						const auto& environment = components["Environment"];
+						auto asset = environment["asset"].get<std::string>();
+						std::memcpy(environmentDraft.data(), asset.data(), asset.size());
+						environmentIntensity = environment["intensity"].get<float>();
+						environmentRotation = environment["rotation"].get<float>();
+					}
+					environmentDraftEntity = selection;
+					environmentDraftSource = environmentSource;
+				}
+				ImGui::SeparatorText("Environment lighting");
+				ImGui::InputText("HDR asset", environmentDraft.data(), environmentDraft.size());
+				ImGui::InputFloat("Intensity", &environmentIntensity);
+				ImGui::InputFloat("Rotation (radians)", &environmentRotation);
+				if (ImGui::Button("Set environment"))
+					apply(nlohmann::json::array({{{"op", "add"},
+												  {"path", prefix + "/components/Environment"},
+												  {"value",
+												   {{"asset", environmentDraft.data()},
+													{"intensity", environmentIntensity},
+													{"rotation", environmentRotation}}}}}));
+				if (components.contains("Environment") && ImGui::Button("Remove environment"))
+					apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/Environment"}}}));
 				if (ImGui::Button("Delete entity"))
 				{
 					apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix}}}));

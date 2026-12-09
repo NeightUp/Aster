@@ -1,8 +1,11 @@
 # Aster
 
 Aster is a C++20 3D game engine project targeting Windows, macOS, and Ubuntu 24+.
-The current implementation provides a tested scene/entity core, transform and
-camera math, and a GLFW/NVRHI Vulkan runtime bootstrap. It is not yet a game editor.
+The current implementation provides a tested scene/entity core, persistent
+projects, an agent-controllable standalone editor, and a GLFW/NVRHI Vulkan
+renderer with glTF material maps, HDR tone mapping and diffuse environment
+lighting. Specular IBL, shadows, SSAO, simulation and game export remain under
+development; see `docs/Architecture.md` and `docs/Validation.md`.
 
 ## Build and test
 

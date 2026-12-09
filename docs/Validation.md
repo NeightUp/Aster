@@ -1,5 +1,20 @@
 # Validation record
 
+## Diffuse scene environment lighting — 2026-12-08
+
+Windows Debug and Release pass 41/41 CTest entries. New coverage includes the
+Environment codec/single-environment invariant, root-confined HDR loading, shared
+cache ownership/budgets, invalid assets, GPU diffuse energy, zero intensity,
+opposite Y rotations, ambient occlusion and unlit behavior. The live editor agent
+test now edits environment intensity/rotation, undoes/redoes and saves them.
+The core validation scene includes the new component.
+
+The inspector was exercised in the real editor: intensity 0.25 to 2 visibly
+brightened normal and mirrored meshes; one Undo restored the field, lighting and
+clean document state. The editor closed cleanly. The sample project includes a
+small Aster-authored HDR fixture. Specular IBL and sky rendering are not yet
+implemented; local Khronos/macOS GPU/Unix sanitizer limitations remain.
+
 ## HDR environment preparation — 2026-12-08
 
 Windows Debug and Release pass 41/41 CTest entries, including the existing GPU,

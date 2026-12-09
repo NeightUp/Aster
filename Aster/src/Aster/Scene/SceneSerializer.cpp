@@ -1,5 +1,6 @@
 #include "Aster/Scene/SceneSerializer.h"
 #include "Aster/Scene/CameraComponent.h"
+#include "Aster/Scene/EnvironmentComponent.h"
 #include "Aster/Scene/MeshRendererComponent.h"
 #include "Aster/Scene/TransformComponent.h"
 
@@ -55,11 +56,13 @@ namespace Aster
 		if (scene.GetEntityCount() > MaxEntities)
 			throw std::invalid_argument("Scene exceeds entity limit");
 		Json entities = Json::array();
+		bool hasEnvironment = false;
 		for (auto entity : scene.GetEntities())
 		{
 			for (auto type : scene.GetComponentTypes(entity))
 				if (type != typeid(TagComponent) && type != typeid(TransformComponent) &&
-					type != typeid(CameraComponent) && type != typeid(MeshRendererComponent))
+					type != typeid(CameraComponent) && type != typeid(MeshRendererComponent) &&
+					type != typeid(EnvironmentComponent))
 					throw std::invalid_argument("Scene contains a component without a serialization codec");
 			Json components = Json::object();
 			if (scene.HasComponent<TagComponent>(entity))
@@ -85,6 +88,17 @@ namespace Aster
 				const auto& mesh = scene.GetComponent<MeshRendererComponent>(entity);
 				mesh.Validate();
 				components["MeshRenderer"] = {{"asset", mesh.AssetPath}, {"mesh", mesh.MeshIndex}};
+			}
+			if (scene.HasComponent<EnvironmentComponent>(entity))
+			{
+				if (hasEnvironment)
+					throw std::invalid_argument("Scene may contain only one environment");
+				hasEnvironment = true;
+				const auto& environment = scene.GetComponent<EnvironmentComponent>(entity);
+				environment.Validate();
+				components["Environment"] = {{"asset", environment.AssetPath},
+											 {"intensity", environment.Intensity},
+											 {"rotation", environment.RotationRadians}};
 			}
 			entities.push_back({{"id", scene.GetUUID(entity).ToString()}, {"components", std::move(components)}});
 		}
@@ -123,6 +137,7 @@ namespace Aster
 			if (!entities.is_array() || entities.size() > MaxEntities)
 				throw std::invalid_argument("Invalid entity array or count");
 			auto scene = std::make_unique<Scene>();
+			bool hasEnvironment = false;
 			for (const auto& record : entities)
 			{
 				Fields(record, {"id", "components"});
@@ -173,6 +188,18 @@ namespace Aster
 						MeshRendererComponent mesh{component.at("asset").get<std::string>(), meshIndex.get<uint32_t>()};
 						mesh.Validate();
 						scene->AddComponent<MeshRendererComponent>(entity, std::move(mesh));
+					}
+					else if (position.key() == "Environment")
+					{
+						Fields(component, {"asset", "intensity", "rotation"});
+						if (hasEnvironment)
+							throw std::invalid_argument("Scene may contain only one environment");
+						hasEnvironment = true;
+						EnvironmentComponent environment{component.at("asset").get<std::string>(),
+														 Number(component.at("intensity")),
+														 Number(component.at("rotation"))};
+						environment.Validate();
+						scene->AddComponent<EnvironmentComponent>(entity, std::move(environment));
 					}
 					else
 						throw std::invalid_argument("Unknown scene component: " + position.key());

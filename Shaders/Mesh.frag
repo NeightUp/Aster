@@ -31,6 +31,18 @@ vec2 materialUV(int index)
     return mat2(c, s, -s, c) * uv + transform.xy;
 }
 
+vec3 diffuseEnvironment(vec3 normal)
+{
+    float s = u_Frame.Environment.z, c = u_Frame.Environment.w;
+    vec3 n = vec3(c * normal.x - s * normal.z, normal.y, s * normal.x + c * normal.z);
+    float basis[9] = float[9](0.2820947918, 0.4886025119*n.y, 0.4886025119*n.z, 0.4886025119*n.x,
+        1.0925484306*n.x*n.y, 1.0925484306*n.y*n.z, 0.3153915653*(3.0*n.z*n.z-1.0),
+        1.0925484306*n.x*n.z, 0.5462742153*(n.x*n.x-n.y*n.y));
+    vec3 irradiance = vec3(0);
+    for (int index = 0; index < 9; ++index) irradiance += u_Frame.Diffuse[index].rgb * basis[index];
+    return max(irradiance, vec3(0)) * u_Frame.Environment.y;
+}
+
 void main()
 {
     vec4 base = v_Color * texture(sampler2D(u_BaseColor, u_BaseSampler), materialUV(0));
@@ -69,8 +81,8 @@ void main()
     vec4 mr = texture(sampler2D(u_MetallicRoughness, u_MetallicSampler), materialUV(1));
     float metallic = clamp(u_Material.Material.x * mr.b, 0.0, 1.0);
     float roughness = clamp(u_Material.Material.y * mr.g, 0.04, 1.0);
-    float nv = max(dot(n, v), 0.0001), nl = max(dot(n, l), 0.0);
-    float nh = max(dot(n, h), 0.0), vh = max(dot(v, h), 0.0);
+    float nv = clamp(dot(n, v), 0.0001, 1.0), nl = clamp(dot(n, l), 0.0, 1.0);
+    float nh = clamp(dot(n, h), 0.0, 1.0), vh = clamp(dot(v, h), 0.0, 1.0);
     float a = roughness * roughness, a2 = a * a;
     float denominator = nh * nh * (a2 - 1.0) + 1.0;
     float distribution = a2 / max(PI * denominator * denominator, 1e-6);
@@ -83,7 +95,12 @@ void main()
     float occlusion = mix(1.0, texture(sampler2D(u_Occlusion, u_OcclusionSampler), materialUV(3)).r,
         clamp(u_Material.AlphaOcclusion.w, 0.0, 1.0));
     vec3 emission = texture(sampler2D(u_Emissive, u_EmissiveSampler), materialUV(4)).rgb * u_Material.EmissiveNormalScale.rgb;
-    vec3 radiance = (diffuse + specular) * u_Frame.LightColor.rgb * nl
-        + occlusion * 0.03 * base.rgb * (1.0 - metallic) + emission;
+    vec3 ambient = 0.03 * base.rgb * (1.0 - metallic);
+    if (u_Frame.Environment.x > 0.5)
+    {
+        vec3 environmentFresnel = f0 + (1.0 - f0) * pow(1.0 - nv, 5.0);
+        ambient = (1.0 - environmentFresnel) * base.rgb * (1.0 - metallic) * diffuseEnvironment(n);
+    }
+    vec3 radiance = (diffuse + specular) * u_Frame.LightColor.rgb * nl + occlusion * ambient + emission;
     o_Color = vec4(clamp(radiance, vec3(0), vec3(65504)), base.a);
 }

@@ -1,4 +1,5 @@
 #include "Aster/Scene/CameraComponent.h"
+#include "Aster/Scene/EnvironmentComponent.h"
 #include "Aster/Scene/MeshRendererComponent.h"
 #include "Aster/Scene/SceneSerializer.h"
 #include "Aster/Scene/TransformComponent.h"
@@ -84,6 +85,7 @@ namespace
 		auto object = source.CreateEntity("Object");
 		source.AddComponent<Aster::TransformComponent>(object).Scale = {2, -3, 4};
 		source.AddComponent<Aster::MeshRendererComponent>(object, "Models/Triangle.gltf", 0);
+		source.AddComponent<Aster::EnvironmentComponent>(object, "Environments/Studio.hdr", 2.0f, 0.5f);
 		source.RemoveComponent<Aster::TagComponent>(object);
 		auto text = Aster::SceneSerializer::Serialize(source);
 		auto loaded = Aster::SceneSerializer::Deserialize(text);
@@ -98,7 +100,25 @@ namespace
 		Check(!loaded->HasComponent<Aster::TagComponent>(loadedObject));
 		Check(loaded->GetComponent<Aster::TransformComponent>(loadedObject).Scale == glm::vec3(2, -3, 4));
 		Check(loaded->GetComponent<Aster::MeshRendererComponent>(loadedObject).AssetPath == "Models/Triangle.gltf");
+		const auto& environment = loaded->GetComponent<Aster::EnvironmentComponent>(loadedObject);
+		Check(environment.AssetPath == "Environments/Studio.hdr" && environment.Intensity == 2 &&
+			  environment.RotationRadians == 0.5f);
 		Check(Aster::SceneSerializer::Serialize(*loaded) == text);
+		source.AddComponent<Aster::EnvironmentComponent>(camera, "Environments/Other.hdr", 1.0f, 0.0f);
+		Reject([&] { Aster::SceneSerializer::Serialize(source); });
+		source.RemoveComponent<Aster::EnvironmentComponent>(camera);
+		auto invalidEnvironment = Json::parse(text);
+		auto& component = invalidEnvironment["entities"][1]["components"]["Environment"];
+		component["intensity"] = -1;
+		Reject([&] { Aster::SceneSerializer::Deserialize(invalidEnvironment.dump()); });
+		component["intensity"] = 10001;
+		Reject([&] { Aster::SceneSerializer::Deserialize(invalidEnvironment.dump()); });
+		component["intensity"] = 1;
+		component["asset"] = "../Outside.hdr";
+		Reject([&] { Aster::SceneSerializer::Deserialize(invalidEnvironment.dump()); });
+		component["asset"] = "Environments/Studio.hdr";
+		invalidEnvironment["entities"][0]["components"]["Environment"] = component;
+		Reject([&] { Aster::SceneSerializer::Deserialize(invalidEnvironment.dump()); });
 		struct UnsupportedComponent
 		{
 			int Value = 0;

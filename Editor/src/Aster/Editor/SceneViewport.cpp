@@ -29,9 +29,17 @@ namespace Aster
 			m_Root = canonical;
 		}
 		auto meshes = m_Assets->Prepare(scene);
+		auto environment = m_Assets->PrepareEnvironment(scene);
 		for (const auto& mesh : meshes)
 			if (!m_Models.contains(mesh.Model.get()))
 				m_Models.emplace(mesh.Model.get(), std::make_unique<MeshPreview>(m_Device, *mesh.Model, false));
+		for (auto& [model, preview] : m_Models)
+		{
+			(void)model;
+			preview->SetEnvironment(environment ? environment->Map.get() : nullptr,
+									environment ? environment->Intensity : 1,
+									environment ? environment->RotationRadians : 0);
+		}
 		const bool first = m_Meshes.empty() && !meshes.empty();
 		m_Meshes = std::move(meshes);
 		if (first)

@@ -28,12 +28,14 @@ def main():
     scene = {"format": "aster.scene", "version": 1, "entities": [{
         "id": entity_id, "components": {"Tag": {"name": "Original"},
         "Transform": {"position": [0, 0, 0], "rotation": [1, 0, 0, 0], "scale": [1, 1, 1]},
-        "MeshRenderer": {"asset": "Triangle.glb", "mesh": 0}}}]}
+        "MeshRenderer": {"asset": "Triangle.glb", "mesh": 0},
+        "Environment": {"asset": "Studio.hdr", "intensity": 0.5, "rotation": 0}}}]}
     (root / "Scene.json").write_text(json.dumps(scene), encoding="utf-8")
     manifest = root / "Game.asterproject"
     manifest.write_text(json.dumps({"format": "aster.project", "version": 1,
                                    "name": "Agent smoke", "startScene": "Scene.json"}), encoding="utf-8")
     shutil.copyfile(Path(__file__).parent / "Fixtures" / "Triangle.glb", root / "Triangle.glb")
+    (root / "Studio.hdr").write_bytes(b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n" + bytes([128, 64, 32, 131]))
     token = secrets.token_hex(32)
     environment = os.environ.copy()
     environment["ASTER_AGENT_TOKEN"] = token
@@ -84,7 +86,9 @@ def main():
         commands = {"format": "aster.commands", "version": 1, "patch": [
             {"op": "test", "path": "/entities/0/id", "value": entity_id},
             {"op": "replace", "path": "/entities/0/components/Tag/name", "value": "Agent authored"},
-            {"op": "replace", "path": "/entities/0/components/Transform/position", "value": [1, 0, 0]}]}
+            {"op": "replace", "path": "/entities/0/components/Transform/position", "value": [1, 0, 0]},
+            {"op": "replace", "path": "/entities/0/components/Environment/intensity", "value": 2},
+            {"op": "replace", "path": "/entities/0/components/Environment/rotation", "value": 0.5}]}
         call("scene.apply", {"expectedRevision": initial_revision, "commands": commands})
         call("scene.apply", {"expectedRevision": initial_revision, "commands": commands}, "stale_revision")
         call("editor.close", {"expectedRevision": revision()}, "unsaved_changes")
@@ -92,6 +96,8 @@ def main():
         restored = call("scene.get")["scene"]["entities"][0]["components"]["Tag"]["name"]
         if restored != "Original":
             raise RuntimeError("Agent undo failed")
+        if call("scene.get")["scene"]["entities"][0]["components"]["Environment"]["intensity"] != 0.5:
+            raise RuntimeError("Agent environment undo failed")
         call("scene.redo", {"expectedRevision": revision()})
         call("viewport.frame", {"expectedRevision": revision()})
         call("assets.reload", {"expectedRevision": revision()})
@@ -99,6 +105,8 @@ def main():
         saved = json.loads((root / "Scene.json").read_text(encoding="utf-8"))
         if saved["entities"][0]["components"]["Tag"]["name"] != "Agent authored":
             raise RuntimeError("Agent scene save failed")
+        if saved["entities"][0]["components"]["Environment"] != {"asset": "Studio.hdr", "intensity": 2, "rotation": 0.5}:
+            raise RuntimeError("Agent environment save failed")
         call("editor.close", {"expectedRevision": revision()})
         if process.wait(timeout=10) != 0:
             raise RuntimeError("Editor exited with an error")

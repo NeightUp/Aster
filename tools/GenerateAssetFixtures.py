@@ -1,4 +1,4 @@
-"""Generate Aster-owned glTF fixtures with known geometry and a white RGBA PNG."""
+"""Generate Aster-owned glTF, PNG and constant HDR environment fixtures."""
 import base64
 import json
 from pathlib import Path
@@ -50,4 +50,7 @@ body += struct.pack("<II", len(binary), 0x004E4942) + binary
 example_assets = root.parents[1] / "Examples" / "Assets"
 example_assets.mkdir(parents=True, exist_ok=True)
 (example_assets / "Triangle.glb").write_bytes((root / "Triangle.glb").read_bytes())
-print(f"Generated glTF, external-buffer, and GLB fixtures in {root}")
+studio = b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n" + bytes([128, 192, 255, 130])
+(root / "Studio.hdr").write_bytes(studio)
+(example_assets / "Studio.hdr").write_bytes(studio)
+print(f"Generated glTF, external-buffer, GLB and HDR fixtures in {root}")

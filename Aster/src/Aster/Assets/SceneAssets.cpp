@@ -1,7 +1,9 @@
 #include "Aster/Assets/SceneAssets.h"
 #include "Aster/Assets/AssetPath.h"
+#include "Aster/Scene/EnvironmentComponent.h"
 #include "Aster/Scene/MeshRendererComponent.h"
 #include "Aster/Scene/TransformComponent.h"
+#include <fstream>
 #include <limits>
 
 namespace Aster
@@ -17,7 +19,7 @@ namespace Aster
 		const auto resolved = ResolveAssetPath(m_Root, path);
 		if (auto found = m_Models.find(resolved); found != m_Models.end())
 			return found->second.Model;
-		if (m_Models.size() >= 16)
+		if (GetAssetCount() >= 16)
 			throw std::invalid_argument("Scene asset cache entry budget exceeded");
 		auto model = std::make_shared<ModelAsset>(GltfImporter::Import(resolved));
 		size_t bytes = 0;
@@ -72,6 +74,46 @@ namespace Aster
 		m_Models.emplace(resolved, std::move(entry));
 		m_PayloadBytes += bytes;
 		return model;
+	}
+
+	std::shared_ptr<const EnvironmentMap> SceneAssets::GetEnvironment(std::string_view path)
+	{
+		const auto resolved = ResolveAssetPath(m_Root, path);
+		if (auto found = m_Environments.find(resolved); found != m_Environments.end())
+			return found->second;
+		if (GetAssetCount() >= 16)
+			throw std::invalid_argument("Scene asset cache entry budget exceeded");
+		const auto size = std::filesystem::file_size(resolved);
+		if (size > 64 * 1024 * 1024)
+			throw std::invalid_argument("Environment file exceeds 64 MiB");
+		std::vector<uint8_t> encoded(static_cast<size_t>(size));
+		std::ifstream input(resolved, std::ios::binary);
+		if (!input.read(reinterpret_cast<char*>(encoded.data()), static_cast<std::streamsize>(encoded.size())) ||
+			input.peek() != std::char_traits<char>::eof())
+			throw std::invalid_argument("Cannot read stable environment asset");
+		auto map = std::make_shared<EnvironmentMap>(ImageDecoder::DecodeHDR(encoded));
+		size_t bytes = sizeof(EnvironmentMap) + map->GetRadiance().RGBA.capacity() * sizeof(float);
+		if (bytes > 256 * 1024 * 1024 - m_PayloadBytes)
+			throw std::invalid_argument("Scene asset cache payload budget exceeded");
+		m_Environments.emplace(resolved, map);
+		m_PayloadBytes += bytes;
+		return map;
+	}
+
+	std::optional<SceneEnvironment> SceneAssets::PrepareEnvironment(const Scene& scene)
+	{
+		const EnvironmentComponent* reference = nullptr;
+		for (auto entity : scene.GetEntities())
+			if (scene.HasComponent<EnvironmentComponent>(entity))
+			{
+				if (reference)
+					throw std::invalid_argument("Scene may contain only one environment");
+				reference = &scene.GetComponent<EnvironmentComponent>(entity);
+			}
+		if (!reference)
+			return std::nullopt;
+		reference->Validate();
+		return SceneEnvironment{GetEnvironment(reference->AssetPath), reference->Intensity, reference->RotationRadians};
 	}
 
 	std::vector<SceneMesh> SceneAssets::Prepare(const Scene& scene)

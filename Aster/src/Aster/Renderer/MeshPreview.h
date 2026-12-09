@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Aster/Assets/EnvironmentMap.h"
 #include "Aster/Assets/ModelAsset.h"
 
 #include <nvrhi/nvrhi.h>
@@ -23,6 +24,8 @@ namespace Aster
 			glm::mat4 World{1};
 		};
 		MeshPreview(nvrhi::IDevice* device, const ModelAsset& model, bool useAssetHierarchy = true);
+		// Copies diffuse lighting coefficients; source lifetime need not span Draw.
+		void SetEnvironment(const EnvironmentMap* environment, float intensity = 1, float rotation = 0);
 		void Draw(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer, const glm::mat4& viewProjection,
 				  glm::vec3 cameraPosition = {0, 0, 5});
 		void DrawMesh(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer, size_t meshIndex,
@@ -55,6 +58,8 @@ namespace Aster
 		nvrhi::InputLayoutHandle m_InputLayout;
 		nvrhi::BindingLayoutHandle m_BindingLayout;
 		nvrhi::BufferHandle m_FrameConstants;
+		glm::vec4 m_Environment{0, 1, 0, 1};
+		std::array<glm::vec4, 9> m_Diffuse{};
 		std::vector<nvrhi::TextureHandle> m_Textures;
 		std::vector<nvrhi::SamplerHandle> m_Samplers;
 		std::map<std::tuple<nvrhi::Format, nvrhi::Format, bool, bool>, nvrhi::GraphicsPipelineHandle> m_Pipelines;

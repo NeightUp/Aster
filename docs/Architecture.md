@@ -52,7 +52,7 @@ validation still requires a MoltenVK-capable environment.
 
 No complete PBR scene rendering, physics, audio, Lua binding, or export
 pipeline is implemented yet. The validation scene exercises tag, transform, and
-camera components plus a validated mesh reference.
+camera components plus validated mesh and environment references.
 
 ## Scene persistence
 
@@ -115,18 +115,20 @@ source asset directory. HDR float decoding is also available for later IBL work.
 scene validation, serialization and agent inspection. GPU mesh upload and an unlit
 preview pass are implemented. `SceneAssets` shares immutable models, resolves
 references beneath the project root, computes transformed mesh bounds and checks
-scene draw budgets. Its cache retains at most 16 models / 256 MiB of payload;
+scene draw budgets. Its cache retains at most 16 model/environment assets / 256 MiB of payload;
 reload is explicit. MeshRenderer selects a raw glTF mesh in entity-local space;
 glTF node transforms apply to whole-model previews, not to this mesh reference.
 Pinned MikkTSpace generates missing normal-map tangents, splits mirrored UV
 seams, and preserves the glTF flat-normal/tangent rules within geometry budgets.
-Material-map sampling and the HDR/display pass are implemented; IBL, shadows and
-SSAO remain pending.
+Material-map sampling and the HDR/display pass are implemented. Diffuse IBL is
+available; specular IBL, sky rendering, shadows and SSAO remain pending.
 See `docs/Assets.md`.
 
 `EnvironmentMap` owns HDR radiance, samples lat-long images and prepares diffuse
-SH coefficients with exact spherical-texel integration. It is CPU preparation,
-not yet scene/GPU environment lighting; see `docs/EnvironmentLighting.md`.
+SH coefficients with exact spherical-texel integration. `EnvironmentComponent`
+selects one root-confined HDR asset, intensity and rotation per scene, with codecs,
+inspector authoring and shared agent/history support. The viewport evaluates the
+diffuse coefficients on the GPU; see `docs/EnvironmentLighting.md`.
 
 ## Scene contracts
 

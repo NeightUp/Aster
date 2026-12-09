@@ -16,6 +16,13 @@ Entity handles still cannot cross scene boundaries.
 backslash-containing, dot, or traversing path segments are rejected. Scene loading
 does not perform asset I/O; project resolution validates referenced files later.
 
+`Environment` contains `asset` (a project-relative Radiance HDR path), `intensity`
+(finite float in [0,10000]) and `rotation` (finite radians about +Y, right-handed).
+A scene may contain at most one environment, including zero-intensity entries.
+Its entity transform does not affect distant illumination. Serialization and
+loading reject duplicate environments; project resolution validates file content.
+The inspector and generic scene commands share validation/history for these fields.
+
 Generated UUIDs use random version-4/variant bits, are unrelated to process-local
 handles, and are not security tokens. UUID parsing accepts upper/lowercase hex;
 writing uses canonical lowercase. UUID metadata is immutable during an entity's

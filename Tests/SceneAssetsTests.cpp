@@ -1,6 +1,8 @@
 #include "Aster/Assets/SceneAssets.h"
+#include "Aster/Scene/EnvironmentComponent.h"
 #include "Aster/Scene/MeshRendererComponent.h"
 #include "Aster/Scene/TransformComponent.h"
+#include <fstream>
 #include <iostream>
 #include <source_location>
 #include <stdexcept>
@@ -80,6 +82,37 @@ int main(int argc, char** argv)
 		std::filesystem::copy_file(fixtures / "Triangle.glb", root / "Overflow.glb");
 		Reject([&] { assets.GetModel("Overflow.glb"); });
 		Check(assets.GetAssetCount() == 16 && assets.GetModel("Model.glb") == meshes[0].Model);
+		const std::string hdrHeader = "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n";
+		{
+			std::ofstream output(root / "Studio.hdr", std::ios::binary);
+			output << hdrHeader;
+			const char rgbe[4]{static_cast<char>(128), 64, 32, static_cast<char>(131)};
+			output.write(rgbe, 4);
+		}
+		Aster::SceneAssets lighting(root);
+		Check(!lighting.PrepareEnvironment(scene));
+		auto& environment = scene.AddComponent<Aster::EnvironmentComponent>(other, "Studio.hdr", 2.0f, 0.5f);
+		auto prepared = lighting.PrepareEnvironment(scene);
+		Check(prepared && prepared->Map == lighting.GetEnvironment("Studio.hdr"));
+		Check(prepared->Intensity == 2 && prepared->RotationRadians == 0.5f && lighting.GetAssetCount() == 1);
+		Check(glm::length(prepared->Map->SampleDiffuse({1, 0, 0}) - glm::vec3(4, 2, 1)) < 0.05f);
+		Check(lighting.GetPayloadBytes() >= 16);
+		Reject([&] { assets.GetEnvironment("Studio.hdr"); });
+		environment.AssetPath = "../Studio.hdr";
+		Reject([&] { lighting.PrepareEnvironment(scene); });
+		environment.AssetPath = "Missing.hdr";
+		Reject([&] { lighting.PrepareEnvironment(scene); });
+		environment.AssetPath = "Model.glb";
+		Reject([&] { lighting.PrepareEnvironment(scene); });
+		Check(lighting.GetAssetCount() == 1);
+		environment.AssetPath = "Studio.hdr";
+		auto duplicate = scene.CreateEntity();
+		scene.AddComponent<Aster::EnvironmentComponent>(duplicate, "Studio.hdr", 1.0f, 0.0f);
+		Reject([&] { lighting.PrepareEnvironment(scene); });
+		scene.DestroyEntity(duplicate);
+		Check(lighting.PrepareEnvironment(scene)->Map == prepared->Map);
+		scene.RemoveComponent<Aster::EnvironmentComponent>(other);
+		Check(!lighting.PrepareEnvironment(scene));
 		std::cout << "Scene assets checks passed; scratch: " << root << '\n';
 		return 0;
 	}
