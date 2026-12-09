@@ -120,5 +120,10 @@ Queue saturation/shutdown returns HTTP 503. This is a local
 trusted-agent interface; project paths intentionally grant control of the projects
 opened by that agent. Remote hosting and browser CORS access are not supported.
 
+Transport regression checks hold all four workers at the owner-thread handoff,
+dispatch distinct requests, check response ownership and verify that a failed
+handler does not prevent later requests. This extends coverage; it does not
+establish a cause or fix for the earlier unreproduced transport crash.
+
 Project creation UI, live-endpoint export and frame capture remain pending.
 CLI game export is available through the tools documented in `docs/Export.md`.

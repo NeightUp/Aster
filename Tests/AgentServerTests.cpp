@@ -1,4 +1,5 @@
 #include "Aster/Editor/AgentServer.h"
+#include <array>
 #include <future>
 #include <httplib.h>
 #include <iostream>
@@ -18,14 +19,15 @@ namespace
 		int Status;
 		std::string Body;
 	};
-	Response Send(uint16_t port, httplib::Headers headers, std::string type = "application/json")
+	Response Send(uint16_t port, httplib::Headers headers, std::string type = "application/json",
+				  std::string body = "{\"test\":true}")
 	{
 		httplib::Client client("127.0.0.1", port);
 		client.set_connection_timeout(1);
 		client.set_read_timeout(3);
 		client.set_write_timeout(1);
 		client.set_max_timeout(4000);
-		auto result = client.Post("/v1/command", headers, "{\"test\":true}", type);
+		auto result = client.Post("/v1/command", headers, body, type);
 		if (!result)
 			throw std::runtime_error("Agent transport client failed: " + httplib::to_string(result.error()));
 		return {result->status, result->body};
@@ -39,6 +41,47 @@ namespace
 			if (std::chrono::steady_clock::now() > deadline)
 				throw std::runtime_error("Agent transport test timed out");
 			std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		}
+	}
+
+	void ConcurrentDispatch(const std::string& token, const httplib::Headers& authorized)
+	{
+		Aster::AgentServer server({0, token});
+		const auto port = server.GetPort();
+		const auto owner = std::this_thread::get_id();
+		for (int round = 0; round < 2; ++round)
+		{
+			std::array<std::future<Response>, 4> requests;
+			for (size_t index = 0; index < requests.size(); ++index)
+				requests[index] = std::async(
+					std::launch::async, [&, index]
+					{ return Send(port, authorized, "application/json", nlohmann::json{{"sequence", index}}.dump()); });
+			// Hold every worker at its owner-thread handoff before dispatch starts.
+			Wait([&] { return server.GetPendingRequestCount() == requests.size(); });
+			std::array<bool, 4> seen{};
+			for (size_t index = 0; index < requests.size(); ++index)
+				Check(server.PumpOne(
+					[&](std::string_view body)
+					{
+						Check(std::this_thread::get_id() == owner);
+						const auto sequence = nlohmann::json::parse(body).at("sequence").get<size_t>();
+						Check(sequence < seen.size() && !seen[sequence]);
+						seen[sequence] = true;
+						if (round == 0 && sequence == 2)
+							throw std::runtime_error("Intentional command failure");
+						return std::string(body);
+					}));
+			for (size_t index = 0; index < requests.size(); ++index)
+			{
+				const auto response = requests[index].get();
+				const auto body = nlohmann::json::parse(response.Body);
+				Check(seen[index]);
+				if (round == 0 && index == 2)
+					Check(response.Status == 500 && body.at("error").at("code") == "internal_error");
+				else
+					Check(response.Status == 200 && body.at("sequence") == index);
+			}
+			Check(server.GetPendingRequestCount() == 0);
 		}
 	}
 }
@@ -103,6 +146,8 @@ int main()
 									  });
 		Check(wrongThread.get());
 		std::cerr << "Transport stage: dispatch complete\n";
+		ConcurrentDispatch(token, authorized);
+		std::cerr << "Transport stage: concurrent dispatch and failure recovery complete\n";
 		{
 			Aster::AgentServer expiring({0, token, std::chrono::milliseconds(100)});
 			const auto expired = Send(expiring.GetPort(), authorized);

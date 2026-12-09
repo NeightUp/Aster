@@ -1,5 +1,36 @@
 # Validation record
 
+## Camera lifecycle and concurrent transport coverage — 2026-12-09
+
+The previous runtime reproduced a camera-lifecycle defect on the GTX 1660 SUPER:
+Lua removed the active Camera during the first update and startup failed with
+"Entity does not have this component". Runtime now resolves owned camera-value
+snapshots after gameplay changes and for the audio listener. Headless checks
+cover creation ordering, removal, fallback, identity transforms and snapshot
+lifetime. The validation game removes/restores its camera across two ticks.
+Debug and Release configure/build and all 71 tests passed with that regression,
+including direct and exported-game GPU startup. Formatting/review/whitespace
+checks passed; the camera change's cross-platform CI result remains pending.
+
+Transport coverage now queues distinct requests on all four workers before owner
+dispatch, verifies response ownership and checks recovery after one handler
+throws. The earlier one-off transport crash remains unresolved; this is coverage
+work, not a claimed fix. Local Debug and Release configure/build and all 71 tests
+passed. Formatting, complete diff review and whitespace checks passed.
+
+The 6d6415e Linux job's retained timeout output shows the executable's directly
+linked libraries resolved, Vulkan loader 1.3 queried successfully, and no entry into game main
+after starting xvfb-run. Its launcher was PID 1, which prevents Xvfb's parent
+readiness signal. The ecf6854 runner uses Docker --init, rejects accidental PID 1
+and retains display errors. Both local 71-test suites passed before that commit;
+the clean-container result remains pending.
+
+The macOS graphics job for 764e2b4 passed renderer readback, SSAO, editor smoke,
+gizmos, window input, live controls and exported-game presentation through
+MoltenVK on Apple's Paravirtual device. Its checked archive was uploaded with
+seven-day retention. This establishes the exercised hosted virtual-GPU paths,
+not a physical-device compatibility survey or signed release.
+
 ## Clean-runtime timeout diagnostics — 2026-12-09
 
 The first clean Ubuntu image built successfully, including its no-build-tools

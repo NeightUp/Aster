@@ -4,12 +4,13 @@ Aster is a C++20 3D game engine project targeting Windows, macOS, and Ubuntu 24+
 The current implementation provides a tested scene/entity core, persistent
 projects, an agent-controllable standalone editor, and a GLFW/NVRHI Vulkan
 renderer with glTF material maps, HDR tone mapping and diffuse/specular environment
-lighting and an HDR sky. Shadows, SSAO, simulation and game export remain under
-development; see `docs/Architecture.md` and `docs/Validation.md`.
+lighting and an HDR sky, filtered shadow maps, SSAO, Jolt physics, Lua gameplay,
+miniaudio and runtime-only game export. See `docs/Architecture.md` and
+`docs/Validation.md` for delivered features, platform evidence and remaining limits.
 
 ## Build and test
 
-With CMake 3.25+, Ninja, a C++20 compiler, and Python 3 on PATH:
+With CMake 3.25+, Ninja, a C++20 compiler, and Python 3.9+ on PATH:
 
 ```sh
 cmake --preset debug
@@ -40,7 +41,8 @@ compiler: use a fresh directory when switching toolchains.
 Dependencies are fetched at their pinned Git commits on first configure. Graphics
 builds require the platform development libraries used by GLFW; on Ubuntu install
 the X11/Wayland development packages listed in `.github/workflows/ci.yml`. A
-Vulkan-capable driver is needed to run graphics, and macOS requires MoltenVK.
+Vulkan-capable driver is needed to run graphics. macOS builds fetch and bundle
+the pinned MoltenVK provider automatically; see [game export](docs/Export.md).
 For a CPU-only build use `-DASTER_BUILD_GRAPHICS=OFF`, or `Build.ps1 -Headless`.
 
 Run `build/debug/AsterSceneCheck` (`.exe` on Windows) to exercise the scene core.
@@ -92,7 +94,7 @@ in entity creation order, or fits a default inspection camera when none exists.
 Scenes with rigid bodies simulate at 60 Hz; the falling-spheres example shares
 the material gallery assets. Lua lifecycle callbacks drive the scripted bouncing
 spheres; see `docs/Physics.md` and `docs/Scripting.md` for API coverage and limits.
-Packaged export remains pending. Add `--require-validation` to
+Exported games find adjacent content and start without scene arguments. Add `--require-validation` to
 require Khronos validation layers. NVRHI validation is always on. For LLVM-MinGW,
 put `.tools/llvm-mingw-20261202-ucrt-x86_64/bin` on the current process PATH before
 launching an executable directly. `Build.ps1 -GpuTests` registers GPU readback,
@@ -101,7 +103,8 @@ desktop session. Agent transport tests also require loopback networking. GPU tes
 are otherwise excluded from CPU suites.
 GLSL shaders compile to embedded SPIR-V using the pinned, source-built glslang
 tool; Python is needed for its build-time generated headers. CPU-only builds do
-not require that tool or Python. No compiled shader binaries are committed.
+not require the shader tool. Python 3.9+ is required for export-integrity tests
+even in a headless build. No compiled shader binaries are committed.
 
 ## Scene example
 
