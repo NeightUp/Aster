@@ -121,7 +121,7 @@ glTF node transforms apply to whole-model previews, not to this mesh reference.
 Pinned MikkTSpace generates missing normal-map tangents, splits mirrored UV
 seams, and preserves the glTF flat-normal/tangent rules within geometry budgets.
 Material-map sampling and the HDR/display pass are implemented. Diffuse IBL is
-available; specular IBL, sky rendering, shadows and SSAO remain pending.
+available along with split-sum specular IBL. Sky rendering, shadows and SSAO remain pending.
 See `docs/Assets.md`.
 
 `EnvironmentMap` owns HDR radiance, samples lat-long images and prepares diffuse
@@ -129,8 +129,9 @@ SH coefficients with exact spherical-texel integration. `EnvironmentComponent`
 selects one root-confined HDR asset, intensity and rotation per scene, with codecs,
 inspector authoring and shared agent/history support. The viewport evaluates the
 diffuse coefficients on the GPU; see `docs/EnvironmentLighting.md`.
-CPU GGX cubemap prefiltering and correlated-Smith split-sum BRDF integration are
-available for the next specular GPU pass; they are not connected to rendering yet.
+GGX cubemap prefiltering and correlated-Smith split-sum BRDF integration feed
+shared linear GPU environment textures. Material shading samples them by
+reflection direction and roughness before the HDR display pass.
 
 ## Scene contracts
 

@@ -66,13 +66,14 @@ namespace Aster
 		if (work > MaxWork)
 			throw std::invalid_argument("Environment prefilter work budget exceeded");
 		std::vector<EnvironmentCubeLevel> result(levels);
+		const bool constant = source.GetRadiance().Width == 1 && source.GetRadiance().Height == 1;
 		uint32_t size = edge;
 		for (uint32_t level = 0; level < levels; ++level, size /= 2)
 		{
 			double roughness = static_cast<double>(level) / (levels - 1);
 			std::vector<glm::dvec3> halfVectors;
 			halfVectors.reserve(samples);
-			if (level)
+			if (level && !constant)
 				for (uint32_t sample = 0; sample < samples; ++sample)
 					halfVectors.push_back(HalfVector(sample, samples, roughness));
 			for (uint32_t face = 0; face < 6; ++face)
@@ -86,7 +87,7 @@ namespace Aster
 							face, {(static_cast<float>(x) + 0.5f) / static_cast<float>(size),
 								   (static_cast<float>(y) + 0.5f) / static_cast<float>(size)}));
 						glm::dvec3 color(0);
-						if (!level)
+						if (!level || constant)
 							color = source.SampleRadiance(glm::vec3(normal));
 						else
 						{

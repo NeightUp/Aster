@@ -13,11 +13,14 @@ layout(set = 0, binding = 3) uniform texture2D u_MetallicRoughness;
 layout(set = 0, binding = 4) uniform texture2D u_Normal;
 layout(set = 0, binding = 5) uniform texture2D u_Occlusion;
 layout(set = 0, binding = 6) uniform texture2D u_Emissive;
-layout(set = 0, binding = 7) uniform sampler u_BaseSampler;
-layout(set = 0, binding = 8) uniform sampler u_MetallicSampler;
-layout(set = 0, binding = 9) uniform sampler u_NormalSampler;
-layout(set = 0, binding = 10) uniform sampler u_OcclusionSampler;
-layout(set = 0, binding = 11) uniform sampler u_EmissiveSampler;
+layout(set = 0, binding = 7) uniform textureCube u_Environment;
+layout(set = 0, binding = 8) uniform texture2D u_BRDF;
+layout(set = 0, binding = 9) uniform sampler u_BaseSampler;
+layout(set = 0, binding = 10) uniform sampler u_MetallicSampler;
+layout(set = 0, binding = 11) uniform sampler u_NormalSampler;
+layout(set = 0, binding = 12) uniform sampler u_OcclusionSampler;
+layout(set = 0, binding = 13) uniform sampler u_EmissiveSampler;
+layout(set = 0, binding = 14) uniform sampler u_EnvironmentSampler;
 layout(location = 0) out vec4 o_Color;
 
 const float PI = 3.141592653589793;
@@ -31,10 +34,15 @@ vec2 materialUV(int index)
     return mat2(c, s, -s, c) * uv + transform.xy;
 }
 
-vec3 diffuseEnvironment(vec3 normal)
+vec3 environmentDirection(vec3 direction)
 {
     float s = u_Frame.Environment.z, c = u_Frame.Environment.w;
-    vec3 n = vec3(c * normal.x - s * normal.z, normal.y, s * normal.x + c * normal.z);
+    return vec3(c * direction.x - s * direction.z, direction.y, s * direction.x + c * direction.z);
+}
+
+vec3 diffuseEnvironment(vec3 normal)
+{
+    vec3 n = environmentDirection(normal);
     float basis[9] = float[9](0.2820947918, 0.4886025119*n.y, 0.4886025119*n.z, 0.4886025119*n.x,
         1.0925484306*n.x*n.y, 1.0925484306*n.y*n.z, 0.3153915653*(3.0*n.z*n.z-1.0),
         1.0925484306*n.x*n.z, 0.5462742153*(n.x*n.x-n.y*n.y));
@@ -100,6 +108,14 @@ void main()
     {
         vec3 environmentFresnel = f0 + (1.0 - f0) * pow(1.0 - nv, 5.0);
         ambient = (1.0 - environmentFresnel) * base.rgb * (1.0 - metallic) * diffuseEnvironment(n);
+        if (u_Frame.Specular.x > 0.5)
+        {
+            vec3 reflected = environmentDirection(reflect(-v, n));
+            vec3 filtered = textureLod(samplerCube(u_Environment, u_EnvironmentSampler), reflected,
+                roughness * u_Frame.Specular.y).rgb;
+            vec2 integral = texture(sampler2D(u_BRDF, u_EnvironmentSampler), vec2(nv, roughness)).rg;
+            ambient += filtered * (f0 * integral.x + integral.y) * u_Frame.Environment.y;
+        }
     }
     vec3 radiance = (diffuse + specular) * u_Frame.LightColor.rgb * nl + occlusion * ambient + emission;
     o_Color = vec4(clamp(radiance, vec3(0), vec3(65504)), base.a);

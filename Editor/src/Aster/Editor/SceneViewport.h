@@ -1,6 +1,7 @@
 #pragma once
 #include "Aster/Assets/SceneAssets.h"
 #include "Aster/Editor/GuiRenderer.h"
+#include "Aster/Renderer/EnvironmentTextures.h"
 #include "Aster/Renderer/MeshPreview.h"
 #include "Aster/Renderer/ToneMapper.h"
 
@@ -29,6 +30,7 @@ namespace Aster
 		{
 			m_Meshes.clear();
 			m_Models.clear();
+			m_Environments.clear();
 			m_Assets.reset();
 			m_Root.clear();
 		}
@@ -55,6 +57,8 @@ namespace Aster
 		std::unique_ptr<SceneAssets> m_Assets;
 		std::vector<SceneMesh> m_Meshes;
 		std::map<const ModelAsset*, std::unique_ptr<MeshPreview>> m_Models;
+		std::map<std::shared_ptr<const EnvironmentMap>, std::shared_ptr<EnvironmentTextures>> m_Environments;
+		nvrhi::TextureHandle m_EnvironmentBRDF;
 		nvrhi::TextureHandle m_Color, m_HDR, m_Depth;
 		nvrhi::FramebufferHandle m_Framebuffer, m_DisplayFramebuffer;
 		ImTextureRef m_Image;

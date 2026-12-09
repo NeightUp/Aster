@@ -11,6 +11,7 @@
 
 namespace Aster
 {
+	class EnvironmentTextures;
 
 	// Linear HDR material pass for asset previews and explicit scene mesh instances.
 	// Draw targets RGBA16F; apply ToneMapper once after all scene meshes.
@@ -24,8 +25,10 @@ namespace Aster
 			glm::mat4 World{1};
 		};
 		MeshPreview(nvrhi::IDevice* device, const ModelAsset& model, bool useAssetHierarchy = true);
-		// Copies diffuse lighting coefficients; source lifetime need not span Draw.
-		void SetEnvironment(const EnvironmentMap* environment, float intensity = 1, float rotation = 0);
+		// Copies diffuse coefficients and retains optional specular textures. Source
+		// owners need not span Draw. Null textures select diffuse-only lighting.
+		void SetEnvironment(const EnvironmentMap* environment, float intensity = 1, float rotation = 0,
+							const EnvironmentTextures* textures = nullptr);
 		void Draw(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer, const glm::mat4& viewProjection,
 				  glm::vec3 cameraPosition = {0, 0, 5});
 		void DrawMesh(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer, size_t meshIndex,
@@ -59,6 +62,8 @@ namespace Aster
 		nvrhi::BindingLayoutHandle m_BindingLayout;
 		nvrhi::BufferHandle m_FrameConstants;
 		glm::vec4 m_Environment{0, 1, 0, 1};
+		glm::vec4 m_SpecularInfo{0};
+		nvrhi::TextureHandle m_BlackEnvironment, m_Specular, m_BRDF;
 		std::array<glm::vec4, 9> m_Diffuse{};
 		std::vector<nvrhi::TextureHandle> m_Textures;
 		std::vector<nvrhi::SamplerHandle> m_Samplers;

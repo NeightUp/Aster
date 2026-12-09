@@ -1,5 +1,18 @@
 # Validation record
 
+## Specular scene environment lighting — 2026-12-08
+
+Windows Debug and Release pass 42/42 CTest entries. GPU checks cover metallic
+reflection through all six cube directions, filtered roughness mip selection, opposite environment rotations,
+smooth and fully rough BRDF responses, ambient occlusion, environment removal,
+unlit materials and source-owner expiry after binding. Existing material/HDR,
+CPU asset, gizmo and live editor checks pass. The cube and BRDF table are shared
+within the scene viewport and update through the existing environment component.
+Synchronous bounded preprocessing and finite RGBA16F uploads are documented.
+Sky rendering, shadows, SSAO, simulation and export remain unfinished. MSVC CI
+revalidation of header fix `b0bd094` is pending; local Khronos/macOS GPU/Unix
+sanitizer limitations remain.
+
 ## Specular environment preparation — 2026-12-08
 
 MSVC CI exposed a missing explicit `<string>` include in the environment test;

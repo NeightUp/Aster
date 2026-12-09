@@ -24,12 +24,27 @@ namespace Aster
 		{
 			auto assets = std::make_unique<SceneAssets>(canonical);
 			m_Models.clear();
+			m_Environments.clear();
 			m_Meshes.clear();
 			m_Assets = std::move(assets);
 			m_Root = canonical;
 		}
 		auto meshes = m_Assets->Prepare(scene);
 		auto environment = m_Assets->PrepareEnvironment(scene);
+		std::shared_ptr<EnvironmentTextures> textures;
+		if (environment)
+		{
+			if (!m_EnvironmentBRDF)
+				m_EnvironmentBRDF = EnvironmentTextures::CreateBRDF(m_Device);
+			auto found = m_Environments.find(environment->Map);
+			if (found == m_Environments.end())
+				found =
+					m_Environments
+						.emplace(environment->Map,
+								 std::make_shared<EnvironmentTextures>(m_Device, *environment->Map, m_EnvironmentBRDF))
+						.first;
+			textures = found->second;
+		}
 		for (const auto& mesh : meshes)
 			if (!m_Models.contains(mesh.Model.get()))
 				m_Models.emplace(mesh.Model.get(), std::make_unique<MeshPreview>(m_Device, *mesh.Model, false));
@@ -38,7 +53,7 @@ namespace Aster
 			(void)model;
 			preview->SetEnvironment(environment ? environment->Map.get() : nullptr,
 									environment ? environment->Intensity : 1,
-									environment ? environment->RotationRadians : 0);
+									environment ? environment->RotationRadians : 0, textures.get());
 		}
 		const bool first = m_Meshes.empty() && !meshes.empty();
 		m_Meshes = std::move(meshes);

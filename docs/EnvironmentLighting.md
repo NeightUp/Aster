@@ -2,7 +2,7 @@
 
 `EnvironmentMap` owns decoded linear HDR radiance and prepares nine real spherical
 harmonic coefficients for diffuse lighting. Scene authoring and GPU diffuse
-lighting are implemented; sky rendering and GGX specular prefiltering remain
+lighting and split-sum specular IBL are implemented; sky rendering remains
 pending. Decode Radiance HDR bytes with `ImageDecoder::DecodeHDR`, then pass the
 owned pixels to its constructor. No image flip or gamma conversion is performed.
 
@@ -25,6 +25,14 @@ light by material occlusion. Unlit materials ignore lighting. Without an
 environment, the existing simple ambient term remains. Rendering copies the SH
 coefficients, so the source owner need not survive the draw. GPU coefficients
 are bounded to magnitude 1e30 to retain arithmetic headroom at intensity 10000.
+`EnvironmentTextures` uploads the prefiltered cubemap and BRDF table as linear
+RGBA16F, bounding uploaded channels to [0,65504]. The viewport shares one table
+per graphics context and one cube per source asset; intensity/rotation edits
+reuse those textures. Removing/reloading the environment updates material bindings
+with retained resource ownership. Occlusion affects diffuse and specular IBL;
+unlit materials ignore both. Preprocessing is synchronous and bounded; cache
+reload can pause interaction while baking. Production asset preprocessing and
+asynchronous loading remain future work.
 The runtime's whole-model preview does not yet load scene environments.
 
 Diffuse preparation integrates each SH polynomial over the complete spherical
@@ -54,8 +62,8 @@ energy. Finite sample counts approximate concentrated/high-frequency lights.
 
 `IntegrateEnvironmentBRDF` computes the split-sum scale/bias with correlated
 Smith visibility; `BuildEnvironmentBRDF` tabulates it with NdotV along X and
-roughness along Y. The representation is F0 * scale + bias. These CPU APIs are
-preparation for the specular GPU pass, not yet a specular rendering claim. The
+roughness along Y. The representation is F0 * scale + bias. The material pass
+samples the cubemap at roughness-scaled LOD and applies the table in linear HDR. The
 method follows the [Khronos IBL sampler's GGX filtering and integration
 model](https://github.com/KhronosGroup/glTF-IBL-Sampler).
 

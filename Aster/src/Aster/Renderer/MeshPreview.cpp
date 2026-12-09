@@ -1,6 +1,7 @@
 #include "Aster/Renderer/MeshPreview.h"
 #include "Aster/Assets/ImageMipChain.h"
 #include "Aster/Renderer/CommandRecording.h"
+#include "Aster/Renderer/EnvironmentTextures.h"
 #include "Aster/Scene/CameraComponent.h"
 
 #include <AsterMeshFragmentShader.h>
@@ -39,11 +40,12 @@ namespace Aster
 			glm::vec4 LightDirection{0.35f, 0.75f, 1.0f, 0};
 			glm::vec4 LightColor{3, 3, 3, 0};
 			glm::vec4 Environment{0, 1, 0, 1};
+			glm::vec4 Specular{0};
 			std::array<glm::vec4, 9> Diffuse{};
 		};
 		static_assert(sizeof(DrawConstants) == 64);
 		static_assert(sizeof(MaterialConstants) == 224);
-		static_assert(sizeof(FrameConstants) == 272);
+		static_assert(sizeof(FrameConstants) == 288);
 		static_assert(std::is_standard_layout_v<MeshVertex>);
 	}
 
@@ -79,7 +81,7 @@ namespace Aster
 											.setBindingOffsets(nvrhi::VulkanBindingOffsets()
 																   .setConstantBufferOffset(0)
 																   .setShaderResourceOffset(2)
-																   .setSamplerOffset(7))
+																   .setSamplerOffset(9))
 											.addItem(nvrhi::BindingLayoutItem::PushConstants(2, sizeof(DrawConstants)))
 											.addItem(nvrhi::BindingLayoutItem::VolatileConstantBuffer(0))
 											.addItem(nvrhi::BindingLayoutItem::ConstantBuffer(1))
@@ -88,11 +90,14 @@ namespace Aster
 											.addItem(nvrhi::BindingLayoutItem::Texture_SRV(2))
 											.addItem(nvrhi::BindingLayoutItem::Texture_SRV(3))
 											.addItem(nvrhi::BindingLayoutItem::Texture_SRV(4))
+											.addItem(nvrhi::BindingLayoutItem::Texture_SRV(5))
+											.addItem(nvrhi::BindingLayoutItem::Texture_SRV(6))
 											.addItem(nvrhi::BindingLayoutItem::Sampler(0))
 											.addItem(nvrhi::BindingLayoutItem::Sampler(1))
 											.addItem(nvrhi::BindingLayoutItem::Sampler(2))
 											.addItem(nvrhi::BindingLayoutItem::Sampler(3))
-											.addItem(nvrhi::BindingLayoutItem::Sampler(4)));
+											.addItem(nvrhi::BindingLayoutItem::Sampler(4))
+											.addItem(nvrhi::BindingLayoutItem::Sampler(5)));
 		if (!m_VertexShader || !m_FragmentShader || !m_InputLayout || !m_BindingLayout)
 			throw std::runtime_error("Mesh preview shader/layout creation failed");
 		m_FrameConstants = device->createBuffer(nvrhi::BufferDesc()
@@ -140,6 +145,22 @@ namespace Aster
 			return m_Textures.size() - 1;
 		};
 		uploadImage(ImagePixels{1, 1, {255, 255, 255, 255}}, ImageColorSpace::Linear);
+		m_BlackEnvironment =
+			device->createTexture(nvrhi::TextureDesc()
+									  .setWidth(1)
+									  .setHeight(1)
+									  .setDimension(nvrhi::TextureDimension::TextureCube)
+									  .setArraySize(6)
+									  .setFormat(nvrhi::Format::RGBA16_FLOAT)
+									  .setDebugName("Aster black environment fallback")
+									  .enableAutomaticStateTracking(nvrhi::ResourceStates::ShaderResource));
+		if (!m_BlackEnvironment)
+			throw std::runtime_error("Environment fallback allocation failed");
+		const uint16_t black[4]{0, 0, 0, 0x3c00};
+		for (uint32_t face = 0; face < 6; ++face)
+			commands->writeTexture(m_BlackEnvironment, face, 0, black, sizeof(black));
+		m_Specular = m_BlackEnvironment;
+		m_BRDF = m_Textures[0];
 		std::map<std::pair<size_t, ImageColorSpace>, size_t> imageCache;
 		m_Samplers.push_back(device->createSampler(nvrhi::SamplerDesc()));
 		auto address = [](int mode)
@@ -270,6 +291,9 @@ namespace Aster
 						nvrhi::BindingSetItem::Sampler(static_cast<uint32_t>(map), m_Samplers[samplerIndex]));
 				}
 				commands->writeBuffer(primitive.Constants, &constants, sizeof(constants));
+				bindings.addItem(nvrhi::BindingSetItem::Texture_SRV(5, m_Specular))
+					.addItem(nvrhi::BindingSetItem::Texture_SRV(6, m_BRDF))
+					.addItem(nvrhi::BindingSetItem::Sampler(5, m_Samplers[0]));
 				primitive.Bindings = device->createBindingSet(bindings, m_BindingLayout);
 				if (!primitive.Bindings)
 					throw std::runtime_error("Preview material binding creation failed");
@@ -368,9 +392,11 @@ namespace Aster
 			throw std::runtime_error("Mesh upload did not complete");
 	}
 
-	void MeshPreview::SetEnvironment(const EnvironmentMap* environment, float intensity, float rotation)
+	void MeshPreview::SetEnvironment(const EnvironmentMap* environment, float intensity, float rotation,
+									 const EnvironmentTextures* textures)
 	{
-		if (!std::isfinite(intensity) || intensity < 0 || intensity > 10000 || !std::isfinite(rotation))
+		if (!std::isfinite(intensity) || intensity < 0 || intensity > 10000 || !std::isfinite(rotation) ||
+			(textures && !environment))
 			throw std::invalid_argument("Invalid preview environment intensity or rotation");
 		std::array<glm::vec4, 9> diffuse{};
 		if (environment)
@@ -383,6 +409,35 @@ namespace Aster
 				diffuse[index] = {coefficient, 0};
 			}
 		double angle = std::remainder(static_cast<double>(rotation), 6.283185307179586);
+		nvrhi::TextureHandle cube = textures ? nvrhi::TextureHandle(textures->GetSpecular()) : m_BlackEnvironment;
+		nvrhi::TextureHandle brdf = textures ? nvrhi::TextureHandle(textures->GetBRDF()) : m_Textures[0];
+		if (m_Specular != cube || m_BRDF != brdf)
+		{
+			std::vector<nvrhi::BindingSetHandle> replacements;
+			replacements.reserve(m_Primitives.size());
+			for (const auto& primitive : m_Primitives)
+			{
+				auto bindings = *primitive.Bindings->getDesc();
+				for (auto& binding : bindings.bindings)
+					if (binding.type == nvrhi::ResourceType::Texture_SRV)
+					{
+						if (binding.slot == 5)
+							binding = nvrhi::BindingSetItem::Texture_SRV(5, cube);
+						if (binding.slot == 6)
+							binding = nvrhi::BindingSetItem::Texture_SRV(6, brdf);
+					}
+				auto replacement = m_Device->createBindingSet(bindings, m_BindingLayout);
+				if (!replacement)
+					throw std::runtime_error("Environment material binding creation failed");
+				replacements.push_back(std::move(replacement));
+			}
+			for (size_t index = 0; index < m_Primitives.size(); ++index)
+				m_Primitives[index].Bindings = std::move(replacements[index]);
+			m_Specular = std::move(cube);
+			m_BRDF = std::move(brdf);
+		}
+		m_SpecularInfo = {textures ? 1.0f : 0.0f, textures ? static_cast<float>(textures->GetMipLevels() - 1) : 0, 0,
+						  0};
 		m_Environment = {environment ? 1.0f : 0.0f, intensity, static_cast<float>(std::sin(angle)),
 						 static_cast<float>(std::cos(angle))};
 		m_Diffuse = diffuse;
@@ -460,6 +515,7 @@ namespace Aster
 			frame.ViewProjection[column][1] *= -1;
 		frame.CameraPosition = glm::vec4(cameraPosition, 1);
 		frame.Environment = m_Environment;
+		frame.Specular = m_SpecularInfo;
 		frame.Diffuse = m_Diffuse;
 		commands->writeBuffer(m_FrameConstants, &frame, sizeof(frame));
 		const auto& info = framebuffer->getFramebufferInfo();

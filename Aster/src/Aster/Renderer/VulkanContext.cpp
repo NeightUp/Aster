@@ -1,6 +1,7 @@
 #include "Aster/Renderer/VulkanContext.h"
 #include "Aster/Platform/Window.h"
 #include "Aster/Renderer/CommandRecording.h"
+#include "Aster/Renderer/EnvironmentTextures.h"
 #include "Aster/Renderer/MeshPreview.h"
 #include "Aster/Renderer/ToneMapper.h"
 
@@ -52,7 +53,19 @@ namespace Aster
 			DiffuseRotatedBright,
 			DiffuseRotatedDark,
 			DiffuseOccluded,
-			DiffuseUnlit
+			DiffuseUnlit,
+			SpecularSmooth,
+			SpecularRough,
+			SpecularRotatedBright,
+			SpecularRotatedDark,
+			SpecularOccluded,
+			SpecularReset,
+			SpecularUnlit,
+			SpecularNorth,
+			SpecularSouth,
+			SpecularPositiveZ,
+			SpecularNegativeZ,
+			SpecularRoughDirectional
 		};
 
 		struct ContextLease
@@ -272,6 +285,7 @@ namespace Aster
 				}
 			}
 			m_Preview.reset();
+			m_EnvironmentBRDF = nullptr;
 			m_ToneMapper.reset();
 			m_HDRFramebuffer = nullptr;
 			m_HDR = nullptr;
@@ -504,14 +518,37 @@ namespace Aster
 			VerifyMesh(MeshVerification::Masked);
 			VerifyMesh(MeshVerification::Mirrored);
 			VerifyMesh(MeshVerification::SceneInstance);
-			for (auto mode :
-				 {MeshVerification::RoughnessMap, MeshVerification::MetallicMap, MeshVerification::NormalY,
-				  MeshVerification::NormalNegativeY, MeshVerification::NormalX, MeshVerification::NormalMirroredX,
-				  MeshVerification::NormalMirroredY, MeshVerification::NormalScaleZero, MeshVerification::OcclusionMap,
-				  MeshVerification::OcclusionDirect, MeshVerification::EmissiveMap, MeshVerification::SharedColorData,
-				  MeshVerification::HDREmission, MeshVerification::DiffuseConstant, MeshVerification::DiffuseZero,
-				  MeshVerification::DiffuseRotatedBright, MeshVerification::DiffuseRotatedDark,
-				  MeshVerification::DiffuseOccluded, MeshVerification::DiffuseUnlit})
+			for (auto mode : {MeshVerification::RoughnessMap,
+							  MeshVerification::MetallicMap,
+							  MeshVerification::NormalY,
+							  MeshVerification::NormalNegativeY,
+							  MeshVerification::NormalX,
+							  MeshVerification::NormalMirroredX,
+							  MeshVerification::NormalMirroredY,
+							  MeshVerification::NormalScaleZero,
+							  MeshVerification::OcclusionMap,
+							  MeshVerification::OcclusionDirect,
+							  MeshVerification::EmissiveMap,
+							  MeshVerification::SharedColorData,
+							  MeshVerification::HDREmission,
+							  MeshVerification::DiffuseConstant,
+							  MeshVerification::DiffuseZero,
+							  MeshVerification::DiffuseRotatedBright,
+							  MeshVerification::DiffuseRotatedDark,
+							  MeshVerification::DiffuseOccluded,
+							  MeshVerification::DiffuseUnlit,
+							  MeshVerification::SpecularSmooth,
+							  MeshVerification::SpecularRough,
+							  MeshVerification::SpecularRotatedBright,
+							  MeshVerification::SpecularRotatedDark,
+							  MeshVerification::SpecularOccluded,
+							  MeshVerification::SpecularReset,
+							  MeshVerification::SpecularUnlit,
+							  MeshVerification::SpecularNorth,
+							  MeshVerification::SpecularSouth,
+							  MeshVerification::SpecularPositiveZ,
+							  MeshVerification::SpecularNegativeZ,
+							  MeshVerification::SpecularRoughDirectional})
 				VerifyMesh(mode);
 			if (Errors != 0)
 				throw std::runtime_error("GPU validation reported errors");
@@ -648,7 +685,7 @@ namespace Aster
 						vertex.Normal = {0, 0, -1};
 					expectedMap = {252, 0, 0};
 				}
-				else if (mode >= MeshVerification::DiffuseConstant)
+				else if (mode >= MeshVerification::DiffuseConstant && mode <= MeshVerification::DiffuseUnlit)
 				{
 					expectedMap = {236, 25, 25};
 					if (mode == MeshVerification::DiffuseZero || mode == MeshVerification::DiffuseRotatedDark)
@@ -665,6 +702,43 @@ namespace Aster
 						material.Unlit = true;
 						expectedMap = {232, 0, 0};
 					}
+				}
+				else if (mode >= MeshVerification::SpecularSmooth)
+				{
+					material.Metallic = 1;
+					material.Roughness =
+						mode == MeshVerification::SpecularRough || mode == MeshVerification::SpecularRoughDirectional
+							? 1.0f
+							: 0.04f;
+					material.Emissive = {0.03f, 0, 0};
+					expectedMap = {232, 0, 0};
+					if (mode == MeshVerification::SpecularRough)
+						expectedMap = {210, 0, 0};
+					if (mode == MeshVerification::SpecularRoughDirectional)
+						// The final -X mip is about 0.100305 radiance. Sampling
+						// the sharp level instead would produce about code 159.
+						expectedMap = {169, 0, 0};
+					if (mode == MeshVerification::SpecularRotatedBright || mode == MeshVerification::SpecularNorth ||
+						mode == MeshVerification::SpecularNegativeZ)
+						expectedMap = {245, 0, 0};
+					if (mode == MeshVerification::SpecularRotatedDark || mode == MeshVerification::SpecularOccluded ||
+						mode == MeshVerification::SpecularReset || mode == MeshVerification::SpecularSouth ||
+						mode == MeshVerification::SpecularPositiveZ)
+						expectedMap = {38, 0, 0};
+					if (mode == MeshVerification::SpecularOccluded)
+					{
+						material.OcclusionTexture = MaterialTexture{1};
+						model.Images[1].Pixels.RGBA[0] = 0;
+					}
+					if (mode == MeshVerification::SpecularUnlit)
+						material.Unlit = true;
+					if (mode == MeshVerification::SpecularNorth || mode == MeshVerification::SpecularSouth)
+						for (auto& vertex : primitive.Vertices)
+							vertex.Normal =
+								glm::normalize(glm::vec3(0, mode == MeshVerification::SpecularNorth ? 1.0f : -1.0f, 1));
+					if (mode == MeshVerification::SpecularNegativeZ)
+						for (auto& vertex : primitive.Vertices)
+							vertex.Normal = {0, 0, -1};
 				}
 			}
 			model.Meshes.emplace_back().Primitives.push_back(primitive);
@@ -684,7 +758,7 @@ namespace Aster
 				model.SceneRoots = {0};
 			}
 			MeshPreview preview(m_RHI, model);
-			if (mode >= MeshVerification::DiffuseConstant)
+			if (mode >= MeshVerification::DiffuseConstant && mode <= MeshVerification::DiffuseUnlit)
 			{
 				HDRPixels radiance{4, 2, std::vector<float>(32, 0)};
 				for (size_t pixel = 0; pixel < 8; ++pixel)
@@ -700,6 +774,30 @@ namespace Aster
 				EnvironmentMap environment(std::move(radiance));
 				preview.SetEnvironment(&environment, intensity, rotation);
 				// The source owner expires here; rendering uses the copied coefficients.
+			}
+			if (mode >= MeshVerification::SpecularSmooth)
+			{
+				if (!m_EnvironmentBRDF)
+					m_EnvironmentBRDF = EnvironmentTextures::CreateBRDF(m_RHI);
+				HDRPixels radiance{1, 1, {1, 1, 1, 1}};
+				float rotation = 0;
+				if (mode == MeshVerification::SpecularRotatedBright || mode == MeshVerification::SpecularRotatedDark ||
+					mode == MeshVerification::SpecularRoughDirectional)
+				{
+					radiance = {4, 2, std::vector<float>(32, 0)};
+					for (size_t pixel = 0; pixel < 8; ++pixel)
+						radiance.RGBA[pixel * 4] = pixel % 4 == 1 || pixel % 4 == 2 ? 2.0f : 0.0f;
+					rotation = mode == MeshVerification::SpecularRotatedBright ? -1.57079632679f : 1.57079632679f;
+				}
+				if (mode == MeshVerification::SpecularNorth || mode == MeshVerification::SpecularSouth)
+					radiance = {1, 2, {2, 0, 0, 1, 0, 0, 0, 1}};
+				if (mode == MeshVerification::SpecularPositiveZ || mode == MeshVerification::SpecularNegativeZ)
+					radiance = {4, 1, {2, 0, 0, 1, 2, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1}};
+				EnvironmentMap environment(std::move(radiance));
+				EnvironmentTextures textures(m_RHI, environment, m_EnvironmentBRDF);
+				preview.SetEnvironment(&environment, 1, rotation, &textures);
+				if (mode == MeshVerification::SpecularReset)
+					preview.SetEnvironment(nullptr);
 			}
 			nvrhi::TextureDesc desc;
 			desc.setWidth(64)
@@ -743,7 +841,8 @@ namespace Aster
 				preview.DrawMeshes(commands, sceneFramebuffer, instances, projection, {0, 0, 5});
 			}
 			else
-				preview.Draw(commands, sceneFramebuffer, projection);
+				preview.Draw(commands, sceneFramebuffer, projection,
+							 mode == MeshVerification::SpecularNegativeZ ? glm::vec3(0, 0, -5) : glm::vec3(0, 0, 5));
 			toneMapper.Draw(commands, hdr, framebuffer);
 			if (hdrStaging)
 				commands->copyTexture(hdrStaging, {}, hdr, {});
@@ -882,6 +981,7 @@ namespace Aster
 		nvrhi::TextureHandle m_HDR;
 		nvrhi::FramebufferHandle m_HDRFramebuffer;
 		std::unique_ptr<ToneMapper> m_ToneMapper;
+		nvrhi::TextureHandle m_EnvironmentBRDF;
 		std::unique_ptr<MeshPreview> m_Preview;
 		std::vector<bool> m_Initialized;
 		vk::Extent2D m_Extent;
