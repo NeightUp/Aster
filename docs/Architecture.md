@@ -128,6 +128,9 @@ and shutdown. It marshals bounded requests onto the editor thread and uses UUID
 revision preconditions to reject stale writes. GUI gestures exclude agent
 mutations. The separate `AsterEditorAgent` target owns the pinned HTTP dependency;
 the runtime does not link it. See `docs/LiveAgent.md` and `tools/EditorAgent.py`.
+Transport tests now build independently of graphics so the headless sanitizer
+configuration also covers the HTTP adapter and pinned implementation. CI for
+that expanded sanitizer coverage remains pending.
 
 `AsterEditor` uses pinned Dear ImGui with its GLFW platform adapter and an owned
 NVRHI renderer, including dynamic font textures, clipping and vertex offsets.

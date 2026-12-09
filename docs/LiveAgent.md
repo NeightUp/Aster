@@ -5,6 +5,12 @@ validated scene document, project saving and history as the GUI. Network workers
 queue requests; only the editor thread reads or changes scene/editor state.
 The runtime executable contains no agent server or GUI dependencies.
 
+Transport tests also build with ASTER_BUILD_GRAPHICS=OFF when BUILD_TESTING is
+enabled. The sanitized preset now instruments both the transport adapter and its
+pinned HTTP implementation; its CI result remains pending. These checks require
+no window/GPU and cover memory/undefined behavior, not thread-sanitizer analysis.
+They do not establish that the earlier unreproduced transport crash is fixed.
+
 ## Start and connect
 
 Generate a fresh 256-bit token with `secrets.token_hex(32)` in the controlling
@@ -114,5 +120,5 @@ Queue saturation/shutdown returns HTTP 503. This is a local
 trusted-agent interface; project paths intentionally grant control of the projects
 opened by that agent. Remote hosting and browser CORS access are not supported.
 
-Project creation UI, game export and frame capture remain
-pending and are not advertised as API capabilities.
+Project creation UI, live-endpoint export and frame capture remain pending.
+CLI game export is available through the tools documented in `docs/Export.md`.

@@ -106,12 +106,15 @@ if(MINGW AND ASTER_STATIC_MINGW_RUNTIME)
 endif()
 set_target_properties(AsterSceneTool PROPERTIES CXX_EXTENSIONS OFF)
 
-if(ASTER_BUILD_GRAPHICS)
-    find_package(Python3 COMPONENTS Interpreter REQUIRED)
-    include(cmake/MacRuntime.cmake)
+if(ASTER_BUILD_GRAPHICS OR BUILD_TESTING)
+    target_link_libraries(httplib PRIVATE AsterSanitizers)
     add_library(AsterEditorAgent STATIC Editor/src/Aster/Editor/AgentServer.cpp)
     target_link_libraries(AsterEditorAgent PUBLIC AsterEditorCore PRIVATE AsterBuildOptions httplib::httplib nlohmann_json::nlohmann_json)
     set_target_properties(AsterEditorAgent PROPERTIES CXX_EXTENSIONS OFF)
+endif()
+if(ASTER_BUILD_GRAPHICS)
+    find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    include(cmake/MacRuntime.cmake)
     add_library(AsterGraphics STATIC
         Aster/src/Aster/Platform/Window.cpp
         Aster/src/Aster/Renderer/SceneRenderer.cpp

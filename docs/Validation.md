@@ -1,5 +1,21 @@
 # Validation record
 
+## Headless transport sanitizer coverage — 2026-12-09
+
+Windows headless Debug configure/build and all 55 CTest entries pass, including
+Editor.AgentTransport. Restored graphics-enabled Debug and Release builds and
+all 71 tests also pass. The HTTP dependency and transport test target now build
+when testing is enabled independently of graphics; both the adapter and pinned
+HTTP implementation inherit the existing sanitizer flags. The shipping runtime
+still links neither transport nor editor dependencies.
+
+A fresh lifetime/state review found no demonstrated defect explaining the
+earlier one-off Windows crash. It remains unresolved; this change expands
+coverage rather than claiming a fix. Review checked target/dependency isolation,
+unchanged request behavior and instrumentation propagation. Whitespace checks
+pass. Expanded Linux sanitizer results and the preceding macOS loader/package
+checks remain pending in CI.
+
 ## Pinned macOS Vulkan runtime bundling — 2026-12-09
 
 Windows LLVM-MinGW Debug and Release configure/build and all 71 CTest entries

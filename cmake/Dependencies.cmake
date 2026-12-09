@@ -109,7 +109,7 @@ if(UNIX)
     target_link_libraries(AsterMikkTSpace PRIVATE m)
 endif()
 
-if(ASTER_BUILD_GRAPHICS)
+if(ASTER_BUILD_GRAPHICS OR BUILD_TESTING)
     set(HTTPLIB_COMPILE ON CACHE BOOL "" FORCE)
     set(HTTPLIB_INSTALL OFF CACHE BOOL "" FORCE)
     set(HTTPLIB_TEST OFF CACHE BOOL "" FORCE)
@@ -125,6 +125,8 @@ if(ASTER_BUILD_GRAPHICS)
     if(WIN32)
         target_compile_definitions(httplib PUBLIC _WIN32_WINNT=0x0A00 WINVER=0x0A00)
     endif()
+endif()
+if(ASTER_BUILD_GRAPHICS)
     aster_dependency(imgui https://github.com/ocornut/imgui.git c1e71618a602b32b56e00cd2924775acd0f4f512)
     add_library(AsterImGui STATIC
         "${PROJECT_SOURCE_DIR}/.cache/upstream/imgui/imgui.cpp"
