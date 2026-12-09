@@ -104,6 +104,12 @@ jobs:
       - name: Linux validated silent audio runtime
         if: runner.os == 'Linux'
         run: xvfb-run -a ./build/graphics/AsterRuntime --smoke --silent-audio --scene Examples/Audio.aster.json --require-validation
+      - name: Linux input window adapter
+        if: runner.os == 'Linux'
+        run: xvfb-run -a ./build/graphics/Tests/AsterWindowInputTests
+      - name: Linux validated input runtime
+        if: runner.os == 'Linux'
+        run: xvfb-run -a ./build/graphics/AsterRuntime --smoke --silent-audio --scene Examples/Input.aster.json --require-validation
       - name: Linux validated gizmo gestures
         if: runner.os == 'Linux'
         run: ./build/graphics/Tests/AsterGizmoTests --require-validation

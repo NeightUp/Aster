@@ -123,7 +123,7 @@ int main(int argc, char** argv)
 				scripts = std::make_unique<Aster::ScriptWorld>(
 					*scene, [&](std::string_view asset) { return Aster::LoadScriptSource(sceneRoot, asset); },
 					physics.get(), [&](std::string_view asset) { return Aster::LoadPrefab(sceneRoot, asset); },
-					audio.get());
+					audio.get(), &window.GetInput());
 			renderer = std::make_unique<Aster::SceneRenderer>(context.GetRHIDevice());
 			renderer->Update(*scene, sceneRoot);
 			// Use the first authored camera in creation order. Without one, fit
@@ -215,6 +215,7 @@ int main(int argc, char** argv)
 												  audioPeak = std::max(audioPeak, std::abs(sample));
 										  }
 									  }
+									  window.EndInputTick();
 								  });
 				simulationSteps += result.Steps;
 				if (result.Steps)

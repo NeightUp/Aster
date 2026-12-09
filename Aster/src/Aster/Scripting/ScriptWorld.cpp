@@ -1,5 +1,6 @@
 #include "Aster/Scripting/ScriptWorld.h"
 #include "Aster/Audio/AudioWorld.h"
+#include "Aster/Input/InputState.h"
 #include "Aster/Scene/Prefab.h"
 #include <algorithm>
 #include <array>
@@ -60,6 +61,15 @@ namespace Aster
 			PauseAudio,
 			ResumeAudio,
 			IsAudioPlaying,
+			KeyDown,
+			KeyPressed,
+			KeyReleased,
+			MouseDown,
+			MousePressed,
+			MouseReleased,
+			Cursor,
+			Scroll,
+			Focused,
 		};
 		struct Instance
 		{
@@ -82,9 +92,10 @@ namespace Aster
 		{
 			Entity Handle;
 		};
-		Impl(Scene& scene, SourceProvider source, PhysicsWorld* physics, PrefabProvider prefab, AudioWorld* audio)
+		Impl(Scene& scene, SourceProvider source, PhysicsWorld* physics, PrefabProvider prefab, AudioWorld* audio,
+			 const InputState* input)
 			: m_Scene(scene), m_Source(std::move(source)), m_Physics(physics), m_Prefab(std::move(prefab)),
-			  m_Audio(audio)
+			  m_Audio(audio), m_Input(input)
 		{
 			if (!m_Source)
 				throw std::invalid_argument("Script source provider is required");
@@ -181,7 +192,47 @@ namespace Aster
 			auto& instance = Current(state);
 			auto& owner = instance.Owner;
 			auto& scene = owner.m_Scene;
-			if constexpr (Operation == Command::SpawnPrefab)
+			if constexpr (Operation >= Command::KeyDown && Operation <= Command::Focused)
+			{
+				if (!owner.m_Input)
+					throw std::invalid_argument("Input state is unavailable");
+				const auto& input = *owner.m_Input;
+				if constexpr (Operation <= Command::KeyReleased)
+				{
+					auto key = ParseKey(String(state, 1, 32));
+					if constexpr (Operation == Command::KeyDown)
+						lua_pushboolean(state, input.IsKeyDown(key));
+					else if constexpr (Operation == Command::KeyPressed)
+						lua_pushboolean(state, input.WasKeyPressed(key));
+					else
+						lua_pushboolean(state, input.WasKeyReleased(key));
+					return 1;
+				}
+				else if constexpr (Operation <= Command::MouseReleased)
+				{
+					auto button = ParseMouseButton(String(state, 1, 32));
+					if constexpr (Operation == Command::MouseDown)
+						lua_pushboolean(state, input.IsMouseDown(button));
+					else if constexpr (Operation == Command::MousePressed)
+						lua_pushboolean(state, input.WasMousePressed(button));
+					else
+						lua_pushboolean(state, input.WasMouseReleased(button));
+					return 1;
+				}
+				else if constexpr (Operation == Command::Focused)
+				{
+					lua_pushboolean(state, input.IsFocused());
+					return 1;
+				}
+				else
+				{
+					auto value = Operation == Command::Cursor ? input.GetCursorPosition() : input.GetScroll();
+					lua_pushnumber(state, value.x);
+					lua_pushnumber(state, value.y);
+					return 2;
+				}
+			}
+			else if constexpr (Operation == Command::SpawnPrefab)
 			{
 				owner.RequireMutation();
 				if (!owner.m_Prefab)
@@ -437,6 +488,19 @@ namespace Aster
 									{"GetEntities", Dispatch<Command::GetEntities>},
 									{nullptr, nullptr}};
 			luaL_setfuncs(state, engine, 0);
+			lua_newtable(state);
+			const luaL_Reg input[]{{"IsKeyDown", Dispatch<Command::KeyDown>},
+								   {"WasKeyPressed", Dispatch<Command::KeyPressed>},
+								   {"WasKeyReleased", Dispatch<Command::KeyReleased>},
+								   {"IsMouseDown", Dispatch<Command::MouseDown>},
+								   {"WasMousePressed", Dispatch<Command::MousePressed>},
+								   {"WasMouseReleased", Dispatch<Command::MouseReleased>},
+								   {"GetCursorPosition", Dispatch<Command::Cursor>},
+								   {"GetScroll", Dispatch<Command::Scroll>},
+								   {"IsFocused", Dispatch<Command::Focused>},
+								   {nullptr, nullptr}};
+			luaL_setfuncs(state, input, 0);
+			lua_setfield(state, -2, "Input");
 			lua_setglobal(state, "Aster");
 			return 0;
 		}
@@ -618,13 +682,14 @@ namespace Aster
 		PhysicsWorld* m_Physics;
 		PrefabProvider m_Prefab;
 		AudioWorld* m_Audio;
+		const InputState* m_Input;
 		size_t m_Memory = 0;
 		std::map<UUID, std::unique_ptr<Instance>> m_Instances;
 		bool m_InCallback = false, m_Faulted = false, m_Stopped = false, m_Advancing = false;
 	};
 	ScriptWorld::ScriptWorld(Scene& scene, SourceProvider source, PhysicsWorld* physics, PrefabProvider prefab,
-							 AudioWorld* audio)
-		: m_Impl(std::make_unique<Impl>(scene, std::move(source), physics, std::move(prefab), audio))
+							 AudioWorld* audio, const InputState* input)
+		: m_Impl(std::make_unique<Impl>(scene, std::move(source), physics, std::move(prefab), audio, input))
 	{
 	}
 	ScriptWorld::~ScriptWorld() = default;

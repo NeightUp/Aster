@@ -65,3 +65,15 @@ spawned = entities[:3] + [{"id": "0b4d5bb5-54e8-4e7d-9e00-000000000303", "compon
 (root / "PrefabPhysics.asterproject").write_text(json.dumps({
     "format": "aster.project", "version": 1, "name": "Aster prefab physics", "startScene": "PrefabPhysics.aster.json"},
     indent=2) + "\n", encoding="utf-8")
+
+pawn = copy.deepcopy(entities[3])
+pawn["id"] = "0b4d5bb5-54e8-4e7d-9e00-000000000600"
+pawn["components"]["Tag"]["name"] = "Input pawn"
+pawn["components"]["Transform"]["position"] = [0, 1, 0]
+pawn["components"]["Script"]["asset"] = "Scripts/Input.lua"
+del pawn["components"]["RigidBody"]
+del pawn["components"]["Collider"]
+(root / "Input.aster.json").write_text(json.dumps({"format": "aster.scene", "version": 1,
+    "entities": entities[:3] + [pawn]}, indent=2) + "\n", encoding="utf-8")
+(root / "Input.asterproject").write_text(json.dumps({"format": "aster.project", "version": 1,
+    "name": "Aster input demo", "startScene": "Input.aster.json"}, indent=2) + "\n", encoding="utf-8")

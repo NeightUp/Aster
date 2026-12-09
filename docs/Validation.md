@@ -1,5 +1,23 @@
 # Validation record
 
+## Gameplay input — 2026-12-09
+
+Windows LLVM-MinGW Debug and Release pass 60/60 CTest entries, including
+headless input transitions/focus/bounds, shared Lua snapshots across catch-up
+ticks, installed GLFW callbacks, and the input runtime scene. Formatting and
+whitespace checks pass. Review covered callback ownership, Release validation,
+input lifetimes, focus loss, and consuming edges after all scripts in a tick.
+
+In the interactive Release demo, automated Space, left click and scrolling
+visibly moved/reset the sphere. Automated arrow presses did not visibly move it;
+the user confirmed that a physical Right Arrow moves it right. The cause of the
+automation difference is unverified. The demo was stopped through its command
+session before the final Release rebuild; its interactive shutdown was therefore
+not a clean-exit check. Runtime smoke tests cover normal shutdown separately.
+Local GPU checks used the GTX 1660 SUPER with NVRHI validation; local Khronos
+layers remain unavailable. Input CI and other-platform interactive checks are
+pending. Earlier commits b7a71ba and 4b4536f passed all observed CI jobs.
+
 ## Authorized default-device audio check — 2026-12-09
 
 After explicit user approval, Release AsterRuntime ran the audio scene with the

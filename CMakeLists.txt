@@ -41,6 +41,7 @@ target_link_libraries(AsterMiniaudio PRIVATE AsterSanitizers)
 
 add_library(Aster STATIC
     Aster/src/Aster/Core/UUID.cpp
+    Aster/src/Aster/Input/InputState.cpp
     Aster/src/Aster/Scene/Scene.cpp
     Aster/src/Aster/Scene/TransformComponent.cpp
     Aster/src/Aster/Scene/CameraComponent.cpp

@@ -93,6 +93,7 @@ Stop is idempotent. A failed OnCreate still receives one Stop cleanup attempt.
 
 Run `AsterRuntime --scene Examples/ScriptedPhysics.aster.json` for independently
 scripted bouncing spheres. Validated prefab spawning is documented in `docs/Prefabs.md`.
-General component editing, input and editor play controls remain pending.
+Keyboard/mouse queries and fixed-tick edge handling are documented in `docs/Input.md`.
+General component editing and editor play controls remain pending.
 Audio sources and lifecycle controls are
 documented in `docs/Audio.md`.

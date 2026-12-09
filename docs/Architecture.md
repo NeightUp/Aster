@@ -72,7 +72,8 @@ script references share editor/agent history and scene persistence. Runtime call
 scripts before physics. See `docs/Scripting.md` for callback ordering, error
 semantics and API coverage. Validated prefab spawning preserves components,
 assigns fresh UUIDs and supports Lua placement with rollback on failure; see
-`docs/Prefabs.md`. General component editing, input, contact
+`docs/Prefabs.md`. Keyboard/mouse/focus input feeds shared Lua snapshots with
+fixed-tick transition consumption; see `docs/Input.md`. General component editing, contact
 callbacks, physics queries and editor play mode remain pending.
 
 ## Audio foundation

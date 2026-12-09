@@ -1,0 +1,145 @@
+{
+  "format": "aster.scene",
+  "version": 1,
+  "entities": [
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000300",
+      "components": {
+        "Tag": {
+          "name": "Physics camera"
+        },
+        "Transform": {
+          "position": [
+            0,
+            3,
+            12
+          ],
+          "rotation": [
+            0.9950041652780258,
+            -0.09983341664682815,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Camera": {
+          "verticalFov": 1.0471975511965976,
+          "near": 0.1,
+          "far": 100
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000301",
+      "components": {
+        "Tag": {
+          "name": "Studio and rendering"
+        },
+        "Environment": {
+          "asset": "Assets/StudioSmall09_1k.hdr",
+          "intensity": 1,
+          "rotation": 0
+        },
+        "RenderSettings": {
+          "exposure": 0,
+          "shadows": true,
+          "ambientOcclusion": {
+            "enabled": true,
+            "radius": 0.5,
+            "bias": 0.02,
+            "strength": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000302",
+      "components": {
+        "Tag": {
+          "name": "Static floor"
+        },
+        "Transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/MaterialGallery.glb",
+          "mesh": 6
+        },
+        "RigidBody": {
+          "motion": "static",
+          "mass": 1,
+          "friction": 0.5,
+          "restitution": 0,
+          "gravityScale": 1,
+          "sensor": false,
+          "continuous": true,
+          "linearVelocity": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Collider": {
+          "shape": "box",
+          "halfExtents": [
+            4,
+            0.001,
+            2
+          ]
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000600",
+      "components": {
+        "Tag": {
+          "name": "Input pawn"
+        },
+        "Transform": {
+          "position": [
+            0,
+            1,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/MaterialGallery.glb",
+          "mesh": 0
+        },
+        "Script": {
+          "asset": "Scripts/Input.lua"
+        }
+      }
+    }
+  ]
+}

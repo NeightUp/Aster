@@ -1,5 +1,6 @@
 #include "Aster/Audio/AudioEngine.h"
 #include "Aster/Audio/AudioSourceComponent.h"
+#include "Aster/Input/InputState.h"
 #include "Aster/Physics/PhysicsWorld.h"
 #include "Aster/Scene/CameraComponent.h"
 #include "Aster/Scene/DirectionalLightComponent.h"
@@ -37,10 +38,18 @@ int main()
 		scene.AddComponent<Aster::ColliderComponent>(object).Validate();
 		Aster::PhysicsWorld physics(scene);
 		scene.AddComponent<Aster::ScriptComponent>(object, "Validation.lua");
+		Aster::InputState input;
+		input.SetKey(Aster::Key::Space, true);
 		Aster::ScriptWorld scripts(
-			scene, [](std::string_view)
-			{ return "return {OnUpdate = function(self, dt) self:SetName('Simulated') end}"; }, &physics);
+			scene,
+			[](std::string_view)
+			{
+				return "return {OnUpdate = function(self, dt) assert(Aster.Input.WasKeyPressed('Space')); "
+					   "self:SetName('Simulated') end}";
+			},
+			&physics, {}, nullptr, &input);
 		scripts.Step();
+		input.EndTick();
 		physics.Step();
 		scripts.Stop();
 		std::array<float, 64> pcm;
