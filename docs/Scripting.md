@@ -71,6 +71,29 @@ Engine API:
 | `entity:PauseAudio()`, `ResumeAudio()` | Pause/resume the existing cursor |
 | `entity:IsAudioPlaying()` | Current source playback state |
 
+Render components also have typed accessors. Each getter returns nil when the
+component is absent; otherwise it returns the values listed below. Setters add
+or replace the component and return no values. Each matching `RemoveCamera`,
+`RemoveMeshRenderer`, `RemoveEnvironment`, `RemoveDirectionalLight` or
+`RemoveRenderSettings` returns whether it removed a component.
+
+| Getter / setter | Values in argument/return order |
+| --- | --- |
+| `GetCamera()`, `SetCamera(fov, near, far)` | Vertical FOV in radians, near clip, far clip |
+| `GetMeshRenderer()`, `SetMeshRenderer(asset, mesh)` | Project-relative asset, unsigned 32-bit mesh index |
+| `GetEnvironment()`, `SetEnvironment(asset, intensity, rotation)` | HDR asset, intensity, Y rotation in radians |
+| `GetDirectionalLight()`, `SetDirectionalLight(r,g,b,intensity)` | Linear RGB in [0,1], radiance multiplier |
+| `GetRenderSettings()`, `SetRenderSettings(ev, shadows, ao, radius, bias, strength)` | Exposure stops, two booleans, ambient radius/bias/strength |
+
+Writes use the existing component validation rules, including the scene's single
+environment/settings and four directional light limits. Rejected setters leave
+the component and existing entity handles unchanged. Asset setters validate
+portable references; asset loading and mesh-index availability are checked by
+the rendering/asset system, so package any resources a script may select. These
+methods work without a GPU. Reads copy values and never expose component storage
+to Lua. Mutations are restricted to lifecycle callbacks. Removing a component is
+immediate; later rendering uses the new scene data.
+
 Transform getters return identity defaults when absent; setters add Transform.
 Physics shape/scale constraints also apply to transform writes. All numbers must
 fit finite floats; body commands retain the bounds in `docs/Physics.md`. Names
@@ -96,7 +119,7 @@ Run `AsterRuntime --scene Examples/ScriptedPhysics.aster.json` for independently
 scripted bouncing spheres. Validated prefab spawning is documented in `docs/Prefabs.md`.
 Keyboard/mouse queries and fixed-tick edge handling are documented in `docs/Input.md`.
 Closest-hit `Aster.RayCast` queries and return values are documented in `docs/Physics.md`.
-General component editing remains pending. Editor play controls run a separate
+Script/audio/body-definition editing remains pending. Editor play controls run a separate
 scene clone; see `docs/PlayMode.md`.
 Audio sources and lifecycle controls are
 documented in `docs/Audio.md`.

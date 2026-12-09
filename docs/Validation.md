@@ -1,5 +1,24 @@
 # Validation record
 
+## Lua render component control — 2026-12-09
+
+Windows Debug and Release configure/build and all 67 CTest entries pass.
+The new headless suite covers camera, mesh, environment, directional light and
+render settings accessors: absent reads, add/update/remove, numeric/type/path
+errors, scene-wide limits, rejected-write preservation, callback-only mutation
+and stale handles. The validation scene also exercises these APIs with actual
+components. Existing per-operation rollback leaves entity identities intact;
+earlier successful callback operations are not rolled back on a later error.
+
+After extending the GPU scene-renderer check, its Debug and Release reruns pass:
+Lua changes environment brightness and directional light intensity, and readback
+pixels match the expected radiance changes. Local NVRHI validation reports no
+errors. Khronos validation and Unix sanitizers require CI; results for this
+increment remain pending. Review covered Lua allocation/finalizer lifetimes,
+nonthrowing rollback, component ownership, shared limits, naming and formatting.
+Script/audio/body-definition editing and complete platform deployment remain
+unfinished.
+
 ## Packaged game startup and ZIP export — 2026-12-09
 
 The preceding export-plan commit `722146d` passed all ten CI jobs, including

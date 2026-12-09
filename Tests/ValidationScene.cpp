@@ -46,6 +46,12 @@ int main()
 			{
 				return "return {OnUpdate = function(self, dt) assert(Aster.Input.WasKeyPressed('Space')); "
 					   "local hit = Aster.RayCast(0,3,0,0,-6,0); assert(hit == self); "
+					   "self:SetCamera(1,0.25,100); local f,n,z = self:GetCamera(); assert(n == 0.25); "
+					   "assert(self:RemoveCamera()); "
+					   "local p,m = self:GetMeshRenderer(); self:SetMeshRenderer(p,m); "
+					   "local p,i,r = self:GetEnvironment(); self:SetEnvironment(p,i,r); "
+					   "local r,g,b,i = self:GetDirectionalLight(); self:SetDirectionalLight(r,g,b,i); "
+					   "local e,s,a,r,b,v = self:GetRenderSettings(); self:SetRenderSettings(e,s,a,r,b,v); "
 					   "self:SetName('Simulated') end}";
 			},
 			&physics, {}, nullptr, &input);

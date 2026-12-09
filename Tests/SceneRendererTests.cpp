@@ -6,6 +6,7 @@
 #include "Aster/Scene/EnvironmentComponent.h"
 #include "Aster/Scene/MeshRendererComponent.h"
 #include "Aster/Scene/TransformComponent.h"
+#include "Aster/Scripting/ScriptWorld.h"
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/packing.hpp>
 #include <iostream>
@@ -94,13 +95,22 @@ int main(int argc, char** argv)
 		Reject([&] { renderer.Draw(nullptr, framebuffer, matrix, {}); });
 		Reject([&] { renderer.Draw(commands, framebuffer, glm::mat4(0), {}); });
 		Aster::Scene scene;
+		auto scriptEdit = [&](Aster::Entity entity, std::string_view code)
+		{
+			scene.AddComponent<Aster::ScriptComponent>(entity, "RenderCheck.lua");
+			Aster::ScriptWorld scripts(scene, [&](std::string_view) { return std::string(code); });
+			scripts.Step();
+			scripts.Stop();
+			scene.RemoveComponent<Aster::ScriptComponent>(entity);
+		};
 		auto environment = scene.CreateEntity("Studio");
 		auto& settings = scene.AddComponent<Aster::EnvironmentComponent>(environment);
 		settings.AssetPath = "Assets/Studio.hdr";
 		renderer.Update(scene, argv[1]);
 		auto [sky, skyDepth] = render();
 		Check(glm::length(sky) > 0.1f && skyDepth == 1);
-		settings.Intensity = 0.5f;
+		scriptEdit(environment, "return {OnUpdate=function(self) local p,i,r=self:GetEnvironment(); "
+								"self:SetEnvironment(p,0.5,r) end}");
 		renderer.Update(scene, argv[1]);
 		auto [dim, dimDepth] = render();
 		Check(glm::length(dim - sky * 0.5f) < 0.005f && dimDepth == 1);
@@ -135,7 +145,8 @@ int main(int argc, char** argv)
 		renderer.Update(scene, fixtureRoot);
 		auto [red, redDepth] = render();
 		Check(red.r > 0.01f && red.g == 0 && red.b == 0 && redDepth == meshDepth);
-		keyLight.Intensity = 4;
+		scriptEdit(key, "return {OnUpdate=function(self) local r,g,b,i=self:GetDirectionalLight(); "
+						"self:SetDirectionalLight(r,g,b,4) end}");
 		renderer.Update(scene, fixtureRoot);
 		auto [brighter, brighterDepth] = render();
 		Check(glm::length(brighter - red * 2.0f) < 0.005f && brighterDepth == meshDepth);
