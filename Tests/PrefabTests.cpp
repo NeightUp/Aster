@@ -46,7 +46,7 @@ int main(int argc, char** argv)
 		source.AddComponent<Aster::TransformComponent>(original).Position = {1, 2, 3};
 		source.AddComponent<Aster::CameraComponent>(original);
 		source.AddComponent<Aster::DirectionalLightComponent>(original);
-		source.AddComponent<Aster::EnvironmentComponent>(original, "Assets/Studio.hdr", 2, 0.5f);
+		source.AddComponent<Aster::EnvironmentComponent>(original, "Assets/Studio.hdr", 2.0f, 0.5f);
 		source.AddComponent<Aster::MeshRendererComponent>(original, "Assets/Model.glb", 3);
 		source.AddComponent<Aster::RenderSettingsComponent>(original);
 		source.AddComponent<Aster::RigidBodyComponent>(original).Mass = 2;

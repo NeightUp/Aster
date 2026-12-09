@@ -1,5 +1,25 @@
 # Validation record
 
+## miniaudio clip and mixer foundation — 2026-12-09
+
+Windows LLVM-MinGW Debug and Release pass 55/55 CTest entries, including all
+existing GPU/live-editor checks. Device-free audio tests verify owned PCM copies,
+stereo WAV decoding, mono-to-stereo 24-to-48-kHz conversion, sample amplitude,
+looping across clip boundaries, pause/resume, gain, silence after stopping,
+one-shot reclamation, spatial panning, listener validation, voice limits and
+stale/foreign handle rejection. The core validation scene mixes a short clip;
+its check permits the backend's observed initial zero sample and verifies the
+following rendered signal. No speaker output was used to establish these results.
+
+Review covered immutable PCM lifetime, stable sound/data-source addresses,
+exception cleanup, non-copyable backend owners, arithmetic/work bounds, private
+dependency definitions, license identity and fixture provenance. Formatting and
+whitespace checks pass. Scene/Lua audio integration and hardware validation remain
+pending. The preceding prefab CI passed Linux/macOS CPU builds and sanitizers;
+MSVC accepted the Lua dispatch correction but rejected an int-to-float argument
+in the new prefab test. That fixture now supplies an explicit float. Replacement
+CI, including miniaudio platform compilation, remains pending.
+
 ## Prefab spawning and MSVC dispatch correction — 2026-12-09
 
 Windows LLVM-MinGW Debug and Release pass 54/54 CTest entries. Tests compare all

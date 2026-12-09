@@ -76,6 +76,18 @@ target_include_directories(AsterLua SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/.cache/
 target_compile_features(AsterLua PRIVATE cxx_std_20)
 set_target_properties(AsterLua PROPERTIES CXX_EXTENSIONS OFF)
 
+# Source-only integration: Aster supplies the single implementation translation
+# unit and does not build upstream examples, tools or optional codec SDK adapters.
+aster_dependency(miniaudio https://github.com/mackron/miniaudio.git 877ea4a7c2601c7b0f2a44e83dfac42e6470fea6 SOURCE_SUBDIR aster-source-only)
+add_library(AsterMiniaudio STATIC "${PROJECT_SOURCE_DIR}/third_party/Miniaudio.c")
+target_include_directories(AsterMiniaudio SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/.cache/upstream/miniaudio")
+target_compile_definitions(AsterMiniaudio PUBLIC MA_NO_RESOURCE_MANAGER MA_NO_ENCODING MA_NO_GENERATION MA_NO_NULL)
+find_package(Threads REQUIRED)
+target_link_libraries(AsterMiniaudio PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
+if(UNIX)
+    target_link_libraries(AsterMiniaudio PRIVATE m)
+endif()
+
 aster_dependency(cgltf https://github.com/jkuhlmann/cgltf.git 360db1a95480fe102ae9c69b27c5d101167ff5ba)
 add_library(AsterGltfParser STATIC "${PROJECT_SOURCE_DIR}/third_party/Cgltf.c")
 target_include_directories(AsterGltfParser SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/.cache/upstream/cgltf")

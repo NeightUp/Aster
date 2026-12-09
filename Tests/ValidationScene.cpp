@@ -1,3 +1,4 @@
+#include "Aster/Audio/AudioEngine.h"
 #include "Aster/Physics/PhysicsWorld.h"
 #include "Aster/Scene/CameraComponent.h"
 #include "Aster/Scene/DirectionalLightComponent.h"
@@ -10,6 +11,7 @@
 #include "Aster/Scene/TransformComponent.h"
 #include "Aster/Scripting/ScriptWorld.h"
 
+#include <array>
 #include <iostream>
 #include <stdexcept>
 
@@ -38,6 +40,15 @@ int main()
 		scripts.Step();
 		physics.Step();
 		scripts.Stop();
+		std::array<float, 64> pcm;
+		pcm.fill(0.25f);
+		Aster::AudioEngine audio;
+		auto voice = audio.Play(Aster::AudioClip::FromPCM(pcm), {.Volume = 1, .Loop = true});
+		audio.Render(pcm);
+		if (!audio.IsPlaying(voice) || std::abs(pcm.back() - 0.25f) > 0.001f)
+			throw std::runtime_error("Offline audio mixing failed: first=" + std::to_string(pcm.front()) +
+									 " last=" + std::to_string(pcm.back()));
+		audio.Stop(voice);
 		Aster::Scene prefab;
 		prefab.CreateEntity("Validation/Prefab");
 		auto spawned = Aster::InstantiatePrefab(scene, prefab);

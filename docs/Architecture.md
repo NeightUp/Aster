@@ -53,7 +53,7 @@ is a test failure, not silently skipped. CI compiles graphics on all platforms
 and uses Mesa software Vulkan plus Khronos validation on Linux. macOS runtime
 validation still requires a MoltenVK-capable environment.
 
-No complete PBR scene rendering, audio, or export
+No complete PBR scene rendering or export
 pipeline is implemented yet. The validation scene exercises tag, transform,
 camera, lighting, render settings, mesh/environment references and rigid bodies.
 
@@ -74,6 +74,14 @@ semantics and API coverage. Validated prefab spawning preserves components,
 assigns fresh UUIDs and supports Lua placement with rollback on failure; see
 `docs/Prefabs.md`. General component editing, input, contact
 callbacks, physics queries and editor play mode remain pending.
+
+## Audio foundation
+
+Pinned miniaudio supplies immutable bounded WAV/FLAC/MP3 clips, stereo 48 kHz
+mixing, opaque voice ownership, looping, pause/resume, volume and spatial controls.
+The default offline engine supports deterministic device-free checks; explicit
+Device output opens hardware. See `docs/Audio.md` for limits and lifetime rules.
+Scene components, caching, Lua controls and runtime audio integration remain pending.
 
 ## Scene persistence
 

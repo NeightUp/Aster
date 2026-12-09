@@ -37,6 +37,7 @@ target_link_libraries(AsterImageDecoder PRIVATE AsterSanitizers)
 target_link_libraries(AsterMikkTSpace PRIVATE AsterSanitizers)
 target_link_libraries(Jolt PRIVATE AsterSanitizers)
 target_link_libraries(AsterLua PRIVATE AsterSanitizers)
+target_link_libraries(AsterMiniaudio PRIVATE AsterSanitizers)
 
 add_library(Aster STATIC
     Aster/src/Aster/Core/UUID.cpp
@@ -58,6 +59,8 @@ add_library(Aster STATIC
     Aster/src/Aster/Assets/EnvironmentPrefilter.cpp
     Aster/src/Aster/Assets/TangentGenerator.cpp
     Aster/src/Aster/Assets/AssetPath.cpp
+    Aster/src/Aster/Audio/AudioClip.cpp
+    Aster/src/Aster/Audio/AudioEngine.cpp
     Aster/src/Aster/Assets/SceneAssets.cpp
 )
 add_library(Aster::Aster ALIAS Aster)
@@ -66,7 +69,7 @@ target_compile_features(Aster PUBLIC cxx_std_20)
 target_link_libraries(Aster PUBLIC glm::glm)
 target_link_libraries(Aster PRIVATE AsterBuildOptions)
 target_link_libraries(Aster PRIVATE nlohmann_json::nlohmann_json)
-target_link_libraries(Aster PRIVATE AsterGltfParser AsterImageDecoder AsterMikkTSpace Jolt AsterLua)
+target_link_libraries(Aster PRIVATE AsterGltfParser AsterImageDecoder AsterMikkTSpace Jolt AsterLua AsterMiniaudio)
 set_target_properties(Aster PROPERTIES CXX_EXTENSIONS OFF)
 
 add_executable(AsterSceneCheck Tests/ValidationScene.cpp)
