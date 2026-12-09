@@ -43,3 +43,26 @@ coefficients that exceed float storage. Construction owns isolated data and
 publishes no partial result. Tests cover constant HDR energy, exact hemispherical
 Lambert response, independently integrated quarter-sphere coefficients, cardinal
 orientation, pole rows, seam filtering and invalid inputs.
+
+## Specular preparation
+
+`PrefilterEnvironment` builds a linear floating-point cubemap mip chain using
+deterministic GGX importance sampling. Faces use Vulkan order +X, -X, +Y, -Y,
++Z, -Z with top-left image coordinates. Level zero samples the original radiance;
+remaining levels span perceptual roughness through 1. Constants retain their
+energy. Finite sample counts approximate concentrated/high-frequency lights.
+
+`IntegrateEnvironmentBRDF` computes the split-sum scale/bias with correlated
+Smith visibility; `BuildEnvironmentBRDF` tabulates it with NdotV along X and
+roughness along Y. The representation is F0 * scale + bias. These CPU APIs are
+preparation for the specular GPU pass, not yet a specular rendering claim. The
+method follows the [Khronos IBL sampler's GGX filtering and integration
+model](https://github.com/KhronosGroup/glTF-IBL-Sampler).
+
+Bake edges must be powers of two in [2,256], sample counts in [16,4096], and each
+bake is limited to 33,554,432 sample evaluations before allocation. Defaults are
+64-pixel cube faces / 256 samples and a 128-square BRDF table / 256 samples.
+Outputs own their pixels; errors publish no partial bake. Tests check all face
+centers and shared edges, constant HDR energy through every mip, directional
+blurring, smooth-surface Fresnel limits and the analytic fully rough normal-view
+integral 1-ln(2), plus invalid inputs and work budgets.

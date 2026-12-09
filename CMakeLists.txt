@@ -46,6 +46,7 @@ add_library(Aster STATIC
     Aster/src/Aster/Assets/ImageDecoder.cpp
     Aster/src/Aster/Assets/ImageMipChain.cpp
     Aster/src/Aster/Assets/EnvironmentMap.cpp
+    Aster/src/Aster/Assets/EnvironmentPrefilter.cpp
     Aster/src/Aster/Assets/TangentGenerator.cpp
     Aster/src/Aster/Assets/AssetPath.cpp
     Aster/src/Aster/Assets/SceneAssets.cpp

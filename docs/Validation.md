@@ -1,5 +1,16 @@
 # Validation record
 
+## Specular environment preparation — 2026-12-08
+
+Windows Debug and Release pass 42/42 CTest entries. CPU prefilter checks cover
+cube faces/edge conventions, constant HDR mip energy, directional blurring,
+smooth Fresnel limits, the independent fully rough normal-incidence integral
+1-ln(2), LUT ranges, and pre-allocation work limits. Existing GPU, agent and
+gizmo regressions continue to pass. Specular GPU integration remains pending.
+The default bake on this host measured about 0.8 s for the cube and 0.6 s for
+the BRDF table with the Debug core library; these are observations, not latency
+guarantees. Local Khronos/macOS GPU/Unix sanitizer limitations remain.
+
 ## Diffuse scene environment lighting — 2026-12-08
 
 Windows Debug and Release pass 41/41 CTest entries. New coverage includes the

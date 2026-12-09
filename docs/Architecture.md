@@ -129,6 +129,8 @@ SH coefficients with exact spherical-texel integration. `EnvironmentComponent`
 selects one root-confined HDR asset, intensity and rotation per scene, with codecs,
 inspector authoring and shared agent/history support. The viewport evaluates the
 diffuse coefficients on the GPU; see `docs/EnvironmentLighting.md`.
+CPU GGX cubemap prefiltering and correlated-Smith split-sum BRDF integration are
+available for the next specular GPU pass; they are not connected to rendering yet.
 
 ## Scene contracts
 
