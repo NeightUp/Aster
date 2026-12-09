@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Aster/Assets/SceneAssets.h"
+#include "Aster/Renderer/AmbientOcclusion.h"
 #include "Aster/Renderer/EnvironmentTextures.h"
 #include "Aster/Renderer/MeshPreview.h"
 #include "Aster/Renderer/SkyRenderer.h"
@@ -14,7 +15,8 @@ namespace Aster
 	class SceneRenderer
 	{
 	public:
-		explicit SceneRenderer(nvrhi::IDevice* device) : m_Device(device), m_SkyRenderer(device)
+		explicit SceneRenderer(nvrhi::IDevice* device)
+			: m_Device(device), m_SkyRenderer(device), m_AmbientOcclusion(device)
 		{
 		}
 		SceneRenderer(const SceneRenderer&) = delete;
@@ -33,6 +35,7 @@ namespace Aster
 	private:
 		nvrhi::IDevice* m_Device;
 		SkyRenderer m_SkyRenderer;
+		AmbientOcclusion m_AmbientOcclusion;
 		std::filesystem::path m_Root;
 		std::unique_ptr<SceneAssets> m_Assets;
 		std::vector<SceneMesh> m_Meshes;

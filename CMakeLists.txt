@@ -82,6 +82,7 @@ if(ASTER_BUILD_GRAPHICS)
     add_library(AsterGraphics STATIC
         Aster/src/Aster/Platform/Window.cpp
         Aster/src/Aster/Renderer/SceneRenderer.cpp
+        Aster/src/Aster/Renderer/AmbientOcclusion.cpp
         Aster/src/Aster/Renderer/MeshPreview.cpp
         Aster/src/Aster/Renderer/EnvironmentTextures.cpp
         Aster/src/Aster/Renderer/SkyRenderer.cpp

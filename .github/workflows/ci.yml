@@ -86,6 +86,9 @@ jobs:
       - name: Linux validated shared scene renderer
         if: runner.os == 'Linux'
         run: ./build/graphics/Tests/AsterSceneRendererTests Examples --require-validation
+      - name: Linux validated ambient occlusion
+        if: runner.os == 'Linux'
+        run: ./build/graphics/Tests/AsterAmbientOcclusionTests --require-validation
       - name: Linux validated runtime scene and resize
         if: runner.os == 'Linux'
         run: xvfb-run -a ./build/graphics/AsterRuntime --smoke --scene Examples/Graphics.aster.json --require-validation

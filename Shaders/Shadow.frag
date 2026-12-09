@@ -5,7 +5,7 @@ layout(location = 0) in vec4 v_Color;
 layout(location = 3) in vec2 v_UV0;
 layout(location = 4) in vec2 v_UV1;
 layout(set = 0, binding = 2) uniform texture2D u_BaseColor;
-layout(set = 0, binding = 10) uniform sampler u_BaseSampler;
+layout(set = 0, binding = 11) uniform sampler u_BaseSampler;
 
 void main()
 {

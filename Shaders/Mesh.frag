@@ -16,12 +16,13 @@ layout(set = 0, binding = 6) uniform texture2D u_Emissive;
 layout(set = 0, binding = 7) uniform textureCube u_Environment;
 layout(set = 0, binding = 8) uniform texture2D u_BRDF;
 layout(set = 0, binding = 9) uniform texture2DArray u_Shadows;
-layout(set = 0, binding = 10) uniform sampler u_BaseSampler;
-layout(set = 0, binding = 11) uniform sampler u_MetallicSampler;
-layout(set = 0, binding = 12) uniform sampler u_NormalSampler;
-layout(set = 0, binding = 13) uniform sampler u_OcclusionSampler;
-layout(set = 0, binding = 14) uniform sampler u_EmissiveSampler;
-layout(set = 0, binding = 15) uniform sampler u_EnvironmentSampler;
+layout(set = 0, binding = 10) uniform texture2D u_Ambient;
+layout(set = 0, binding = 11) uniform sampler u_BaseSampler;
+layout(set = 0, binding = 12) uniform sampler u_MetallicSampler;
+layout(set = 0, binding = 13) uniform sampler u_NormalSampler;
+layout(set = 0, binding = 14) uniform sampler u_OcclusionSampler;
+layout(set = 0, binding = 15) uniform sampler u_EmissiveSampler;
+layout(set = 0, binding = 16) uniform sampler u_EnvironmentSampler;
 layout(location = 0) out vec4 o_Color;
 
 const float PI = 3.141592653589793;
@@ -155,6 +156,9 @@ void main()
             ambient += filtered * (f0 * integral.x + integral.y) * u_Frame.Environment.y;
         }
     }
-    vec3 radiance = direct + occlusion * ambient + emission;
+    float screenOcclusion = u_Frame.ShadowInfo.y > 0.5 ?
+        textureLod(sampler2D(u_Ambient, u_EnvironmentSampler), gl_FragCoord.xy /
+            vec2(textureSize(sampler2D(u_Ambient, u_EnvironmentSampler), 0)), 0).r : 1.0;
+    vec3 radiance = direct + occlusion * screenOcclusion * ambient + emission;
     o_Color = vec4(clamp(radiance, vec3(0), vec3(65504)), base.a);
 }

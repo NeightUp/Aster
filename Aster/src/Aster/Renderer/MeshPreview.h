@@ -30,6 +30,8 @@ namespace Aster
 		// Retains the D32 array and copies up to four public camera matrices in
 		// light order. Null plus an empty span disables shadow reception.
 		void SetShadows(nvrhi::ITexture* shadows, std::span<const glm::mat4> matrices);
+		// Retains an optional R8 visibility image; null restores full ambient light.
+		void SetAmbientOcclusion(nvrhi::ITexture* occlusion);
 		// Copies diffuse coefficients and retains optional specular textures. Source
 		// owners need not span Draw. Null textures select diffuse-only lighting.
 		void SetEnvironment(const EnvironmentMap* environment, float intensity = 1, float rotation = 0,
@@ -43,6 +45,8 @@ namespace Aster
 						glm::vec3 cameraPosition);
 		void DrawShadowMeshes(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
 							  std::span<const MeshInstance> meshes, const glm::mat4& viewProjection);
+		void DrawDepthMeshes(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
+							 std::span<const MeshInstance> meshes, const glm::mat4& viewProjection);
 		glm::mat4 GetPreviewCamera(float aspect) const;
 		glm::vec3 GetPreviewCameraPosition(float aspect) const;
 
@@ -62,10 +66,10 @@ namespace Aster
 		};
 		void DrawInstances(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
 						   const glm::mat4& viewProjection, glm::vec3 cameraPosition,
-						   std::span<const Instance> instances, bool shadow = false);
+						   std::span<const Instance> instances, bool shadow = false, bool depthBias = true);
 		void DrawMeshBatch(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
 						   std::span<const MeshInstance> meshes, const glm::mat4& viewProjection,
-						   glm::vec3 cameraPosition, bool shadow);
+						   glm::vec3 cameraPosition, bool shadow, bool depthBias = true);
 		nvrhi::DeviceHandle m_Device;
 		nvrhi::ShaderHandle m_VertexShader, m_FragmentShader, m_ShadowFragmentShader;
 		nvrhi::InputLayoutHandle m_InputLayout;
@@ -77,13 +81,15 @@ namespace Aster
 		nvrhi::TextureHandle m_EmptyShadows, m_Shadows;
 		std::array<glm::mat4, MaxDirectionalLights> m_ShadowMatrices{};
 		size_t m_ShadowCount = 0;
+		nvrhi::TextureHandle m_AmbientTexture;
+		bool m_AmbientEnabled = false;
 		glm::vec4 m_Environment{0, 1, 0, 1};
 		glm::vec4 m_SpecularInfo{0};
 		nvrhi::TextureHandle m_BlackEnvironment, m_Specular, m_BRDF;
 		std::array<glm::vec4, 9> m_Diffuse{};
 		std::vector<nvrhi::TextureHandle> m_Textures;
 		std::vector<nvrhi::SamplerHandle> m_Samplers;
-		std::map<std::tuple<nvrhi::Format, nvrhi::Format, bool, bool>, nvrhi::GraphicsPipelineHandle> m_Pipelines;
+		std::map<std::tuple<nvrhi::Format, nvrhi::Format, bool, bool, bool>, nvrhi::GraphicsPipelineHandle> m_Pipelines;
 		std::vector<Primitive> m_Primitives;
 		std::vector<size_t> m_MeshOffsets;
 		std::vector<Instance> m_Instances;

@@ -87,7 +87,7 @@ namespace Aster
 											.setBindingOffsets(nvrhi::VulkanBindingOffsets()
 																   .setConstantBufferOffset(0)
 																   .setShaderResourceOffset(2)
-																   .setSamplerOffset(10))
+																   .setSamplerOffset(11))
 											.addItem(nvrhi::BindingLayoutItem::PushConstants(2, sizeof(DrawConstants)))
 											.addItem(nvrhi::BindingLayoutItem::VolatileConstantBuffer(0))
 											.addItem(nvrhi::BindingLayoutItem::ConstantBuffer(1))
@@ -99,6 +99,7 @@ namespace Aster
 											.addItem(nvrhi::BindingLayoutItem::Texture_SRV(5))
 											.addItem(nvrhi::BindingLayoutItem::Texture_SRV(6))
 											.addItem(nvrhi::BindingLayoutItem::Texture_SRV(7))
+											.addItem(nvrhi::BindingLayoutItem::Texture_SRV(8))
 											.addItem(nvrhi::BindingLayoutItem::Sampler(0))
 											.addItem(nvrhi::BindingLayoutItem::Sampler(1))
 											.addItem(nvrhi::BindingLayoutItem::Sampler(2))
@@ -111,7 +112,7 @@ namespace Aster
 											.setBindingOffsets(nvrhi::VulkanBindingOffsets()
 																   .setConstantBufferOffset(0)
 																   .setShaderResourceOffset(2)
-																   .setSamplerOffset(10))
+																   .setSamplerOffset(11))
 											.addItem(nvrhi::BindingLayoutItem::PushConstants(2, sizeof(DrawConstants)))
 											.addItem(nvrhi::BindingLayoutItem::VolatileConstantBuffer(0))
 											.addItem(nvrhi::BindingLayoutItem::ConstantBuffer(1))
@@ -181,6 +182,7 @@ namespace Aster
 			commands->writeTexture(m_BlackEnvironment, face, 0, black, sizeof(black));
 		m_Specular = m_BlackEnvironment;
 		m_BRDF = m_Textures[0];
+		m_AmbientTexture = m_Textures[0];
 		m_EmptyShadows =
 			device->createTexture(nvrhi::TextureDesc()
 									  .setWidth(1)
@@ -332,6 +334,7 @@ namespace Aster
 				commands->writeBuffer(primitive.Constants, &constants, sizeof(constants));
 				bindings.addItem(nvrhi::BindingSetItem::Texture_SRV(5, m_Specular))
 					.addItem(nvrhi::BindingSetItem::Texture_SRV(7, m_Shadows))
+					.addItem(nvrhi::BindingSetItem::Texture_SRV(8, m_AmbientTexture))
 					.addItem(nvrhi::BindingSetItem::Texture_SRV(6, m_BRDF))
 					.addItem(nvrhi::BindingSetItem::Sampler(5, m_Samplers[0]));
 				primitive.Bindings = device->createBindingSet(bindings, m_BindingLayout);
@@ -431,6 +434,37 @@ namespace Aster
 		recording.Submit();
 		if (!device->waitForIdle())
 			throw std::runtime_error("Mesh upload did not complete");
+	}
+
+	void MeshPreview::SetAmbientOcclusion(nvrhi::ITexture* occlusion)
+	{
+		if (occlusion)
+		{
+			const auto& desc = occlusion->getDesc();
+			if (desc.dimension != nvrhi::TextureDimension::Texture2D || desc.format != nvrhi::Format::R8_UNORM ||
+				desc.sampleCount != 1 || !desc.isShaderResource)
+				throw std::invalid_argument("Ambient occlusion requires a sampled R8 image");
+		}
+		nvrhi::TextureHandle texture = occlusion ? nvrhi::TextureHandle(occlusion) : m_Textures[0];
+		if (texture != m_AmbientTexture)
+		{
+			std::vector<nvrhi::BindingSetHandle> replacements;
+			for (const auto& primitive : m_Primitives)
+			{
+				auto desc = *primitive.Bindings->getDesc();
+				for (auto& binding : desc.bindings)
+					if (binding.type == nvrhi::ResourceType::Texture_SRV && binding.slot == 8)
+						binding = nvrhi::BindingSetItem::Texture_SRV(8, texture);
+				auto replacement = m_Device->createBindingSet(desc, m_BindingLayout);
+				if (!replacement)
+					throw std::runtime_error("Ambient material binding creation failed");
+				replacements.push_back(std::move(replacement));
+			}
+			for (size_t index = 0; index < m_Primitives.size(); ++index)
+				m_Primitives[index].Bindings = std::move(replacements[index]);
+		}
+		m_AmbientTexture = std::move(texture);
+		m_AmbientEnabled = occlusion != nullptr;
 	}
 
 	void MeshPreview::SetShadows(nvrhi::ITexture* shadows, std::span<const glm::mat4> matrices)
@@ -596,10 +630,15 @@ namespace Aster
 	{
 		DrawMeshBatch(commands, framebuffer, meshes, viewProjection, {}, true);
 	}
+	void MeshPreview::DrawDepthMeshes(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
+									  std::span<const MeshInstance> meshes, const glm::mat4& viewProjection)
+	{
+		DrawMeshBatch(commands, framebuffer, meshes, viewProjection, {}, true, false);
+	}
 
 	void MeshPreview::DrawMeshBatch(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
 									std::span<const MeshInstance> meshes, const glm::mat4& viewProjection,
-									glm::vec3 cameraPosition, bool shadow)
+									glm::vec3 cameraPosition, bool shadow, bool depthBias)
 	{
 		std::vector<Instance> instances;
 		for (const auto& mesh : meshes)
@@ -613,12 +652,12 @@ namespace Aster
 				instances.push_back({index, mesh.World});
 			}
 		}
-		DrawInstances(commands, framebuffer, viewProjection, cameraPosition, instances, shadow);
+		DrawInstances(commands, framebuffer, viewProjection, cameraPosition, instances, shadow, depthBias);
 	}
 
 	void MeshPreview::DrawInstances(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
 									const glm::mat4& viewProjection, glm::vec3 cameraPosition,
-									std::span<const Instance> instances, bool shadow)
+									std::span<const Instance> instances, bool shadow, bool depthBias)
 	{
 		if (!commands || !framebuffer)
 			throw std::invalid_argument("Mesh drawing requires commands and a framebuffer");
@@ -650,6 +689,7 @@ namespace Aster
 		frame.LightCount.x = static_cast<float>(m_LightCount);
 		frame.ShadowMatrices = m_ShadowMatrices;
 		frame.ShadowInfo.x = static_cast<float>(m_ShadowCount);
+		frame.ShadowInfo.y = m_AmbientEnabled ? 1.0f : 0.0f;
 		frame.Environment = m_Environment;
 		frame.Specular = m_SpecularInfo;
 		frame.Diffuse = m_Diffuse;
@@ -664,7 +704,7 @@ namespace Aster
 			const auto& primitive = m_Primitives[instance.PrimitiveIndex];
 			const auto& material = primitive.Material;
 			bool mirrored = glm::determinant(glm::mat3(instance.World)) < 0;
-			auto& pipeline = m_Pipelines[{format, depthFormat, material.DoubleSided, mirrored}];
+			auto& pipeline = m_Pipelines[{format, depthFormat, material.DoubleSided, mirrored, shadow && depthBias}];
 			if (!pipeline)
 			{
 				nvrhi::GraphicsPipelineDesc desc;
@@ -676,7 +716,7 @@ namespace Aster
 					.setCullMode(material.DoubleSided ? nvrhi::RasterCullMode::None : nvrhi::RasterCullMode::Back)
 					.setFrontCounterClockwise(!mirrored)
 					.enableDepthClip();
-				if (shadow)
+				if (shadow && depthBias)
 					desc.renderState.rasterState.setDepthBias(1).setSlopeScaleDepthBias(1.5f);
 				desc.renderState.depthStencilState.setDepthTestEnable(depthFormat != nvrhi::Format::UNKNOWN)
 					.setDepthWriteEnable(depthFormat != nvrhi::Format::UNKNOWN);

@@ -129,7 +129,10 @@ Up to four authored directional lights contribute linear direct PBR illumination
 entity rotation controls direction, and inspector/agent edits share validation
 and history. Directional shadow maps use bounded light-space camera fits and
 filtered depth comparisons, preserving alpha masks and mirrored culling. See
-`docs/Shadows.md` for limits and validation. SSAO remains pending.
+`docs/Shadows.md` for limits and validation. A separate unbiased camera-depth
+prepass feeds hemisphere SSAO and bilateral filtering, applied only to ambient
+lighting in both editor and runtime. See `docs/AmbientOcclusion.md` for defaults,
+tests and the remaining screen-space/temporal limitations.
 See `docs/Assets.md`.
 
 `EnvironmentMap` owns HDR radiance, samples lat-long images and prepares diffuse

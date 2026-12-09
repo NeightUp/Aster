@@ -142,6 +142,21 @@ namespace Aster
 					m_Models.at(model)->DrawShadowMeshes(commands, m_ShadowFramebuffers[layer], instances,
 														 m_ShadowMatrices[layer]);
 		}
+		if (!batches.empty())
+		{
+			m_AmbientOcclusion.Resize(info.width, info.height);
+			for (const auto& [model, instances] : batches)
+			{
+				(void)instances;
+				m_Models.at(model)->SetAmbientOcclusion(m_AmbientOcclusion.GetTexture());
+			}
+			commands->clearDepthStencilTexture(m_AmbientOcclusion.GetDepth(), nvrhi::AllSubresources, true, 1, false,
+											   0);
+			for (const auto& [model, instances] : batches)
+				m_Models.at(model)->DrawDepthMeshes(commands, m_AmbientOcclusion.GetDepthFramebuffer(), instances,
+													viewProjection);
+			m_AmbientOcclusion.Draw(commands, viewProjection, eye);
+		}
 		for (const auto& [model, instances] : batches)
 			m_Models.at(model)->DrawMeshes(commands, framebuffer, instances, viewProjection, eye);
 	}
