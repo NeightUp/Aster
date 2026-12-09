@@ -140,7 +140,8 @@ Run `AsterRuntime --scene Examples/ScriptedPhysics.aster.json` for independently
 scripted bouncing spheres. Validated prefab spawning is documented in `docs/Prefabs.md`.
 Keyboard/mouse queries and fixed-tick edge handling are documented in `docs/Input.md`.
 Closest-hit `Aster.RayCast` queries and return values are documented in `docs/Physics.md`.
-Body-definition editing remains pending. Editor play controls run a separate
+Body/collider definition editing is documented in `docs/Physics.md`.
+Editor play controls run a separate
 scene clone; see `docs/PlayMode.md`.
 Audio sources and lifecycle controls are
 documented in `docs/Audio.md`.

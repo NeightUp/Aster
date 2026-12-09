@@ -98,6 +98,13 @@ namespace Aster
 			GetAudioSource,
 			SetAudioSource,
 			RemoveAudioSource,
+			GetRigidBody,
+			SetRigidBody,
+			GetCollider,
+			SetBoxBody,
+			SetSphereBody,
+			SetCapsuleBody,
+			RemovePhysicsBody,
 		};
 		struct Instance
 		{
@@ -342,6 +349,96 @@ namespace Aster
 			}
 		}
 		template <Command Operation>
+		static int PhysicsComponentAccess(lua_State* state, Scene& scene, Entity entity)
+		{
+			if constexpr (Operation == Command::GetRigidBody)
+			{
+				if (!scene.HasComponent<RigidBodyComponent>(entity))
+				{
+					lua_pushnil(state);
+					return 1;
+				}
+				const auto body = scene.GetComponent<RigidBodyComponent>(entity);
+				lua_pushstring(state, body.Motion == BodyMotion::Static		 ? "static"
+									  : body.Motion == BodyMotion::Kinematic ? "kinematic"
+																			 : "dynamic");
+				lua_pushnumber(state, body.Mass);
+				lua_pushnumber(state, body.Friction);
+				lua_pushnumber(state, body.Restitution);
+				lua_pushnumber(state, body.GravityScale);
+				lua_pushboolean(state, body.Sensor);
+				lua_pushboolean(state, body.Continuous);
+				PushVector(state, body.InitialLinearVelocity);
+				return 10;
+			}
+			else if constexpr (Operation == Command::GetCollider)
+			{
+				if (!scene.HasComponent<ColliderComponent>(entity))
+				{
+					lua_pushnil(state);
+					return 1;
+				}
+				const auto collider = scene.GetComponent<ColliderComponent>(entity);
+				if (collider.Shape == ColliderShape::Box)
+				{
+					lua_pushliteral(state, "box");
+					PushVector(state, collider.HalfExtents);
+					return 4;
+				}
+				lua_pushstring(state, collider.Shape == ColliderShape::Sphere ? "sphere" : "capsule");
+				lua_pushnumber(state, collider.Radius);
+				if (collider.Shape == ColliderShape::Sphere)
+					return 2;
+				lua_pushnumber(state, collider.HalfHeight);
+				return 3;
+			}
+			else
+			{
+				Current(state).Owner.RequireMutation();
+				if constexpr (Operation == Command::RemovePhysicsBody)
+				{
+					lua_pushboolean(state, Aster::RemovePhysicsBody(scene, entity));
+					return 1;
+				}
+				else
+				{
+					auto body = scene.HasComponent<RigidBodyComponent>(entity)
+									? scene.GetComponent<RigidBodyComponent>(entity)
+									: RigidBodyComponent{};
+					ColliderComponent collider;
+					if constexpr (Operation == Command::SetRigidBody)
+					{
+						collider = scene.GetComponent<ColliderComponent>(entity);
+						const auto motion = String(state, 2);
+						if (motion != "static" && motion != "kinematic" && motion != "dynamic")
+							throw std::invalid_argument("Expected static, kinematic or dynamic body motion");
+						body = {motion == "static"		? BodyMotion::Static
+								: motion == "kinematic" ? BodyMotion::Kinematic
+														: BodyMotion::Dynamic,
+								Number(state, 3),
+								Number(state, 4),
+								Number(state, 5),
+								Number(state, 6),
+								Boolean(state, 7),
+								Boolean(state, 8),
+								Vector(state, 9)};
+					}
+					else if constexpr (Operation == Command::SetBoxBody)
+						collider.HalfExtents = Vector(state, 2);
+					else
+					{
+						collider.Shape =
+							Operation == Command::SetSphereBody ? ColliderShape::Sphere : ColliderShape::Capsule;
+						collider.Radius = Number(state, 2);
+						if constexpr (Operation == Command::SetCapsuleBody)
+							collider.HalfHeight = Number(state, 3);
+					}
+					SetPhysicsBody(scene, entity, body, collider);
+					return 0;
+				}
+			}
+		}
+		template <Command Operation>
 		static int Dispatch(lua_State* state)
 		{
 			try
@@ -545,6 +642,8 @@ namespace Aster
 				else if constexpr (Operation >= Command::GetAudioSource && Operation <= Command::RemoveAudioSource)
 					return ComponentAccess<AudioSourceComponent, Operation == Command::GetAudioSource,
 										   Operation == Command::SetAudioSource>(state, scene, entity);
+				else if constexpr (Operation >= Command::GetRigidBody && Operation <= Command::RemovePhysicsBody)
+					return PhysicsComponentAccess<Operation>(state, scene, entity);
 				else if constexpr (Operation >= Command::PlayAudio && Operation <= Command::IsAudioPlaying)
 				{
 					if (!owner.m_Audio)
@@ -665,6 +764,13 @@ namespace Aster
 			lua_pushliteral(state, "Aster.Entity");
 			lua_setfield(state, -2, "__metatable");
 			const luaL_Reg methods[]{{"__eq", Dispatch<Command::Equal>},
+									 {"GetRigidBody", Dispatch<Command::GetRigidBody>},
+									 {"SetRigidBody", Dispatch<Command::SetRigidBody>},
+									 {"GetCollider", Dispatch<Command::GetCollider>},
+									 {"SetBoxBody", Dispatch<Command::SetBoxBody>},
+									 {"SetSphereBody", Dispatch<Command::SetSphereBody>},
+									 {"SetCapsuleBody", Dispatch<Command::SetCapsuleBody>},
+									 {"RemovePhysicsBody", Dispatch<Command::RemovePhysicsBody>},
 									 {"GetScript", Dispatch<Command::GetScript>},
 									 {"SetScript", Dispatch<Command::SetScript>},
 									 {"RemoveScript", Dispatch<Command::RemoveScript>},

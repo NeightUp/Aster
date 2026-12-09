@@ -77,7 +77,9 @@ fixed-tick transition consumption; see `docs/Input.md`. Lua can add, read, updat
 and remove camera, mesh, environment, directional light and render settings
 components with validated writes. Script-reference and audio-source setters
 preflight limits and preserve values on rejected writes; lifecycle/audio adapters
-apply changes during their normal synchronization. Body-definition editing, contact
+apply changes during their normal synchronization. Lua and native callers can
+create/change/remove complete physics bodies through an atomic headless scene
+adapter, with shared validation and rollback. Contact
 callbacks and overlap/shape queries remain pending. Closest-hit
 segment ray queries are available in the physics adapter and Lua; see `docs/Physics.md`.
 Editor play/pause/single-step uses an isolated scene clone with offline audio,

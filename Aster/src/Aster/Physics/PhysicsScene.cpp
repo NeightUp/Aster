@@ -1,7 +1,58 @@
 #include "Aster/Physics/PhysicsScene.h"
+#include <type_traits>
 
 namespace Aster
 {
+	void SetPhysicsBody(Scene& scene, Entity entity, const RigidBodyComponent& body, const ColliderComponent& collider)
+	{
+		if (!scene.IsAlive(entity))
+			throw std::invalid_argument("Physics entity is stale or foreign");
+		body.Validate();
+		collider.Validate();
+		const bool hadBody = scene.HasComponent<RigidBodyComponent>(entity);
+		const bool hadCollider = scene.HasComponent<ColliderComponent>(entity);
+		const bool hadTransform = scene.HasComponent<TransformComponent>(entity);
+		const auto previousBody = hadBody ? scene.GetComponent<RigidBodyComponent>(entity) : RigidBodyComponent{};
+		const auto previousCollider = hadCollider ? scene.GetComponent<ColliderComponent>(entity) : ColliderComponent{};
+		static_assert(std::is_nothrow_copy_assignable_v<RigidBodyComponent> &&
+					  std::is_nothrow_copy_assignable_v<ColliderComponent>);
+		try
+		{
+			if (hadBody)
+				scene.GetComponent<RigidBodyComponent>(entity) = body;
+			else
+				scene.AddComponent<RigidBodyComponent>(entity, body);
+			if (hadCollider)
+				scene.GetComponent<ColliderComponent>(entity) = collider;
+			else
+				scene.AddComponent<ColliderComponent>(entity, collider);
+			if (!hadTransform)
+				scene.AddComponent<TransformComponent>(entity);
+			(void)PreparePhysicsBodies(scene);
+		}
+		catch (...)
+		{
+			if (hadBody)
+				scene.GetComponent<RigidBodyComponent>(entity) = previousBody;
+			else
+				scene.RemoveComponent<RigidBodyComponent>(entity);
+			if (hadCollider)
+				scene.GetComponent<ColliderComponent>(entity) = previousCollider;
+			else
+				scene.RemoveComponent<ColliderComponent>(entity);
+			if (!hadTransform)
+				scene.RemoveComponent<TransformComponent>(entity);
+			throw;
+		}
+	}
+	bool RemovePhysicsBody(Scene& scene, Entity entity)
+	{
+		if (!scene.IsAlive(entity))
+			throw std::invalid_argument("Physics entity is stale or foreign");
+		const bool body = scene.RemoveComponent<RigidBodyComponent>(entity);
+		const bool collider = scene.RemoveComponent<ColliderComponent>(entity);
+		return body || collider;
+	}
 	std::vector<PhysicsBodyDefinition> PreparePhysicsBodies(const Scene& scene)
 	{
 		std::vector<PhysicsBodyDefinition> result;

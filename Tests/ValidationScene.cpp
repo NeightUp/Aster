@@ -54,6 +54,8 @@ int main()
 					   "local e,s,a,r,b,v = self:GetRenderSettings(); self:SetRenderSettings(e,s,a,r,b,v); "
 					   "self:SetScript(self:GetScript()); "
 					   "local p,v,l,s,a = self:GetAudioSource(); self:SetAudioSource(p,v,l,s,a); "
+					   "local s,x,y,z = self:GetCollider(); assert(s == 'box'); self:SetBoxBody(x,y,z); "
+					   "local m,w,f,r,g,s,c,x,y,z = self:GetRigidBody(); self:SetRigidBody(m,w,f,r,g,s,c,x,y,z); "
 					   "self:SetName('Simulated') end}";
 			},
 			&physics, {}, nullptr, &input);

@@ -1,5 +1,23 @@
 # Validation record
 
+## Lua and native physics body authoring — 2026-12-09
+
+Windows Debug and Release configure/build and all 69 CTest entries pass.
+New behavioral checks exercise scripted box/sphere/capsule creation, property
+changes, ray queries and solver synchronization, body removal with retained
+Transform, absent reads, invalid motion/types/numbers/dimensions and signed
+nonuniform-scale rejection. Native adapter tests reject foreign handles,
+restore all tentative components after a global preflight failure and enforce
+the 4096-body limit without leaving partial state. The validation scene exercises
+the typed body/collider accessors.
+
+Review covered the coupled component edit, nonthrowing rollback, retained
+component/entity identities, Lua allocation lifetimes, callback-only mutation
+and separation between authoring and backend synchronization. Formatting and
+whitespace checks pass. Existing GPU/runtime/export/editor checks also pass;
+cross-platform CI remains pending in the hosted queue. Native dependency
+bundling and complete platform deployment validation remain unfinished.
+
 ## Lua script and audio component authoring — 2026-12-09
 
 Windows Debug and Release configure/build and all 68 CTest entries pass.

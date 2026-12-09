@@ -18,4 +18,11 @@ namespace Aster
 	// Pure preflight: validates all bodies before a physics world is mutated.
 	// A body requires RigidBody, Collider and Transform on the same entity.
 	std::vector<PhysicsBodyDefinition> PreparePhysicsBodies(const Scene& scene);
+	// Single-threaded scene edits, independent of a PhysicsWorld. Adds an identity
+	// Transform only when absent. Validation/allocation failure restores previous
+	// values and removes tentative additions without replacing existing handles.
+	void SetPhysicsBody(Scene& scene, Entity entity, const RigidBodyComponent& body, const ColliderComponent& collider);
+	// Removes both body and collider; leaves the entity's Transform intact.
+	// The physics adapter observes removal on its next synchronization.
+	bool RemovePhysicsBody(Scene& scene, Entity entity);
 }

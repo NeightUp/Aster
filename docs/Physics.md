@@ -57,6 +57,34 @@ Lua callbacks can call `Aster.RayCast(ox,oy,oz,dx,dy,dz)`. A miss returns nil; a
 returns entity,fraction,px,py,pz,nx,ny,nz. A physics world is required. Like other
 physics APIs, this is unavailable during module initialization.
 
+Lua can author body definitions without a PhysicsWorld service:
+
+| Method | Behavior |
+| --- | --- |
+| `SetBoxBody(hx,hy,hz)` | Set local half extents; add a default dynamic body if absent |
+| `SetSphereBody(radius)` | Set local sphere radius with the same body behavior |
+| `SetCapsuleBody(radius,halfHeight)` | Set local Y capsule dimensions with the same body behavior |
+| `GetCollider()` | Shape string plus box half extents, sphere radius, or capsule radius/half-height; nil if absent |
+| `GetRigidBody()` | motion,mass,friction,restitution,gravityScale,sensor,continuous,vx,vy,vz; nil if absent |
+| `SetRigidBody(motion,mass,friction,restitution,gravityScale,sensor,continuous,vx,vy,vz)` | Replace body properties using an existing collider |
+| `RemovePhysicsBody()` | Remove body and collider together, return whether either existed |
+
+Motion is exactly static, kinematic or dynamic. Sensor and continuous arguments
+must be booleans. Velocity arguments describe authored initial velocity, not the
+solver's current velocity; use SetLinearVelocity for a live velocity change.
+Shape setters preserve existing body properties. An absent Transform is added
+with identity values; existing transforms are preserved, including signed scale.
+Removal keeps Transform. All mutations require a lifecycle callback and retain
+the component/dimension/scale/count bounds described above.
+
+The shared headless `SetPhysicsBody(scene, entity, body, collider)` operation
+commits body/collider/required Transform together. It preflights the entire scene
+and restores previous values/removes tentative additions on failure, preserving
+existing entity identities and component references. `RemovePhysicsBody` removes
+both components. These operations edit scene data only; physics observes edits
+on its next synchronization (including ray/velocity commands), without an extra
+simulation tick. Backend rebuild/fault semantics remain as described below.
+
 The world allows 4096 bodies, 65536 candidate pairs and 16384 contact constraints.
 It starts with a 16 MiB temporary arena and permits upstream heap fallback.
 Validation and shape preparation precede synchronization mutations. Invalid input
