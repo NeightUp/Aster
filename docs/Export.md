@@ -86,6 +86,7 @@ POSIX hard-link publication. Filesystems without the needed operation report an
 error. Reserved staging is cleaned on success/failure. Archive entries are regular
 files. Verification rejects symlink entries, unsafe paths, Unicode-normalized case
 collisions and unlisted entries.
+Permission checks include rejection of set-user-ID, set-group-ID and sticky bits.
 Archive limits are 16384 entries, 1 GiB uncompressed data and a 4 MiB manifest;
 the asset plan's stricter limits still apply.
 

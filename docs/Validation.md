@@ -1,5 +1,16 @@
 # Validation record
 
+## Export permission validation — 2026-12-09
+
+Windows Debug and Release configure/build and all 69 CTest entries pass.
+Archive verification now rejects special Unix permission bits on every entry,
+requires ordinary manifest permissions and checks full recorded permission modes.
+Regression archives modify both the runtime and manifest with setuid, setgid,
+sticky and world-writable modes. All are rejected; the previously generated
+Input game archive still verifies. The final expanded archive test also passed
+an additional Debug rerun. Review and whitespace checks pass; hosted CI remains
+pending. This checks archive metadata, not signing or native deployment.
+
 ## Lua and native physics body authoring — 2026-12-09
 
 Windows Debug and Release configure/build and all 69 CTest entries pass.

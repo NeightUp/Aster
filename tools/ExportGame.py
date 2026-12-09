@@ -95,12 +95,14 @@ def verify_package(archive):
         for entry in entries:
             relative_path(entry.filename)
             mode = stat.S_IFMT(entry.external_attr >> 16)
-            if entry.is_dir() or mode not in (0, stat.S_IFREG) or path_key(entry.filename) in names:
-                raise ValueError("Package contains duplicate or nonregular entries")
+            if entry.is_dir() or mode not in (0, stat.S_IFREG) or ((entry.external_attr >> 16) & 0o7000) or path_key(entry.filename) in names:
+                raise ValueError("Package contains duplicate/nonregular entries or special permission bits")
             names[path_key(entry.filename)] = entry
         manifest_entry = package.getinfo("AsterManifest.json")
         if manifest_entry.file_size > 4 * 1024 * 1024:
             raise ValueError("Package manifest exceeds limit")
+        if ((manifest_entry.external_attr >> 16) & 0o7777) != 0o644:
+            raise ValueError("Invalid package manifest permissions")
         manifest = read_json(package.read(manifest_entry))
         if not isinstance(manifest, dict) or set(manifest) != {"format", "version", "runtime", "files"} or manifest["format"] != "aster.package" or type(manifest["version"]) is not int or manifest["version"] != 1 or not isinstance(manifest["files"], list):
             raise ValueError("Invalid package manifest")
@@ -117,7 +119,7 @@ def verify_package(archive):
                 raise ValueError("Invalid package file metadata")
             expected.add(name)
             entry = package.getinfo(name)
-            if entry.file_size != record["bytes"] or ((entry.external_attr >> 16) & 0o777) != (0o755 if record["executable"] else 0o644):
+            if entry.file_size != record["bytes"] or ((entry.external_attr >> 16) & 0o7777) != (0o755 if record["executable"] else 0o644):
                 raise ValueError("Package file size mismatch: " + name)
             digest = hashlib.sha256()
             with package.open(entry) as stream:

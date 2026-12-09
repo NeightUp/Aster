@@ -69,6 +69,21 @@ def main():
         pass
     else:
         raise RuntimeError("Corrupted asset was accepted")
+    for invalid_mode in (0o4000, 0o2000, 0o1000, 0o777):
+        for selected in (runtime, "AsterManifest.json"):
+            privileged = root / f"InvalidMode-{invalid_mode}-{selected}.zip"
+            with zipfile.ZipFile(output) as package, zipfile.ZipFile(privileged, "x") as changed:
+                for info in package.infolist():
+                    data = package.read(info)
+                    if info.filename == selected:
+                        info.external_attr |= invalid_mode << 16
+                    changed.writestr(info, data)
+            try:
+                exporter.verify_package(privileged)
+            except ValueError:
+                pass
+            else:
+                raise RuntimeError("Invalid Unix permissions were accepted")
     duplicate = root / "DuplicateNames.zip"
     with zipfile.ZipFile(duplicate, "x") as changed:
         changed.writestr("\u00e9.txt", b"first")
