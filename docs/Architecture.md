@@ -228,7 +228,9 @@ entry if earlier work might have destroyed it. Snapshots do not keep entities al
 ## Next milestones
 
 Distribution now has a runtime-only CMake install component with embedded shaders,
-retained notices and static MinGW compiler runtimes. Asset packaging and complete
+retained notices and static MinGW compiler runtimes. A read-only export planner
+validates explicit file manifests and scene assets through the shared project
+model. Asset packaging and complete
 game export remain pending; see `docs/Export.md` for current deployment limits.
 
 1. Platform and graphics bootstrap: pinned GLFW, NVRHI, GLM; Vulkan device lifecycle,

@@ -1,5 +1,22 @@
 # Validation record
 
+## Validated export asset plans — 2026-12-09
+
+Windows LLVM-MinGW Debug and Release pass 63/63 CTest entries. New headless
+tests cover explicit file/scene plans, actual glTF/audio decoding, bounded script
+reads without execution, read-only document/revision/history preservation, invalid
+recipe shapes/paths/case collisions, absent direct dependencies, invalid secondary
+scenes, external start-scene changes, unsaved edits, active gestures and nested
+start scenes using the project asset root. The Input example's real CLI plan
+includes five files and 1775148 bytes, including asset provenance.
+
+Review covered root-confined resolution, sorted/deduplicated file ownership,
+count/size bounds, decoded resource lifetimes, shared document validation and
+CLI errors. Formatting and whitespace checks pass. No packaging or Lua execution
+is performed; transitive inclusion/copy stability still needs staged-package
+validation. CI for this increment remains pending. Existing GPU, installed
+runtime, play-mode and agent checks pass locally.
+
 ## Runtime-only installation — 2026-12-09
 
 Windows LLVM-MinGW Debug and Release pass 62/62 CTest entries. A new GPU smoke

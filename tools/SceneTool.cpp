@@ -1,3 +1,4 @@
+#include "Aster/Editor/ExportPlan.h"
 #include "Aster/Editor/SceneDocument.h"
 #include "Aster/Scene/CameraComponent.h"
 #include "Aster/Scene/MeshRendererComponent.h"
@@ -36,9 +37,21 @@ int main(int argc, char** argv)
 	try
 	{
 		if (argc < 2)
-			throw std::invalid_argument(
-				"Usage: AsterSceneTool new | validate/inspect/normalize <scene> | apply <scene> <commands>");
+			throw std::invalid_argument("Usage: AsterSceneTool new | validate/inspect/normalize <scene> | apply "
+										"<scene> <commands> | export-plan <project> <recipe>");
 		std::string command = argv[1];
+		if (command == "export-plan" && argc == 4)
+		{
+			Aster::ProjectDocument project;
+			project.Open(argv[2]);
+			const auto plan = Aster::BuildExportPlan(project, ReadDocument(argv[3]));
+			std::cout << Json{{"format", "aster.export.plan"},	  {"version", 1},		 {"name", plan.Name},
+							  {"startScene", plan.StartScene},	  {"files", plan.Files}, {"scenes", plan.Scenes},
+							  {"payloadBytes", plan.PayloadBytes}}
+							 .dump(2)
+					  << '\n';
+			return 0;
+		}
 		Aster::SceneDocument document;
 		if (command == "new" && argc == 2)
 		{

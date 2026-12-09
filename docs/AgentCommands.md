@@ -9,12 +9,15 @@ AsterSceneTool validate Examples/Validation.aster.json
 AsterSceneTool inspect Examples/Validation.aster.json
 AsterSceneTool normalize Examples/Validation.aster.json
 AsterSceneTool apply Examples/Validation.aster.json Examples/RenameCamera.commands.json
+AsterSceneTool export-plan Examples/Input.asterproject Examples/Input.asterexport
 ```
 
 `new`, `normalize`, and `apply` emit a complete scene document on stdout. `validate`
 and `inspect` emit a version-1 `aster.result` object with `ok: true`, entity count,
 and, for inspection, entity UUIDs/names/component types. Errors emit `aster.result`
 with `ok: false` and an error string on stderr and exit status 1. Success exits 0.
+`export-plan` validates an explicit asset recipe through the shared project model
+and emits a version-1 aster.export.plan object; see `docs/Export.md` for limits.
 The tool reads bounded files and never modifies an input file. Review emitted
 scenes before saving them; do not redirect output onto an input path because a
 shell can truncate it before the tool opens it.

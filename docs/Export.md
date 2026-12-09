@@ -24,7 +24,29 @@ Linux shared-library deployment and macOS MoltenVK/signing/bundling are not
 handled by this initial component. Their installation output alone does not
 establish portability to a clean machine.
 
-Game asset manifests, package validation, a no-arguments game entry point and
-complete export workflows remain under development. This install component is
+## Export asset plans
+
+`AsterSceneTool export-plan <project.asterproject> <recipe.asterexport>` builds a
+read-only plan through ProjectDocument and SceneDocument. A recipe has exactly
+format `aster.export`, integer version 1, and assets/scenes arrays of portable
+project-relative paths. The start scene is included automatically; scenes lists
+additional scene/prefab documents, and assets lists every other file to package,
+including dynamically used Lua/prefab resources and external glTF buffers/images.
+See `Examples/Input.asterexport`.
+
+The planner requires a saved project without an active gesture. It checks source
+scene validation, decoded model/environment/audio assets, script-source bounds,
+direct scene asset coverage, root confinement, ASCII case collisions and external
+start-scene changes. It returns sorted files/scenes, project name, start scene and
+total file bytes. Planning does not execute Lua or change history/files. Duplicate
+identical paths coalesce. Limits are 1 MiB of recipe JSON, 8192 files, 64 scenes,
+256 MiB per file and 512 MiB total data. JSON duplicate keys/unknown fields/types
+are rejected. Unsaved authoring changes must be saved before planning.
+
+Static planning cannot infer dependencies constructed in Lua. Transitive glTF
+files must be listed explicitly; source model validation alone does not prove
+their inclusion. Files can also change after a plan is made. Staged-package
+revalidation, copy-time stability/integrity checks, a no-arguments game entry point
+and complete export workflows remain under development. This install component is
 a distribution building block, not a completed game export. Current runtime
 commands still supply `--scene` explicitly; assets resolve relative to that scene.
