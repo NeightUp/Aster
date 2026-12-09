@@ -1,0 +1,265 @@
+{
+  "format": "aster.scene",
+  "version": 1,
+  "entities": [
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000300",
+      "components": {
+        "Tag": {
+          "name": "Physics camera"
+        },
+        "Transform": {
+          "position": [
+            0,
+            3,
+            12
+          ],
+          "rotation": [
+            0.9950041652780258,
+            -0.09983341664682815,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Camera": {
+          "verticalFov": 1.0471975511965976,
+          "near": 0.1,
+          "far": 100
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000301",
+      "components": {
+        "Tag": {
+          "name": "Studio and rendering"
+        },
+        "Environment": {
+          "asset": "Assets/StudioSmall09_1k.hdr",
+          "intensity": 1,
+          "rotation": 0
+        },
+        "RenderSettings": {
+          "exposure": 0,
+          "shadows": true,
+          "ambientOcclusion": {
+            "enabled": true,
+            "radius": 0.5,
+            "bias": 0.02,
+            "strength": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000302",
+      "components": {
+        "Tag": {
+          "name": "Static floor"
+        },
+        "Transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/MaterialGallery.glb",
+          "mesh": 6
+        },
+        "RigidBody": {
+          "motion": "static",
+          "mass": 1,
+          "friction": 0.5,
+          "restitution": 0,
+          "gravityScale": 1,
+          "sensor": false,
+          "continuous": true,
+          "linearVelocity": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Collider": {
+          "shape": "box",
+          "halfExtents": [
+            4,
+            0.001,
+            2
+          ]
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000310",
+      "components": {
+        "Tag": {
+          "name": "Falling sphere 1"
+        },
+        "Transform": {
+          "position": [
+            -2.3,
+            3,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/MaterialGallery.glb",
+          "mesh": 0
+        },
+        "RigidBody": {
+          "motion": "dynamic",
+          "mass": 1,
+          "friction": 0.5,
+          "restitution": 0,
+          "gravityScale": 1,
+          "sensor": false,
+          "continuous": true,
+          "linearVelocity": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Collider": {
+          "shape": "sphere",
+          "radius": 1
+        },
+        "Script": {
+          "asset": "Scripts/Bounce.lua"
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000311",
+      "components": {
+        "Tag": {
+          "name": "Falling sphere 2"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            5,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/MaterialGallery.glb",
+          "mesh": 1
+        },
+        "RigidBody": {
+          "motion": "dynamic",
+          "mass": 2,
+          "friction": 0.5,
+          "restitution": 0,
+          "gravityScale": 1,
+          "sensor": false,
+          "continuous": true,
+          "linearVelocity": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Collider": {
+          "shape": "sphere",
+          "radius": 1
+        },
+        "Script": {
+          "asset": "Scripts/Bounce.lua"
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000312",
+      "components": {
+        "Tag": {
+          "name": "Falling sphere 3"
+        },
+        "Transform": {
+          "position": [
+            2.3,
+            7,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/MaterialGallery.glb",
+          "mesh": 3
+        },
+        "RigidBody": {
+          "motion": "dynamic",
+          "mass": 3,
+          "friction": 0.5,
+          "restitution": 0,
+          "gravityScale": 1,
+          "sensor": false,
+          "continuous": true,
+          "linearVelocity": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Collider": {
+          "shape": "sphere",
+          "radius": 1
+        },
+        "Script": {
+          "asset": "Scripts/Bounce.lua"
+        }
+      }
+    }
+  ]
+}

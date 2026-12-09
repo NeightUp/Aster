@@ -1,0 +1,92 @@
+# Lua gameplay
+
+`Aster` privately links official Lua 5.5.1 sources at commit
+`7579fc9d7ed90240487251dfb69168f8e64e9294`; the MIT notice is retained.
+Lua compiles as C++ so protected errors unwind C++ objects rather than bypassing
+destructors with longjmp. Public engine headers expose no Lua types.
+
+A `Script` component contains one `asset`, a root-confined project-relative text
+source path. The editor authors the reference through shared document history;
+it does not run gameplay while editing. Runtime loads scripts beneath the scene
+directory and rejects sources above 1 MiB. Each entity gets an isolated VM and
+module state, even when several entities reference the same source.
+
+Scripts return a table with optional `OnCreate(self, dt)`, `OnUpdate(self, dt)` and
+`OnDestroy(self, dt)` functions. `dt` is 1/60 second. Scene changes are allowed
+inside lifecycle callbacks, not while evaluating the module. For example:
+
+```lua
+local ticks = 0
+return {
+    OnCreate = function(self)
+        self:SetName("Player")
+    end,
+    OnUpdate = function(self, dt)
+        ticks = ticks + 1
+        local x, y, z = self:GetPosition()
+        self:SetPosition(x + dt, y, z)
+    end
+}
+```
+
+`ScriptWorld::Step` validates references/counts, cleans up removed instances,
+then visits a creation-ordered scene snapshot. It loads each new script, calls
+OnCreate once, and calls OnUpdate if the entity/script still exists. Earlier
+callbacks may destroy later entities; those entries are rechecked and skipped.
+Entities created during callbacks enter the next tick's snapshot. A final cleanup
+calls OnDestroy once for instances removed during that tick. Removed-script
+cleanup and Stop use UUID order. OnDestroy may receive a dead entity; IsAlive
+remains safe, while component access rejects stale handles. Changing a script
+reference destroys the old instance and creates a new one at the next step.
+
+Runtime calls scripts before physics on each fixed tick, then refreshes rendering
+and the authored camera. SetPosition teleports a body on synchronization; use
+velocity, impulses or kinematic targets for physical motion. Runtime calls Stop
+on normal shutdown. Owners embedding ScriptWorld must call Stop explicitly to
+run shutdown callbacks. Its destructor releases VMs without gameplay callbacks.
+Scene and optional physics world must outlive ScriptWorld; the physics world
+must bind the same scene. All access and source-provider calls are single-threaded.
+Source providers must not mutate or reenter the world.
+
+Engine API:
+
+| Function | Result / behavior |
+| --- | --- |
+| `Aster.CreateEntity(name)` | New opaque entity, at most 100000 scene entities |
+| `Aster.FindEntity(uuid)` | Entity or nil |
+| `Aster.GetEntities()` | Creation-ordered array of opaque handles |
+| `entity:IsAlive()` | Safe after destruction |
+| `entity:Destroy()` | Destroys the live entity |
+| `entity:GetUUID()` | Persistent UUID string |
+| `entity:GetName()`, `SetName(name)` | Tag access; setter adds Tag if absent |
+| `entity:GetPosition()`, `SetPosition(x,y,z)` | World position |
+| `entity:GetScale()`, `SetScale(x,y,z)` | Signed scale |
+| `entity:GetRotation()`, `SetRotation(w,x,y,z)` | Quaternion |
+| `entity:GetLinearVelocity()`, `SetLinearVelocity(x,y,z)` | Synchronized physics velocity |
+| `entity:AddImpulse(x,y,z)` | Dynamic body impulse |
+| `entity:MoveKinematic(x,y,z,w,qx,qy,qz)` | Target for the next physics tick |
+
+Transform getters return identity defaults when absent; setters add Transform.
+Physics shape/scale constraints also apply to transform writes. All numbers must
+fit finite floats; body commands retain the bounds in `docs/Physics.md`. Names
+are limited to 4096 bytes. Entity userdata cannot be manufactured by Lua, and
+does not hold a raw scene pointer. Script state is transient and is not serialized.
+
+VM allocations are limited to 8 MiB per instance and 64 MiB per world; at most
+256 instances are accepted. Module execution and each callback have a one-million
+Lua instruction budget. Base/math/table/string/UTF-8 libraries are available.
+Filesystem, process, native module, debug and coroutine libraries are absent;
+load/loadfile/dofile, collectgarbage, print/warn and Lua pcall/xpcall are removed.
+This keeps instruction-budget errors from being swallowed by script protected
+calls. Native library operations are memory-bounded but are not a hard wall-clock
+timeout. These are application resource controls, not an OS security boundary.
+
+Runtime errors include entity UUID, source and callback context and fault the
+world. Earlier scene changes from the callback remain; gameplay ticks are not
+document transactions. Recreate the world after repair. Stop attempts all remaining
+OnDestroy callbacks, releases all instances, then reports the first failure.
+Stop is idempotent. A failed OnCreate still receives one Stop cleanup attempt.
+
+Run `AsterRuntime --scene Examples/ScriptedPhysics.aster.json` for independently
+scripted bouncing spheres. Prefab spawning, general component editing, input,
+audio bindings and editor play controls remain pending.

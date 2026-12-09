@@ -43,6 +43,9 @@ supersedes the example remote in the original specification.
   a clear module boundary. Selected stack: GLFW, NVRHI/Vulkan, GLM, miniaudio, Lua.
   Physics uses pinned Jolt 5.7.0 behind the headless PhysicsWorld adapter. Do not
   substitute a different renderer silently.
+- Lua 5.5.1 is compiled as C++ for exception unwinding. Its adapter includes lua.h
+  directly with matching C++ linkage. Keep allocating Lua calls protected, and
+  do not catch and swallow Lua's internal exception in host API dispatch.
 
 ## Validation and review
 

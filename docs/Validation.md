@@ -1,5 +1,24 @@
 # Validation record
 
+## Lua lifecycle and physics scripting — 2026-12-09
+
+Windows Debug and Release pass 52/52 CTest entries, including GPU presentation
+and resize of three independent scripted rigid bodies and live editor agent
+script-reference edits/history/save. Headless tests cover the exposed entity,
+transform and physics methods, isolated module state, equality, stale access,
+creation/destruction, skipped deleted snapshot entries, shutdown errors,
+text-path confinement, source/instance limits and memory/instruction exhaustion.
+The validation scene now runs a Lua callback before its physics tick.
+
+Review checked C++ exception linkage, protected allocating Lua operations, allocator
+accounting/lifetimes, callback invalidation, VM teardown, bounded work, serialization
+and runtime/editor dependency separation. Formatting and whitespace checks pass.
+The Jolt integration at `a85033c` passed every CI job, including Windows/macOS/Linux
+CPU builds, graphics compilation, Linux sanitizers and strict Vulkan validation.
+Lua CI results are pending for this increment. Local Khronos layers and macOS GPU
+runtime remain unavailable. Prefabs, general component editing, input, audio,
+editor play controls and packaged export remain unfinished.
+
 ## Rigid bodies and fixed-step runtime — 2026-12-09
 
 Windows Debug and Release builds pass all 50 CTest entries on the GTX 1660 SUPER.

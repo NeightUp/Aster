@@ -42,3 +42,11 @@ for index, mesh in enumerate([0, 1, 3]):
     "format": "aster.project", "version": 1, "name": "Aster falling spheres", "startScene": "Physics.aster.json"},
     indent=2) + "\n", encoding="utf-8")
 print("Generated the falling-spheres scene and project.")
+
+for entity in entities[3:]:
+    entity["components"]["Script"] = {"asset": "Scripts/Bounce.lua"}
+(root / "ScriptedPhysics.aster.json").write_text(json.dumps({
+    "format": "aster.scene", "version": 1, "entities": entities}, indent=2) + "\n", encoding="utf-8")
+(root / "ScriptedPhysics.asterproject").write_text(json.dumps({
+    "format": "aster.project", "version": 1, "name": "Aster scripted physics", "startScene": "ScriptedPhysics.aster.json"},
+    indent=2) + "\n", encoding="utf-8")

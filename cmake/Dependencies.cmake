@@ -61,6 +61,21 @@ foreach(aster_jolt_feature IN ITEMS USE_SSE4_1 USE_SSE4_2 USE_AVX USE_AVX2 USE_A
 endforeach()
 aster_dependency(jolt https://github.com/jrouwe/JoltPhysics.git cf16769bb0ede9c45d57d06068ff0689e9702f5c SOURCE_SUBDIR Build)
 
+aster_dependency(lua https://github.com/lua/lua.git 7579fc9d7ed90240487251dfb69168f8e64e9294)
+# Compile the official C/C++ common-subset sources as C++ so Lua errors unwind
+# owned C++ values instead of longjmp across their destructors. Include lua.h
+# directly in the private adapter to use the matching C++ API linkage.
+set(aster_lua_sources lapi lcode lctype ldebug ldo ldump lfunc lgc llex lmem
+    lobject lopcodes lparser lstate lstring ltable ltm lundump lvm lzio
+    lauxlib lbaselib lmathlib ltablib lstrlib lutf8lib)
+list(TRANSFORM aster_lua_sources PREPEND "${PROJECT_SOURCE_DIR}/.cache/upstream/lua/")
+list(TRANSFORM aster_lua_sources APPEND ".c")
+set_source_files_properties(${aster_lua_sources} PROPERTIES LANGUAGE CXX)
+add_library(AsterLua STATIC ${aster_lua_sources})
+target_include_directories(AsterLua SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/.cache/upstream/lua")
+target_compile_features(AsterLua PRIVATE cxx_std_20)
+set_target_properties(AsterLua PROPERTIES CXX_EXTENSIONS OFF)
+
 aster_dependency(cgltf https://github.com/jkuhlmann/cgltf.git 360db1a95480fe102ae9c69b27c5d101167ff5ba)
 add_library(AsterGltfParser STATIC "${PROJECT_SOURCE_DIR}/third_party/Cgltf.c")
 target_include_directories(AsterGltfParser SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/.cache/upstream/cgltf")

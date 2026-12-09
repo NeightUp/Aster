@@ -6,6 +6,7 @@ Retain these notices with distributed binaries and packaged source dependencies.
 
 | Dependency | Version / revision | License selected | Notice |
 | --- | --- | --- | --- |
+| Lua | 5.5.1 / `7579fc9d7ed90240487251dfb69168f8e64e9294` | MIT | `licenses/Lua.txt` |
 | Jolt Physics (CPU only) | 5.7.0 / `cf16769bb0ede9c45d57d06068ff0689e9702f5c` | MIT | `licenses/Jolt.txt` |
 | Dear ImGui (editor only) | docking / `c1e71618a602b32b56e00cd2924775acd0f4f512` | MIT | `licenses/ImGui.txt` |
 | ImGuizmo (editor only) | `5b473bc30438dc128520b90b688745bca85c4a91` | MIT | `licenses/ImGuizmo.txt` |

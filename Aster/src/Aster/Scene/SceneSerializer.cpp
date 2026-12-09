@@ -6,6 +6,7 @@
 #include "Aster/Scene/MeshRendererComponent.h"
 #include "Aster/Scene/SceneLighting.h"
 #include "Aster/Scene/TransformComponent.h"
+#include "Aster/Scripting/ScriptComponent.h"
 
 #include <nlohmann/json.hpp>
 
@@ -68,6 +69,7 @@ namespace Aster
 		(void)PrepareDirectionalLights(scene);
 		(void)PrepareRenderSettings(scene);
 		(void)PreparePhysicsBodies(scene);
+		ValidateSceneScripts(scene);
 		bool hasEnvironment = false;
 		for (auto entity : scene.GetEntities())
 		{
@@ -76,9 +78,15 @@ namespace Aster
 					type != typeid(CameraComponent) && type != typeid(MeshRendererComponent) &&
 					type != typeid(EnvironmentComponent) && type != typeid(DirectionalLightComponent) &&
 					type != typeid(RenderSettingsComponent) && type != typeid(RigidBodyComponent) &&
-					type != typeid(ColliderComponent))
+					type != typeid(ColliderComponent) && type != typeid(ScriptComponent))
 					throw std::invalid_argument("Scene contains a component without a serialization codec");
 			Json components = Json::object();
+			if (scene.HasComponent<ScriptComponent>(entity))
+			{
+				const auto& script = scene.GetComponent<ScriptComponent>(entity);
+				script.Validate();
+				components["Script"] = {{"asset", script.Asset}};
+			}
 			if (scene.HasComponent<TagComponent>(entity))
 				components["Tag"] = {{"name", scene.GetComponent<TagComponent>(entity).Tag}};
 			if (scene.HasComponent<TransformComponent>(entity))
@@ -263,6 +271,13 @@ namespace Aster
 						settings.Validate();
 						scene->AddComponent<RenderSettingsComponent>(entity, settings);
 					}
+					else if (position.key() == "Script")
+					{
+						Fields(component, {"asset"});
+						ScriptComponent script{component.at("asset").get<std::string>()};
+						script.Validate();
+						scene->AddComponent<ScriptComponent>(entity, std::move(script));
+					}
 					else if (position.key() == "RigidBody")
 					{
 						Fields(component, {"motion", "mass", "friction", "restitution", "gravityScale", "sensor",
@@ -334,6 +349,7 @@ namespace Aster
 			(void)PrepareDirectionalLights(*scene);
 			(void)PrepareRenderSettings(*scene);
 			(void)PreparePhysicsBodies(*scene);
+			ValidateSceneScripts(*scene);
 			return scene;
 		}
 		catch (const Json::exception& error)

@@ -49,6 +49,10 @@ Their strict fields, motion types, shape dimensions, scaling rules and scene bod
 limit are specified in `docs/Physics.md`. All three components must be added
 together in a single command transaction when authoring a new physics entity.
 
+`Script` contains `asset`, a project-relative Lua text source path. Runtime gives
+each entity its own module state; the editor stores the reference without running
+it. Source loading and lifecycle limits are documented in `docs/Scripting.md`.
+
 Generated UUIDs use random version-4/variant bits, are unrelated to process-local
 handles, and are not security tokens. UUID parsing accepts upper/lowercase hex;
 writing uses canonical lowercase. UUID metadata is immutable during an entity's

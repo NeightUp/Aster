@@ -7,6 +7,7 @@
 #include "Aster/Scene/Scene.h"
 #include "Aster/Scene/SceneSerializer.h"
 #include "Aster/Scene/TransformComponent.h"
+#include "Aster/Scripting/ScriptWorld.h"
 
 #include <iostream>
 #include <stdexcept>
@@ -29,7 +30,13 @@ int main()
 		scene.AddComponent<Aster::RigidBodyComponent>(object).Validate();
 		scene.AddComponent<Aster::ColliderComponent>(object).Validate();
 		Aster::PhysicsWorld physics(scene);
+		scene.AddComponent<Aster::ScriptComponent>(object, "Validation.lua");
+		Aster::ScriptWorld scripts(
+			scene, [](std::string_view)
+			{ return "return {OnUpdate = function(self, dt) self:SetName('Simulated') end}"; }, &physics);
+		scripts.Step();
 		physics.Step();
+		scripts.Stop();
 		auto temporary = scene.CreateEntity("Validation/Temporary");
 		if (!scene.DestroyEntity(temporary) || scene.IsAlive(temporary))
 			throw std::runtime_error("Entity destruction failed");

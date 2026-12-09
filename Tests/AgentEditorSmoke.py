@@ -95,6 +95,7 @@ def main():
                 "motion": "static", "mass": 1, "friction": 0.5, "restitution": 0,
                 "gravityScale": 1, "sensor": False, "continuous": True, "linearVelocity": [0, 0, 0]}},
             {"op": "add", "path": "/entities/0/components/Collider", "value": {"shape": "box", "halfExtents": [0.5, 0.5, 0.5]}},
+            {"op": "add", "path": "/entities/0/components/Script", "value": {"asset": "Behavior.lua"}},
             {"op": "add", "path": "/entities/0/components/RenderSettings", "value": {
                 "exposure": 1, "shadows": False,
                 "ambientOcclusion": {"enabled": False, "radius": 1, "bias": 0.05, "strength": 2}}}]}
@@ -114,6 +115,8 @@ def main():
         undone = call("scene.get")["scene"]["entities"][0]["components"]
         if "RigidBody" in undone or "Collider" in undone:
             raise RuntimeError("Agent physics undo failed")
+        if "Script" in undone:
+            raise RuntimeError("Agent script undo failed")
         call("scene.redo", {"expectedRevision": revision()})
         call("viewport.frame", {"expectedRevision": revision()})
         call("assets.reload", {"expectedRevision": revision()})
@@ -127,7 +130,7 @@ def main():
             raise RuntimeError("Agent light save failed")
         for patch in commands["patch"]:
             component = patch["path"].rsplit("/", 1)[-1]
-            if component in ("RigidBody", "Collider") and saved["entities"][0]["components"][component] != patch["value"]:
+            if component in ("RigidBody", "Collider", "Script") and saved["entities"][0]["components"][component] != patch["value"]:
                 raise RuntimeError("Agent physics save failed")
         saved_settings = saved["entities"][0]["components"]["RenderSettings"]
         saved_bias = saved_settings["ambientOcclusion"]["bias"]

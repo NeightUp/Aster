@@ -66,6 +66,7 @@ operations and undo history.
 ./build/debug/AsterRuntime.exe --smoke --model Tests/Fixtures/Triangle.glb
 ./build/debug/AsterRuntime.exe --smoke --scene Examples/MaterialGallery.aster.json
 ./build/debug/AsterRuntime.exe --scene Examples/Physics.aster.json
+./build/debug/AsterRuntime.exe --scene Examples/ScriptedPhysics.aster.json
 ```
 
 The first verifies GPU clear, indexed triangle coverage/depth, and context recreation
@@ -75,8 +76,9 @@ Use `--model <file>` without `--smoke` to keep the asset preview open.
 using the editor's shared HDR mesh/sky renderer. It uses the first authored camera
 in entity creation order, or fits a default inspection camera when none exists.
 Scenes with rigid bodies simulate at 60 Hz; the falling-spheres example shares
-the material gallery assets. See `docs/Physics.md`. Lua gameplay and packaged
-export remain pending. Add `--require-validation` to
+the material gallery assets. Lua lifecycle callbacks drive the scripted bouncing
+spheres; see `docs/Physics.md` and `docs/Scripting.md` for API coverage and limits.
+Packaged export remains pending. Add `--require-validation` to
 require Khronos validation layers. NVRHI validation is always on. For LLVM-MinGW,
 put `.tools/llvm-mingw-20261202-ucrt-x86_64/bin` on the current process PATH before
 launching an executable directly. `Build.ps1 -GpuTests` registers GPU readback,

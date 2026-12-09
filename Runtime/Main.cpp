@@ -7,6 +7,7 @@
 #include "Aster/Scene/CameraComponent.h"
 #include "Aster/Scene/SceneSerializer.h"
 #include "Aster/Scene/TransformComponent.h"
+#include "Aster/Scripting/ScriptWorld.h"
 
 #include <algorithm>
 #include <chrono>
@@ -94,14 +95,22 @@ int main(int argc, char** argv)
 		Aster::VulkanContext context(&window, settings);
 		std::unique_ptr<Aster::SceneRenderer> renderer;
 		std::unique_ptr<Aster::PhysicsWorld> physics;
+		std::unique_ptr<Aster::ScriptWorld> scripts;
 		Aster::CameraComponent camera;
 		Aster::Entity activeCamera;
 		Aster::TransformComponent cameraTransform;
 		cameraTransform.Position = {0, 0, 5};
 		if (scene)
 		{
-			if (!Aster::PreparePhysicsBodies(*scene).empty())
+			bool hasScripts = false;
+			for (auto entity : scene->GetEntities())
+				hasScripts = hasScripts || scene->HasComponent<Aster::ScriptComponent>(entity);
+			if (hasScripts || !Aster::PreparePhysicsBodies(*scene).empty())
 				physics = std::make_unique<Aster::PhysicsWorld>(*scene);
+			if (hasScripts)
+				scripts = std::make_unique<Aster::ScriptWorld>(
+					*scene, [&](std::string_view asset) { return Aster::LoadScriptSource(sceneRoot, asset); },
+					physics.get());
 			renderer = std::make_unique<Aster::SceneRenderer>(context.GetRHIDevice());
 			renderer->Update(*scene, sceneRoot);
 			// Use the first authored camera in creation order. Without one, fit
@@ -161,7 +170,13 @@ int main(int argc, char** argv)
 			previousTime = now;
 			if (physics)
 			{
-				auto result = clock.Advance(smoke ? Aster::FixedStepClock::Delta : elapsed, [&] { physics->Step(); });
+				auto result = clock.Advance(smoke ? Aster::FixedStepClock::Delta : elapsed,
+											[&]
+											{
+												if (scripts)
+													scripts->Step();
+												physics->Step();
+											});
 				simulationSteps += result.Steps;
 				if (result.Steps)
 					renderer->Update(*scene, sceneRoot);
@@ -195,6 +210,9 @@ int main(int argc, char** argv)
 			if (smoke && std::chrono::steady_clock::now() > deadline)
 				throw std::runtime_error("Presentation smoke test timed out");
 		}
+		size_t finalScriptCount = scripts ? scripts->GetInstanceCount() : 0;
+		if (scripts)
+			scripts->Stop();
 		if (context.GetErrorCount() != 0)
 			throw std::runtime_error("Vulkan/NVRHI validation errors occurred");
 		if (smoke && frames < 8)
@@ -202,6 +220,8 @@ int main(int argc, char** argv)
 		std::cout << "Presented " << frames << " frames\n";
 		if (physics)
 			std::cout << "Simulated " << simulationSteps << " fixed physics steps\n";
+		if (scripts)
+			std::cout << "Updated " << finalScriptCount << " script instances\n";
 		return 0;
 	}
 	catch (const std::exception& error)

@@ -151,6 +151,8 @@ int main(int argc, char** argv)
 		std::string physicsDraftEntity, physicsDraftSource;
 		Aster::RigidBodyComponent physicsBodyDraft;
 		Aster::ColliderComponent colliderDraft;
+		std::array<char, 1024> scriptDraft{};
+		std::string scriptDraftEntity, scriptDraftSource;
 		std::string status = "Ready";
 		unsigned frame = 0;
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
@@ -581,6 +583,27 @@ int main(int argc, char** argv)
 					if (components.contains("RigidBody") && ImGui::Button("Remove physics"))
 						apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/RigidBody"}},
 													 {{"op", "remove"}, {"path", prefix + "/components/Collider"}}}));
+				}
+				const auto scriptSource =
+					components.contains("Script") ? components["Script"]["asset"].get<std::string>() : "";
+				if (scriptDraftEntity != selection || scriptDraftSource != scriptSource)
+				{
+					scriptDraft.fill(0);
+					if (scriptSource.size() < scriptDraft.size())
+						std::memcpy(scriptDraft.data(), scriptSource.data(), scriptSource.size());
+					scriptDraftEntity = selection;
+					scriptDraftSource = scriptSource;
+				}
+				if (ImGui::CollapsingHeader("Lua script",
+											components.contains("Script") ? ImGuiTreeNodeFlags_DefaultOpen : 0))
+				{
+					ImGui::InputText("Script asset", scriptDraft.data(), scriptDraft.size());
+					if (ImGui::Button("Set script"))
+						apply(nlohmann::json::array({{{"op", "add"},
+													  {"path", prefix + "/components/Script"},
+													  {"value", {{"asset", scriptDraft.data()}}}}}));
+					if (components.contains("Script") && ImGui::Button("Remove script"))
+						apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/Script"}}}));
 				}
 				if (ImGui::Button("Delete entity"))
 				{
