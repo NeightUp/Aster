@@ -34,7 +34,10 @@ color-space-correct texture mips, tangent-space normals, vertex/material factors
 metallic/roughness direct lighting, alpha masking, and
 D32 depth testing. Scene meshes render linear radiance into RGBA16F with D32 depth;
 a separate fullscreen tone/exposure pass writes the display image before UI
-composition. The editor viewport and runtime preview share this path. Unlit
+composition. The editor viewport and runtime preview share this path.
+`SceneRenderer` owns asset preparation, model/environment GPU caches, sky and
+mesh drawing without editor dependencies. `AsterRuntime --scene` loads authored
+scene meshes, HDR environments and cameras through it. Unlit
 materials skip lighting but receive the same global display transform.
 It is not yet the complete PBR scene renderer. Frames
 are serialized with device-idle waits for lifecycle correctness. Frame pipelining

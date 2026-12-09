@@ -1,0 +1,97 @@
+#include "Aster/Renderer/SceneRenderer.h"
+#include <cmath>
+#include <stdexcept>
+
+namespace Aster
+{
+	bool SceneRenderer::Update(const Scene& scene, const std::filesystem::path& root)
+	{
+		const auto canonical = std::filesystem::canonical(root);
+		const bool first = canonical != m_Root || m_Meshes.empty();
+		if (canonical != m_Root)
+		{
+			auto assets = std::make_unique<SceneAssets>(canonical);
+			m_Models.clear();
+			m_Environments.clear();
+			ClearScene();
+			m_Assets = std::move(assets);
+			m_Root = canonical;
+		}
+		auto meshes = m_Assets->Prepare(scene);
+		auto environment = m_Assets->PrepareEnvironment(scene);
+		std::shared_ptr<EnvironmentTextures> textures;
+		if (environment)
+		{
+			if (!m_EnvironmentBRDF)
+				m_EnvironmentBRDF = EnvironmentTextures::CreateBRDF(m_Device);
+			auto found = m_Environments.find(environment->Map);
+			if (found == m_Environments.end())
+				found =
+					m_Environments
+						.emplace(environment->Map,
+								 std::make_shared<EnvironmentTextures>(m_Device, *environment->Map, m_EnvironmentBRDF))
+						.first;
+			textures = found->second;
+		}
+		for (const auto& mesh : meshes)
+			if (!m_Models.contains(mesh.Model.get()))
+				m_Models.emplace(mesh.Model.get(), std::make_unique<MeshPreview>(m_Device, *mesh.Model, false));
+		for (auto& [model, preview] : m_Models)
+		{
+			(void)model;
+			preview->SetEnvironment(environment ? environment->Map.get() : nullptr,
+									environment ? environment->Intensity : 1,
+									environment ? environment->RotationRadians : 0, textures.get());
+		}
+		m_Meshes = std::move(meshes);
+		m_CurrentEnvironment = std::move(textures);
+		m_EnvironmentIntensity = environment ? environment->Intensity : 1;
+		m_EnvironmentRotation = environment ? environment->RotationRadians : 0;
+		return first && !m_Meshes.empty();
+	}
+
+	void SceneRenderer::ClearScene()
+	{
+		m_Meshes.clear();
+		m_CurrentEnvironment.reset();
+	}
+
+	void SceneRenderer::ReloadAssets()
+	{
+		ClearScene();
+		m_Models.clear();
+		m_Environments.clear();
+		m_Assets.reset();
+		m_Root.clear();
+	}
+
+	void SceneRenderer::Draw(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
+							 const glm::mat4& viewProjection, glm::vec3 eye)
+	{
+		if (!commands || !framebuffer)
+			throw std::invalid_argument("Scene rendering requires commands and a framebuffer");
+		const auto& info = framebuffer->getFramebufferInfo();
+		if (framebuffer->getDesc().colorAttachments.size() != 1 ||
+			info.colorFormats[0] != nvrhi::Format::RGBA16_FLOAT || info.depthFormat != nvrhi::Format::D32 ||
+			info.sampleCount != 1)
+			throw std::invalid_argument("Scene rendering requires single-sample HDR color and D32 depth");
+		for (int column = 0; column < 4; ++column)
+			for (int row = 0; row < 4; ++row)
+				if (!std::isfinite(viewProjection[column][row]))
+					throw std::invalid_argument("Scene camera matrix must be finite");
+		for (int channel = 0; channel < 3; ++channel)
+			if (!std::isfinite(eye[channel]))
+				throw std::invalid_argument("Scene camera position must be finite");
+		double determinant = glm::determinant(glm::dmat4(viewProjection));
+		if (!std::isfinite(determinant) || determinant == 0)
+			throw std::invalid_argument("Scene camera matrix must be invertible");
+		if (m_CurrentEnvironment)
+			m_SkyRenderer.Draw(commands, framebuffer, m_CurrentEnvironment->GetRadiance(), viewProjection, eye,
+							   m_EnvironmentIntensity, m_EnvironmentRotation);
+		std::map<const ModelAsset*, std::vector<MeshPreview::MeshInstance>> batches;
+		for (const auto& mesh : m_Meshes)
+			batches[mesh.Model.get()].push_back({mesh.MeshIndex, mesh.World});
+		for (const auto& [model, instances] : batches)
+			m_Models.at(model)->DrawMeshes(commands, framebuffer, instances, viewProjection, eye);
+	}
+}

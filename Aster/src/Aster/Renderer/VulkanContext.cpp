@@ -400,10 +400,12 @@ namespace Aster
 			return m_RHI;
 		}
 
-		bool Present(const std::array<float, 4>& color, const FrameOverlay& overlay)
+		bool Present(const std::array<float, 4>& color, const FrameOverlay& overlay, const FrameScene& scene)
 		{
 			if (!m_Window)
 				throw std::logic_error("Cannot present without a window");
+			if (scene && m_Preview)
+				throw std::invalid_argument("Choose a scene renderer or a model preview");
 			for (float channel : color)
 				if (!std::isfinite(channel))
 					throw std::invalid_argument("Clear color must be finite");
@@ -433,13 +435,16 @@ namespace Aster
 			commands->clearTextureFloat(m_Targets[index], nvrhi::AllSubresources,
 										nvrhi::Color(color[0], color[1], color[2], color[3]));
 			commands->clearDepthStencilTexture(m_Depth, nvrhi::AllSubresources, true, 1.0f, false, 0);
-			if (m_Preview)
+			if (m_Preview || scene)
 			{
 				commands->clearTextureFloat(m_HDR, nvrhi::AllSubresources,
 											nvrhi::Color(color[0], color[1], color[2], color[3]));
 				float aspect = static_cast<float>(m_Extent.width) / static_cast<float>(m_Extent.height);
-				m_Preview->Draw(commands, m_HDRFramebuffer, m_Preview->GetPreviewCamera(aspect),
-								m_Preview->GetPreviewCameraPosition(aspect));
+				if (scene)
+					scene(commands, m_HDRFramebuffer);
+				else
+					m_Preview->Draw(commands, m_HDRFramebuffer, m_Preview->GetPreviewCamera(aspect),
+									m_Preview->GetPreviewCameraPosition(aspect));
 				m_ToneMapper->Draw(commands, m_HDR, m_Framebuffers[index]);
 			}
 			if (overlay)
@@ -1012,9 +1017,9 @@ namespace Aster
 		return m_Impl->GetRHIDevice();
 	}
 
-	bool VulkanContext::Present(const std::array<float, 4>& color, const FrameOverlay& overlay)
+	bool VulkanContext::Present(const std::array<float, 4>& color, const FrameOverlay& overlay, const FrameScene& scene)
 	{
-		return m_Impl->Present(color, overlay);
+		return m_Impl->Present(color, overlay, scene);
 	}
 	void VulkanContext::VerifyReadback()
 	{

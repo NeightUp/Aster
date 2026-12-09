@@ -1,8 +1,16 @@
 #include "Aster/Assets/ModelAsset.h"
 #include "Aster/Platform/Window.h"
+#include "Aster/Renderer/SceneRenderer.h"
 #include "Aster/Renderer/VulkanContext.h"
+#include "Aster/Scene/CameraComponent.h"
+#include "Aster/Scene/SceneSerializer.h"
+#include "Aster/Scene/TransformComponent.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <fstream>
+#include <glm/gtc/matrix_transform.hpp>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -13,7 +21,7 @@ int main(int argc, char** argv)
 	try
 	{
 		bool gpuTest = false, smoke = false, requireValidation = false;
-		std::string modelPath;
+		std::string modelPath, scenePath;
 		for (int index = 1; index < argc; ++index)
 		{
 			std::string option = argv[index];
@@ -25,6 +33,8 @@ int main(int argc, char** argv)
 				requireValidation = true;
 			else if (option == "--model" && index + 1 < argc)
 				modelPath = argv[++index];
+			else if (option == "--scene" && index + 1 < argc)
+				scenePath = argv[++index];
 			else
 				throw std::invalid_argument("Unknown option: " + option);
 		}
@@ -32,6 +42,26 @@ int main(int argc, char** argv)
 			throw std::invalid_argument("Choose --gpu-test or --smoke");
 		if (gpuTest && !modelPath.empty())
 			throw std::invalid_argument("--model is for windowed preview; omit it for --gpu-test");
+		if ((!scenePath.empty() && !modelPath.empty()) || (gpuTest && !scenePath.empty()))
+			throw std::invalid_argument("--scene is mutually exclusive with --model and --gpu-test");
+		std::unique_ptr<Aster::Scene> scene;
+		std::filesystem::path sceneRoot;
+		if (!scenePath.empty())
+		{
+			auto path = std::filesystem::canonical(scenePath);
+			if (!std::filesystem::is_regular_file(path))
+				throw std::invalid_argument("Scene must be a regular file");
+			auto size = std::filesystem::file_size(path);
+			if (size > Aster::SceneSerializer::MaxDocumentBytes)
+				throw std::invalid_argument("Scene exceeds document size limit");
+			std::ifstream input(path, std::ios::binary);
+			std::string document(static_cast<size_t>(size), '\0');
+			if (!input.read(document.data(), static_cast<std::streamsize>(size)) ||
+				input.peek() != std::char_traits<char>::eof())
+				throw std::invalid_argument("Cannot read stable scene file");
+			scene = Aster::SceneSerializer::Deserialize(document);
+			sceneRoot = path.parent_path();
+		}
 		Aster::GraphicsSettings settings{requireValidation};
 		if (gpuTest)
 		{
@@ -60,15 +90,73 @@ int main(int argc, char** argv)
 		}
 		Aster::Window window;
 		Aster::VulkanContext context(&window, settings);
+		std::unique_ptr<Aster::SceneRenderer> renderer;
+		Aster::CameraComponent camera;
+		Aster::TransformComponent cameraTransform;
+		cameraTransform.Position = {0, 0, 5};
+		if (scene)
+		{
+			renderer = std::make_unique<Aster::SceneRenderer>(context.GetRHIDevice());
+			renderer->Update(*scene, sceneRoot);
+			// Use the first authored camera in creation order. Without one, fit
+			// an inspection camera to the mesh bounds, like the editor's Frame All.
+			bool foundCamera = false;
+			for (auto entity : scene->GetEntities())
+				if (scene->HasComponent<Aster::CameraComponent>(entity))
+				{
+					camera = scene->GetComponent<Aster::CameraComponent>(entity);
+					cameraTransform = scene->HasComponent<Aster::TransformComponent>(entity)
+										  ? scene->GetComponent<Aster::TransformComponent>(entity)
+										  : Aster::TransformComponent{};
+					foundCamera = true;
+					break;
+				}
+			if (!foundCamera && !renderer->GetMeshes().empty())
+			{
+				auto minimum = renderer->GetMeshes().front().Minimum;
+				auto maximum = renderer->GetMeshes().front().Maximum;
+				for (const auto& mesh : renderer->GetMeshes())
+				{
+					minimum = glm::min(minimum, mesh.Minimum);
+					maximum = glm::max(maximum, mesh.Maximum);
+				}
+				auto center = minimum * 0.5f + maximum * 0.5f;
+				float distance = std::max(glm::length(maximum - center) * 3, 0.1f);
+				if (!std::isfinite(distance) || distance > 1e8f ||
+					glm::any(glm::greaterThan(glm::abs(center), glm::vec3(1e8f))))
+					throw std::invalid_argument("Scene bounds exceed runtime inspection camera range");
+				distance = std::max(distance,
+									std::max({std::abs(center.x), std::abs(center.y), std::abs(center.z)}) * 0.00001f);
+				cameraTransform.Position = center + glm::vec3(0, 0, distance);
+				camera.NearClip = std::max(distance * 0.001f, 0.00001f);
+				camera.FarClip = std::max(distance * 100, 100.0f);
+			}
+		}
 		if (!modelPath.empty())
 			context.SetPreviewModel(Aster::GltfImporter::Import(modelPath));
+		if (renderer)
+		{
+			// Validate the camera before acquiring a swapchain image.
+			(void)camera.GetProjection(1);
+			(void)cameraTransform.GetViewMatrix();
+		}
 		std::cout << "Vulkan device: " << context.GetDeviceName() << '\n';
 		int frames = 0;
 		auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
 		while (!window.ShouldClose())
 		{
 			window.PollEvents();
-			if (context.Present({0.035f, 0.06f, 0.10f, 1.0f}))
+			Aster::VulkanContext::FrameScene drawScene;
+			if (renderer)
+				drawScene = [&](nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer)
+				{
+					const auto& info = framebuffer->getFramebufferInfo();
+					float aspect = static_cast<float>(info.width) / static_cast<float>(info.height);
+					renderer->Draw(commands, framebuffer,
+								   camera.GetProjection(aspect) * cameraTransform.GetViewMatrix(),
+								   cameraTransform.Position);
+				};
+			if (context.Present({0.035f, 0.06f, 0.10f, 1.0f}, {}, drawScene))
 				++frames;
 			else
 				std::this_thread::sleep_for(std::chrono::milliseconds(10));

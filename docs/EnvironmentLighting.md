@@ -35,7 +35,8 @@ with retained resource ownership. Occlusion affects diffuse and specular IBL;
 unlit materials ignore both. Preprocessing is synchronous and bounded; cache
 reload can pause interaction while baking. Production asset preprocessing and
 asynchronous loading remain future work.
-The runtime's whole-model preview does not yet load scene environments.
+The runtime's `--scene` mode loads scene environments through the same renderer
+as the editor. Its separate `--model` preview does not select an environment.
 
 The viewport sky samples the original HDR radiance at its source resolution,
 with horizontal wrapping and vertical clamping. It uses the same environment

@@ -64,11 +64,17 @@ operations and undo history.
 ./build/debug/AsterRuntime.exe --gpu-test
 ./build/debug/AsterRuntime.exe --smoke
 ./build/debug/AsterRuntime.exe --smoke --model Tests/Fixtures/Triangle.glb
+./build/debug/AsterRuntime.exe --smoke --scene Examples/MaterialGallery.aster.json
 ```
 
 The first verifies GPU clear, indexed triangle coverage/depth, and context recreation
 without a window. The windowed checks present eight frames and resize before closing.
-Use `--model <file>` without `--smoke` to keep the asset preview open. Add `--require-validation` to
+Use `--model <file>` without `--smoke` to keep the asset preview open.
+`--scene <file>` loads a scene with assets confined beneath that scene's directory,
+using the editor's shared HDR mesh/sky renderer. It uses the first authored camera
+in entity creation order, or fits a default inspection camera when none exists.
+This currently renders a static scene; gameplay simulation and packaged export
+remain pending. Add `--require-validation` to
 require Khronos validation layers. NVRHI validation is always on. For LLVM-MinGW,
 put `.tools/llvm-mingw-20261202-ucrt-x86_64/bin` on the current process PATH before
 launching an executable directly. `Build.ps1 -GpuTests` registers GPU readback,

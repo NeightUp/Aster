@@ -9,7 +9,7 @@ namespace Aster
 {
 	std::optional<UUID> SceneViewport::Pick(glm::vec2 coordinates) const
 	{
-		return PickSceneMesh(m_Meshes, GetViewProjection(), coordinates);
+		return PickSceneMesh(m_Renderer.GetMeshes(), GetViewProjection(), coordinates);
 	}
 	SceneViewport::~SceneViewport()
 	{
@@ -19,49 +19,8 @@ namespace Aster
 
 	void SceneViewport::Update(const Scene& scene, const std::filesystem::path& root)
 	{
-		const auto canonical = std::filesystem::canonical(root);
-		if (canonical != m_Root)
-		{
-			auto assets = std::make_unique<SceneAssets>(canonical);
-			m_Models.clear();
-			m_Environments.clear();
-			ClearScene();
-			m_Assets = std::move(assets);
-			m_Root = canonical;
-		}
-		auto meshes = m_Assets->Prepare(scene);
-		auto environment = m_Assets->PrepareEnvironment(scene);
-		std::shared_ptr<EnvironmentTextures> textures;
-		if (environment)
-		{
-			if (!m_EnvironmentBRDF)
-				m_EnvironmentBRDF = EnvironmentTextures::CreateBRDF(m_Device);
-			auto found = m_Environments.find(environment->Map);
-			if (found == m_Environments.end())
-				found =
-					m_Environments
-						.emplace(environment->Map,
-								 std::make_shared<EnvironmentTextures>(m_Device, *environment->Map, m_EnvironmentBRDF))
-						.first;
-			textures = found->second;
-		}
-		for (const auto& mesh : meshes)
-			if (!m_Models.contains(mesh.Model.get()))
-				m_Models.emplace(mesh.Model.get(), std::make_unique<MeshPreview>(m_Device, *mesh.Model, false));
-		for (auto& [model, preview] : m_Models)
-		{
-			(void)model;
-			preview->SetEnvironment(environment ? environment->Map.get() : nullptr,
-									environment ? environment->Intensity : 1,
-									environment ? environment->RotationRadians : 0, textures.get());
-		}
-		const bool first = m_Meshes.empty() && !meshes.empty();
-		m_Meshes = std::move(meshes);
-		if (first)
+		if (m_Renderer.Update(scene, root))
 			FrameAll();
-		m_CurrentEnvironment = std::move(textures);
-		m_EnvironmentIntensity = environment ? environment->Intensity : 1;
-		m_EnvironmentRotation = environment ? environment->RotationRadians : 0;
 	}
 
 	void SceneViewport::Resize(uint32_t width, uint32_t height)
@@ -127,14 +86,14 @@ namespace Aster
 
 	void SceneViewport::FrameAll()
 	{
-		if (m_Meshes.empty())
+		if (m_Renderer.GetMeshes().empty())
 		{
 			m_Center = {0, 0, 0};
 			m_Distance = 5;
 			return;
 		}
-		auto minimum = m_Meshes.front().Minimum, maximum = m_Meshes.front().Maximum;
-		for (const auto& mesh : m_Meshes)
+		auto minimum = m_Renderer.GetMeshes().front().Minimum, maximum = m_Renderer.GetMeshes().front().Maximum;
+		for (const auto& mesh : m_Renderer.GetMeshes())
 		{
 			minimum = glm::min(minimum, mesh.Minimum);
 			maximum = glm::max(maximum, mesh.Maximum);
@@ -182,14 +141,7 @@ namespace Aster
 			return;
 		commands->clearTextureFloat(m_HDR, nvrhi::AllSubresources, nvrhi::Color(0.035f, 0.04f, 0.055f, 1));
 		commands->clearDepthStencilTexture(m_Depth, nvrhi::AllSubresources, true, 1, false, 0);
-		if (m_CurrentEnvironment)
-			m_SkyRenderer.Draw(commands, m_Framebuffer, m_CurrentEnvironment->GetRadiance(), GetViewProjection(),
-							   GetEye(), m_EnvironmentIntensity, m_EnvironmentRotation);
-		std::map<const ModelAsset*, std::vector<MeshPreview::MeshInstance>> batches;
-		for (const auto& mesh : m_Meshes)
-			batches[mesh.Model.get()].push_back({mesh.MeshIndex, mesh.World});
-		for (const auto& [model, instances] : batches)
-			m_Models.at(model)->DrawMeshes(commands, m_Framebuffer, instances, GetViewProjection(), GetEye());
+		m_Renderer.Draw(commands, m_Framebuffer, GetViewProjection(), GetEye());
 		m_ToneMapper.Draw(commands, m_HDR, m_DisplayFramebuffer);
 	}
 }

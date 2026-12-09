@@ -1,9 +1,6 @@
 #pragma once
-#include "Aster/Assets/SceneAssets.h"
 #include "Aster/Editor/GuiRenderer.h"
-#include "Aster/Renderer/EnvironmentTextures.h"
-#include "Aster/Renderer/MeshPreview.h"
-#include "Aster/Renderer/SkyRenderer.h"
+#include "Aster/Renderer/SceneRenderer.h"
 #include "Aster/Renderer/ToneMapper.h"
 
 namespace Aster
@@ -14,7 +11,7 @@ namespace Aster
 	{
 	public:
 		SceneViewport(nvrhi::IDevice* device, GuiRenderer& gui)
-			: m_Device(device), m_Gui(gui), m_ToneMapper(device), m_SkyRenderer(device)
+			: m_Device(device), m_Gui(gui), m_ToneMapper(device), m_Renderer(device)
 		{
 		}
 		~SceneViewport();
@@ -26,16 +23,11 @@ namespace Aster
 		void FrameAll();
 		void ClearScene()
 		{
-			m_Meshes.clear();
-			m_CurrentEnvironment.reset();
+			m_Renderer.ClearScene();
 		}
 		void ReloadAssets()
 		{
-			ClearScene();
-			m_Models.clear();
-			m_Environments.clear();
-			m_Assets.reset();
-			m_Root.clear();
+			m_Renderer.ReloadAssets();
 		}
 		void Navigate(glm::vec2 orbit, glm::vec2 pan, float zoom);
 		ImTextureRef GetImage() const
@@ -44,7 +36,7 @@ namespace Aster
 		}
 		size_t GetMeshCount() const
 		{
-			return m_Meshes.size();
+			return m_Renderer.GetMeshes().size();
 		}
 		glm::mat4 GetViewProjection() const;
 		glm::mat4 GetView() const;
@@ -56,15 +48,7 @@ namespace Aster
 		nvrhi::IDevice* m_Device;
 		GuiRenderer& m_Gui;
 		ToneMapper m_ToneMapper;
-		SkyRenderer m_SkyRenderer;
-		std::filesystem::path m_Root;
-		std::unique_ptr<SceneAssets> m_Assets;
-		std::vector<SceneMesh> m_Meshes;
-		std::map<const ModelAsset*, std::unique_ptr<MeshPreview>> m_Models;
-		std::map<std::shared_ptr<const EnvironmentMap>, std::shared_ptr<EnvironmentTextures>> m_Environments;
-		nvrhi::TextureHandle m_EnvironmentBRDF;
-		std::shared_ptr<EnvironmentTextures> m_CurrentEnvironment;
-		float m_EnvironmentIntensity = 1, m_EnvironmentRotation = 0;
+		SceneRenderer m_Renderer;
 		nvrhi::TextureHandle m_Color, m_HDR, m_Depth;
 		nvrhi::FramebufferHandle m_Framebuffer, m_DisplayFramebuffer;
 		ImTextureRef m_Image;

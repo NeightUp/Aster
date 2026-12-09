@@ -37,8 +37,11 @@ namespace Aster
 		bool IsValidationEnabled() const;
 		size_t GetErrorCount() const;
 		using FrameOverlay = std::function<void(nvrhi::ICommandList*, nvrhi::IFramebuffer*)>;
+		// Optional scene callback draws into cleared linear HDR + D32 attachments
+		// before tone mapping and the display overlay. Mutually exclusive with a model preview.
+		using FrameScene = FrameOverlay;
 		// Overlay resources must outlive submission; Present waits for GPU completion.
-		bool Present(const std::array<float, 4>& color, const FrameOverlay& overlay = {});
+		bool Present(const std::array<float, 4>& color, const FrameOverlay& overlay = {}, const FrameScene& scene = {});
 		nvrhi::IDevice* GetRHIDevice() const;
 		void VerifyReadback();
 		void SetPreviewModel(const ModelAsset& model);

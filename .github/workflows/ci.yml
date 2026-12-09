@@ -83,6 +83,12 @@ jobs:
       - name: Linux validated editor and resize
         if: runner.os == 'Linux'
         run: xvfb-run -a ./build/graphics/AsterEditor --smoke --project Examples/Graphics.asterproject --require-validation
+      - name: Linux validated shared scene renderer
+        if: runner.os == 'Linux'
+        run: ./build/graphics/Tests/AsterSceneRendererTests Examples --require-validation
+      - name: Linux validated runtime scene and resize
+        if: runner.os == 'Linux'
+        run: xvfb-run -a ./build/graphics/AsterRuntime --smoke --scene Examples/Graphics.aster.json --require-validation
       - name: Linux validated gizmo gestures
         if: runner.os == 'Linux'
         run: ./build/graphics/Tests/AsterGizmoTests --require-validation
