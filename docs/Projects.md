@@ -48,11 +48,14 @@ files. Missing/unsupported assets clear the drawn scene and report the error;
 they do not silently retain an old rendering. Mesh indices address raw glTF
 meshes before glTF node transforms. Instances share immutable CPU and GPU assets.
 
-Select an entity in Hierarchy to show its translation gizmo. Drag an axis or plane
-to move it; release commits one undo step. Escape during a drag cancels the whole
+Select an entity in Hierarchy and choose Translate, Rotate or Scale above the
+viewport. Translation and rotation use world axes; scale uses local axes, with
+a central uniform scale handle. Release commits one undo step. Escape cancels the whole
 gesture and preserves redo history. Other scene edits, project opening and saving
-are disabled until the drag finishes. Rotation and signed scale are preserved;
-their inspector fields remain available outside a drag.
+are disabled until the drag finishes. Each operation preserves the other transform
+fields. Scaling multiplies the initial signed axes by positive factors; mirroring
+and zero axes are preserved. Use inspector scale fields to change signs or restore
+a zero axis. There is no snap control or local/world rotation toggle yet.
 
 Click a mesh in Viewport to select it, or click empty space to clear selection.
 Gizmo handles take priority over picking. Selection uses triangle geometry and

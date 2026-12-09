@@ -1,5 +1,22 @@
 # Validation record
 
+## Rotation and scale gizmos — 2026-12-09
+
+Windows LLVM-MinGW Debug and Release pass 60/60 CTest entries. The real GPU
+gesture test now drags rotation and uniform scale handles on an object with
+mirrored nonuniform scale. It checks that unrelated transform fields and scale
+signs survive, each gesture contributes one undo entry, undo/redo restores exact
+snapshots, Escape cancels edits while preserving redo, and mode changes during
+a gesture are rejected. Existing translation, renderer and live editor checks
+also pass. Formatting and whitespace checks pass.
+
+Review covered signed-scale ownership, quaternion extraction from rigid matrices,
+transaction lifetime, and shared document validation. Only the edited transform
+field is patched. Local tests render ImGuizmo using the GTX 1660 SUPER; they do
+not establish manual handle ergonomics or other-platform rendering. Khronos
+layers remain unavailable locally. CI for input commit 6237e31 was queued when
+checked; CI for these gizmo changes is pending.
+
 ## Gameplay input — 2026-12-09
 
 Windows LLVM-MinGW Debug and Release pass 60/60 CTest entries, including

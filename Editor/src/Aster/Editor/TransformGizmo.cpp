@@ -3,9 +3,19 @@
 #include <ImGuizmo.h>
 #include <glm/gtc/type_ptr.hpp>
 #include <nlohmann/json.hpp>
+#include <stdexcept>
 
 namespace Aster
 {
+	void TransformGizmo::SetOperation(GizmoOperation operation)
+	{
+		if (operation != GizmoOperation::Translate && operation != GizmoOperation::Rotate &&
+			operation != GizmoOperation::Scale)
+			throw std::invalid_argument("Unknown gizmo operation");
+		if (IsActive())
+			throw std::logic_error("Cannot change gizmo operation during a gesture");
+		m_Operation = operation;
+	}
 	void TransformGizmo::Cancel(SceneDocument& document)
 	{
 		if (IsActive() && document.IsTransactionActive())
@@ -44,8 +54,13 @@ namespace Aster
 		const auto selected = scene.FindEntity(UUID::Parse(selection));
 		if (!scene.HasComponent<TransformComponent>(selected))
 			return;
-		glm::mat4 world(1);
-		world[3] = glm::vec4(scene.GetComponent<TransformComponent>(selected).Position, 1);
+		const auto transform = scene.GetComponent<TransformComponent>(selected);
+		glm::mat4 world = m_Operation == GizmoOperation::Translate ? glm::mat4(1)
+																   : glm::mat4_cast(glm::normalize(transform.Rotation));
+		world[3] = glm::vec4(transform.Position, 1);
+		const auto operation = m_Operation == GizmoOperation::Translate ? ImGuizmo::TRANSLATE
+							   : m_Operation == GizmoOperation::Rotate	? ImGuizmo::ROTATE
+																		: ImGuizmo::SCALE;
 		const auto view = viewport.GetView();
 		auto projection = viewport.GetProjection();
 		// ImGuizmo expects +Y-up clip coordinates and performs its own screen flip.
@@ -55,12 +70,14 @@ namespace Aster
 		ImGuizmo::SetRect(position.x, position.y, size.x, size.y);
 		ImGuizmo::SetOrthographic(false);
 		ImGuizmo::Enable(true);
-		const bool changed = ImGuizmo::Manipulate(glm::value_ptr(view), glm::value_ptr(projection), ImGuizmo::TRANSLATE,
-												  ImGuizmo::WORLD, glm::value_ptr(world));
-		m_Hovered = ImGuizmo::IsOver(ImGuizmo::TRANSLATE);
+		const bool changed = ImGuizmo::Manipulate(
+			glm::value_ptr(view), glm::value_ptr(projection), operation,
+			m_Operation == GizmoOperation::Scale ? ImGuizmo::LOCAL : ImGuizmo::WORLD, glm::value_ptr(world));
+		m_Hovered = ImGuizmo::IsOver(operation);
 		if (ImGuizmo::IsUsing() && !IsActive())
 		{
 			m_EntityID = selection;
+			m_InitialScale = transform.Scale;
 			try
 			{
 				document.BeginTransaction();
@@ -78,10 +95,25 @@ namespace Aster
 				if (entities[index] == selected)
 				{
 					using Json = nlohmann::json;
+					std::string field = "position";
+					Json value = {world[3].x, world[3].y, world[3].z};
+					if (m_Operation == GizmoOperation::Rotate)
+					{
+						const auto rotation = glm::normalize(glm::quat_cast(glm::mat3(world)));
+						field = "rotation";
+						value = {rotation.w, rotation.x, rotation.y, rotation.z};
+					}
+					else if (m_Operation == GizmoOperation::Scale)
+					{
+						field = "scale";
+						value = {m_InitialScale.x * glm::length(glm::vec3(world[0])),
+								 m_InitialScale.y * glm::length(glm::vec3(world[1])),
+								 m_InitialScale.z * glm::length(glm::vec3(world[2]))};
+					}
 					const auto patch =
 						Json::array({{{"op", "replace"},
-									  {"path", "/entities/" + std::to_string(index) + "/components/Transform/position"},
-									  {"value", {world[3].x, world[3].y, world[3].z}}}});
+									  {"path", "/entities/" + std::to_string(index) + "/components/Transform/" + field},
+									  {"value", value}}});
 					document.Apply(Json{{"format", "aster.commands"}, {"version", 1}, {"patch", patch}}.dump());
 					break;
 				}

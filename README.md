@@ -49,7 +49,7 @@ Enter and share validated transactions and undo/redo with the agent tool. Run
 `./build/debug/AsterEditor.exe --smoke` for its UI pixel, history and resize checks.
 Open a renderable project with `--project Examples/Graphics.asterproject`; see
 `docs/Projects.md` for the manifest, save behavior and viewport controls. Select an
-entity in the hierarchy or viewport to use its translation gizmo; each drag is one
+entity in the hierarchy or viewport to use its translation, rotation or scale gizmo; each drag is one
 undo step.
 Open `--project Examples/MaterialGallery.asterproject` to compare six metal and
 dielectric spheres at three roughness values under a bundled Poly Haven HDRI.

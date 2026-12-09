@@ -128,9 +128,10 @@ commit on Enter. Versioned project loading, root-confined asset resolution and
 atomic scene saving with external-edit detection are implemented; see
 `docs/Projects.md`. A dedicated color/depth scene viewport supports orbit/pan/zoom,
 frame-all, explicit asset reload, mirrored transforms and shared GPU assets.
-The selected entity has a world-space translation gizmo, with one undo entry per
-drag and Escape cancellation. Rotation and signed scale remain unchanged during
-translation. Pinned ImGuizmo and the `AsterEditorUI` library are editor-only.
+The selected entity has world-space translation/rotation and local-axis scale
+gizmos, with one undo entry per drag and Escape cancellation. Each operation
+changes only its own transform field. Scaling preserves existing axis signs;
+zero axes remain zero. Pinned ImGuizmo and `AsterEditorUI` are editor-only.
 Viewport clicks select the nearest triangle within the camera clip range and
 clear selection on empty space. Picking accounts for face culling and mirrored
 transforms; alpha-mask texel holes are not sampled. Queries are bounded to three

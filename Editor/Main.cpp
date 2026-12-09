@@ -697,6 +697,19 @@ int main(int argc, char** argv)
 				}
 			}
 			ImGui::EndDisabled();
+			ImGui::BeginDisabled(gizmo.IsActive());
+			for (auto operation :
+				 {Aster::GizmoOperation::Translate, Aster::GizmoOperation::Rotate, Aster::GizmoOperation::Scale})
+			{
+				const char* label = operation == Aster::GizmoOperation::Translate ? "Translate"
+									: operation == Aster::GizmoOperation::Rotate  ? "Rotate"
+																				  : "Scale";
+				if (ImGui::RadioButton(label, gizmo.GetOperation() == operation))
+					gizmo.SetOperation(operation);
+				ImGui::SameLine();
+			}
+			ImGui::NewLine();
+			ImGui::EndDisabled();
 			ImGui::TextUnformatted("Right: orbit | Middle: pan | Wheel: zoom | Esc: cancel drag");
 			const auto available = ImGui::GetContentRegionAvail();
 			if (available.x >= 1 && available.y >= 1)

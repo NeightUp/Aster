@@ -4,11 +4,22 @@
 
 namespace Aster
 {
-	// One translation gesture owns one document transaction. Rotation and signed
-	// scale stay untouched; inspector fields author them without decomposition.
+	enum class GizmoOperation
+	{
+		Translate,
+		Rotate,
+		Scale
+	};
+	// One gesture owns one document transaction. Signed scale is kept separate
+	// from the rigid gizmo matrix, avoiding ambiguous mirrored decomposition.
 	class TransformGizmo
 	{
 	public:
+		void SetOperation(GizmoOperation operation);
+		GizmoOperation GetOperation() const
+		{
+			return m_Operation;
+		}
 		void BeginFrame(SceneDocument& document);
 		void Draw(SceneDocument& document, std::string_view selection, const SceneViewport& viewport, ImVec2 position,
 				  ImVec2 size);
@@ -24,6 +35,8 @@ namespace Aster
 		}
 
 	private:
+		GizmoOperation m_Operation = GizmoOperation::Translate;
+		glm::vec3 m_InitialScale{1};
 		std::string m_EntityID;
 		bool m_Drawn = false;
 		bool m_Hovered = false;

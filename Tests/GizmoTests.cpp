@@ -2,6 +2,7 @@
 #include "Aster/Renderer/CommandRecording.h"
 #include "Aster/Renderer/VulkanContext.h"
 #include "Aster/Scene/TransformComponent.h"
+#include <cmath>
 #include <iostream>
 #include <source_location>
 #include <string_view>
@@ -122,6 +123,73 @@ int main(int argc, char** argv)
 		Check(gizmo.IsHovered());
 		frame(280, 256, false, false, false);
 		Check(!gizmo.IsHovered());
+		for (auto operation : {Aster::GizmoOperation::Rotate, Aster::GizmoOperation::Scale})
+		{
+			gizmo.SetOperation(operation);
+			float hitX = 0, hitY = 0;
+			bool found = false;
+			for (int radius : {0, 25, 40, 55, 70})
+			{
+				if (radius == 0 && operation == Aster::GizmoOperation::Rotate)
+					continue;
+				for (int angle = 0; angle < 16; ++angle)
+				{
+					const float radians = static_cast<float>(angle) * 6.2831853f / 16;
+					hitX = 256 + static_cast<float>(radius) * std::cos(radians);
+					hitY = 256 + static_cast<float>(radius) * std::sin(radians);
+					frame(hitX, hitY, false);
+					if (gizmo.IsHovered())
+					{
+						found = true;
+						break;
+					}
+				}
+				if (found)
+					break;
+			}
+			Check(found);
+			frame(hitX, hitY, true);
+			Check(gizmo.IsActive() && document.IsTransactionActive());
+			bool rejected = false;
+			try
+			{
+				gizmo.SetOperation(Aster::GizmoOperation::Translate);
+			}
+			catch (const std::logic_error&)
+			{
+				rejected = true;
+			}
+			Check(rejected);
+			frame(hitX + 20, hitY + 20, true);
+			frame(hitX + 35, hitY + 15, true);
+			frame(hitX + 35, hitY + 15, false);
+			const auto edited = document.Save();
+			if (edited == baseline)
+				std::cerr << "Unchanged operation=" << static_cast<int>(operation) << " at " << hitX << ',' << hitY
+						  << '\n';
+			Check(edited != baseline && !gizmo.IsActive());
+			const auto result =
+				document.GetScene().GetComponent<Aster::TransformComponent>(document.GetScene().FindEntity(id));
+			Check(result.Position == transform.Position);
+			if (operation == Aster::GizmoOperation::Rotate)
+				Check(result.Scale == transform.Scale &&
+					  glm::abs(glm::dot(glm::normalize(result.Rotation), glm::normalize(transform.Rotation))) <
+						  0.9999f);
+			else
+				Check(result.Rotation == transform.Rotation && result.Scale.x < 0 && result.Scale.y > 0 &&
+					  result.Scale.z > 0 && result.Scale != transform.Scale);
+			Check(document.Undo() && document.Save() == baseline && !document.CanUndo());
+			Check(document.Redo() && document.Save() == edited);
+			Check(document.Undo() && document.Save() == baseline);
+			frame(hitX, hitY, false);
+			frame(hitX, hitY, true);
+			Check(gizmo.IsActive());
+			frame(hitX + 20, hitY + 20, true);
+			frame(hitX + 20, hitY + 20, true, true);
+			Check(document.Save() == baseline && !gizmo.IsActive());
+			frame(hitX, hitY, false);
+			Check(document.CanRedo());
+		}
 		Check(context.GetErrorCount() == 0);
 		std::cout << "Gizmo drag, grouped undo, signed transforms, Escape cancellation and redo preservation passed\n";
 		return 0;

@@ -46,6 +46,6 @@ open/save are rejected during an active gesture. The baseline adds at most one
 scene snapshot (16 MiB) beyond the history budget. Preview updates and cancellation
 invalidate scene references and runtime handles just like ordinary edits.
 
-The standalone GUI uses the same model for inspector edits and translation gizmos.
+The standalone GUI uses the same model for inspector edits and transform gizmos.
 The CLI remains file-based. The running editor also exposes opt-in authenticated
 commands documented in `docs/LiveAgent.md`. Game export remains pending.
