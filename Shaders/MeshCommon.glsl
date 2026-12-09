@@ -5,6 +5,8 @@ layout(set = 0, binding = 0, std140) uniform FrameConstants
     vec4 LightDirections[4];
     vec4 LightRadiance[4];
     vec4 LightCount;
+    mat4 ShadowMatrices[4];
+    vec4 ShadowInfo; // number of active shadow layers
     vec4 Environment; // enabled, intensity, sin(rotation), cos(rotation)
     vec4 Specular; // enabled, maximum prefilter LOD
     vec4 Diffuse[9]; // irradiance/pi SH coefficients

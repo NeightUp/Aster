@@ -1,6 +1,7 @@
 #include "Aster/Scene/DirectionalLightComponent.h"
 #include "Aster/Scene/SceneLighting.h"
 #include "Aster/Scene/SceneSerializer.h"
+#include "Aster/Scene/ShadowCamera.h"
 #include "Aster/Scene/TransformComponent.h"
 #include <cmath>
 #include <iostream>
@@ -35,6 +36,29 @@ int main()
 	try
 	{
 		Aster::Scene scene;
+		for (auto direction : {glm::vec3(1, 2, 3), glm::vec3(0, 1, 0), glm::vec3(0, -1, 0), glm::vec3(0, 0, 1)})
+			for (auto bounds : {glm::vec3(1), glm::vec3(0), glm::vec3(20, 0.01f, 3)})
+			{
+				auto matrix = Aster::FitDirectionalShadow(-bounds, bounds, direction);
+				Check(std::isfinite(glm::determinant(matrix)) && glm::determinant(matrix) != 0);
+				for (int corner = 0; corner < 8; ++corner)
+				{
+					auto point =
+						matrix * glm::vec4(corner & 1 ? bounds.x : -bounds.x, corner & 2 ? bounds.y : -bounds.y,
+										   corner & 4 ? bounds.z : -bounds.z, 1);
+					Check(std::abs(point.x) < 1 && std::abs(point.y) < 1 && point.z >= 0 && point.z <= 1);
+				}
+			}
+		auto shadow = Aster::FitDirectionalShadow(glm::vec3(-1), glm::vec3(1), {0, 0, 1});
+		auto shifted = Aster::FitDirectionalShadow(glm::vec3(-1) + glm::vec3(0.0001f, 0, 0),
+												   glm::vec3(1) + glm::vec3(0.0001f, 0, 0), {0, 0, 1});
+		Check(std::abs(shadow[3][0] - shifted[3][0]) < 1e-6f);
+		Check((shadow * glm::vec4(0, 1, 0, 1)).y < 0);
+		Check((shadow * glm::vec4(1, 0, 0, 1)).x > 0);
+		Check((shadow * glm::vec4(0, 0, 1, 1)).z < (shadow * glm::vec4(0, 0, -1, 1)).z);
+		Reject([] { Aster::FitDirectionalShadow(glm::vec3(1), glm::vec3(-1), {0, 0, 1}); });
+		Reject([] { Aster::FitDirectionalShadow(glm::vec3(0), glm::vec3(1), {}); });
+		Reject([] { Aster::FitDirectionalShadow(glm::vec3(0), glm::vec3(1), {0, 0, 1}, 3); });
 		Check(Aster::PrepareDirectionalLights(scene).size() == 1);
 		auto entity = scene.CreateEntity("Key");
 		auto& light = scene.AddComponent<Aster::DirectionalLightComponent>(entity);
@@ -80,7 +104,7 @@ int main()
 		scene.AddComponent<Aster::DirectionalLightComponent>(extra);
 		Reject([&] { Aster::PrepareDirectionalLights(scene); });
 		Reject([&] { Aster::SceneSerializer::Serialize(scene); });
-		std::cout << "Directional light validation, orientation, bounds and persistence passed\n";
+		std::cout << "Directional lighting, shadow camera fit, validation and persistence passed\n";
 	}
 	catch (const std::exception& error)
 	{

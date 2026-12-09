@@ -151,6 +151,62 @@ int main(int argc, char** argv)
 		auto [combined, combinedDepth] = render();
 		Check(std::abs(combined.r - red.r) < 0.005f && combined.g == 0 && combined.b > 0.01f &&
 			  combinedDepth == meshDepth);
+		scene.DestroyEntity(fill);
+		keyTransform.Rotation = glm::angleAxis(glm::radians(45.0f), glm::vec3(0, 1, 0));
+		renderer.Update(scene, fixtureRoot);
+		auto [unblocked, unblockedDepth] = render();
+		auto blocker = scene.CreateEntity("Off-camera shadow caster");
+		scene.AddComponent<Aster::TransformComponent>(blocker).Position = {0.2f, -0.3f, 0.5f};
+		scene.AddComponent<Aster::MeshRendererComponent>(blocker).AssetPath = "Triangle.glb";
+		renderer.Update(scene, fixtureRoot);
+		auto [blocked, blockedDepth] = render();
+		Check(unblocked.r > 0.01f && blocked.r < unblocked.r * 0.1f && blockedDepth == unblockedDepth);
+		scene.DestroyEntity(blocker);
+		renderer.Update(scene, fixtureRoot);
+		auto [restored, restoredDepth] = render();
+		Check(glm::length(restored - unblocked) < 0.005f && restoredDepth == unblockedDepth);
+		blocker = scene.CreateEntity("Filtered shadow edge");
+		auto& edgeTransform = scene.AddComponent<Aster::TransformComponent>(blocker);
+		scene.AddComponent<Aster::MeshRendererComponent>(blocker).AssetPath = "Triangle.glb";
+		bool filteredEdge = false;
+		for (int step = 0; step <= 20; ++step)
+		{
+			edgeTransform.Position = {0.51f + static_cast<float>(step) * 0.002f, -0.3f, 0.5f};
+			renderer.Update(scene, fixtureRoot);
+			auto [edge, edgeDepth] = render();
+			Check(edgeDepth == unblockedDepth);
+			filteredEdge = filteredEdge || (edge.r > unblocked.r * 0.05f && edge.r < unblocked.r * 0.95f);
+		}
+		Check(filteredEdge);
+		scene.DestroyEntity(blocker);
+		// Alpha-masked geometry must also discard coverage in the depth pass.
+		auto depthOnly = device->createFramebuffer(nvrhi::FramebufferDesc().setDepthAttachment(depth));
+		Check(depthOnly);
+		auto maskModel = *renderer.GetMeshes().front().Model;
+		auto& maskMaterial = maskModel.Materials.at(*maskModel.Meshes[0].Primitives[0].Material);
+		maskMaterial.AlphaMode = Aster::MaterialAlphaMode::Mask;
+		maskMaterial.AlphaCutoff = 0.5f;
+		for (float alpha : {0.0f, 1.0f})
+		{
+			maskMaterial.BaseColor.a = alpha;
+			Aster::MeshPreview preview(device, maskModel, false);
+			const std::array instances{
+				Aster::MeshPreview::MeshInstance{0, glm::translate(glm::mat4(1), glm::vec3(-0.3f, -0.3f, 0))}};
+			Aster::CommandRecording recording(device, commands);
+			commands->clearDepthStencilTexture(depth, nvrhi::AllSubresources, true, 1, false, 0);
+			preview.DrawShadowMeshes(commands, depthOnly, instances, matrix);
+			commands->copyTexture(depthStaging, {}, depth, {});
+			recording.Submit();
+			Check(device->waitForIdle());
+			size_t pitch = 0;
+			auto* pixels = static_cast<const uint8_t*>(
+				device->mapStagingTexture(depthStaging, {}, nvrhi::CpuAccessMode::Read, &pitch));
+			Check(pixels && pitch >= 64 * sizeof(float));
+			float value = reinterpret_cast<const float*>(pixels + 32 * pitch)[32];
+			device->unmapStagingTexture(depthStaging);
+			Check(alpha == 0 ? value == 1 : value > 0 && value < 1);
+			device->runGarbageCollection();
+		}
 		Check(context.GetErrorCount() == 0);
 		std::cout << "Shared scene HDR, mesh/depth, environment edits, clear and reload checks passed\n";
 	}

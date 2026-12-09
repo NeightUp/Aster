@@ -27,6 +27,9 @@ namespace Aster
 		};
 		MeshPreview(nvrhi::IDevice* device, const ModelAsset& model, bool useAssetHierarchy = true);
 		void SetDirectionalLights(std::span<const DirectionalLight> lights);
+		// Retains the D32 array and copies up to four public camera matrices in
+		// light order. Null plus an empty span disables shadow reception.
+		void SetShadows(nvrhi::ITexture* shadows, std::span<const glm::mat4> matrices);
 		// Copies diffuse coefficients and retains optional specular textures. Source
 		// owners need not span Draw. Null textures select diffuse-only lighting.
 		void SetEnvironment(const EnvironmentMap* environment, float intensity = 1, float rotation = 0,
@@ -38,6 +41,8 @@ namespace Aster
 		void DrawMeshes(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
 						std::span<const MeshInstance> meshes, const glm::mat4& viewProjection,
 						glm::vec3 cameraPosition);
+		void DrawShadowMeshes(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
+							  std::span<const MeshInstance> meshes, const glm::mat4& viewProjection);
 		glm::mat4 GetPreviewCamera(float aspect) const;
 		glm::vec3 GetPreviewCameraPosition(float aspect) const;
 
@@ -47,7 +52,7 @@ namespace Aster
 			nvrhi::BufferHandle Vertices, Indices, Constants;
 			uint32_t IndexCount = 0;
 			MaterialAsset Material;
-			nvrhi::BindingSetHandle Bindings;
+			nvrhi::BindingSetHandle Bindings, ShadowBindings;
 			glm::vec3 Minimum{0}, Maximum{0};
 		};
 		struct Instance
@@ -57,15 +62,21 @@ namespace Aster
 		};
 		void DrawInstances(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
 						   const glm::mat4& viewProjection, glm::vec3 cameraPosition,
-						   std::span<const Instance> instances);
+						   std::span<const Instance> instances, bool shadow = false);
+		void DrawMeshBatch(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
+						   std::span<const MeshInstance> meshes, const glm::mat4& viewProjection,
+						   glm::vec3 cameraPosition, bool shadow);
 		nvrhi::DeviceHandle m_Device;
-		nvrhi::ShaderHandle m_VertexShader, m_FragmentShader;
+		nvrhi::ShaderHandle m_VertexShader, m_FragmentShader, m_ShadowFragmentShader;
 		nvrhi::InputLayoutHandle m_InputLayout;
-		nvrhi::BindingLayoutHandle m_BindingLayout;
+		nvrhi::BindingLayoutHandle m_BindingLayout, m_ShadowLayout;
 		nvrhi::BufferHandle m_FrameConstants;
 		std::array<glm::vec4, MaxDirectionalLights> m_LightDirections{{{0.35f, 0.75f, 1, 0}}};
 		std::array<glm::vec4, MaxDirectionalLights> m_LightRadiance{{{3, 3, 3, 0}}};
 		size_t m_LightCount = 1;
+		nvrhi::TextureHandle m_EmptyShadows, m_Shadows;
+		std::array<glm::mat4, MaxDirectionalLights> m_ShadowMatrices{};
+		size_t m_ShadowCount = 0;
 		glm::vec4 m_Environment{0, 1, 0, 1};
 		glm::vec4 m_SpecularInfo{0};
 		nvrhi::TextureHandle m_BlackEnvironment, m_Specular, m_BRDF;

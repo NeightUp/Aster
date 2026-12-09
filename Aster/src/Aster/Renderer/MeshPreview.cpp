@@ -6,6 +6,7 @@
 
 #include <AsterMeshFragmentShader.h>
 #include <AsterMeshVertexShader.h>
+#include <AsterShadowFragmentShader.h>
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <algorithm>
@@ -39,13 +40,15 @@ namespace Aster
 			glm::vec4 CameraPosition{0, 0, 5, 1};
 			std::array<glm::vec4, MaxDirectionalLights> LightDirections{}, LightRadiance{};
 			glm::vec4 LightCount{0};
+			std::array<glm::mat4, MaxDirectionalLights> ShadowMatrices{};
+			glm::vec4 ShadowInfo{0};
 			glm::vec4 Environment{0, 1, 0, 1};
 			glm::vec4 Specular{0};
 			std::array<glm::vec4, 9> Diffuse{};
 		};
 		static_assert(sizeof(DrawConstants) == 64);
 		static_assert(sizeof(MaterialConstants) == 224);
-		static_assert(sizeof(FrameConstants) == 400);
+		static_assert(sizeof(FrameConstants) == 672);
 		static_assert(std::is_standard_layout_v<MeshVertex>);
 	}
 
@@ -59,6 +62,9 @@ namespace Aster
 		m_FragmentShader = device->createShader(
 			nvrhi::ShaderDesc().setShaderType(nvrhi::ShaderType::Pixel).setDebugName("Aster mesh fragment"),
 			AsterMeshFragmentShader, sizeof(AsterMeshFragmentShader));
+		m_ShadowFragmentShader = device->createShader(
+			nvrhi::ShaderDesc().setShaderType(nvrhi::ShaderType::Pixel).setDebugName("Aster shadow mask"),
+			AsterShadowFragmentShader, sizeof(AsterShadowFragmentShader));
 		auto attribute = [](const char* name, nvrhi::Format format, size_t offset)
 		{
 			return nvrhi::VertexAttributeDesc()
@@ -81,7 +87,7 @@ namespace Aster
 											.setBindingOffsets(nvrhi::VulkanBindingOffsets()
 																   .setConstantBufferOffset(0)
 																   .setShaderResourceOffset(2)
-																   .setSamplerOffset(9))
+																   .setSamplerOffset(10))
 											.addItem(nvrhi::BindingLayoutItem::PushConstants(2, sizeof(DrawConstants)))
 											.addItem(nvrhi::BindingLayoutItem::VolatileConstantBuffer(0))
 											.addItem(nvrhi::BindingLayoutItem::ConstantBuffer(1))
@@ -92,13 +98,27 @@ namespace Aster
 											.addItem(nvrhi::BindingLayoutItem::Texture_SRV(4))
 											.addItem(nvrhi::BindingLayoutItem::Texture_SRV(5))
 											.addItem(nvrhi::BindingLayoutItem::Texture_SRV(6))
+											.addItem(nvrhi::BindingLayoutItem::Texture_SRV(7))
 											.addItem(nvrhi::BindingLayoutItem::Sampler(0))
 											.addItem(nvrhi::BindingLayoutItem::Sampler(1))
 											.addItem(nvrhi::BindingLayoutItem::Sampler(2))
 											.addItem(nvrhi::BindingLayoutItem::Sampler(3))
 											.addItem(nvrhi::BindingLayoutItem::Sampler(4))
 											.addItem(nvrhi::BindingLayoutItem::Sampler(5)));
-		if (!m_VertexShader || !m_FragmentShader || !m_InputLayout || !m_BindingLayout)
+		m_ShadowLayout =
+			device->createBindingLayout(nvrhi::BindingLayoutDesc()
+											.setVisibility(nvrhi::ShaderType::All)
+											.setBindingOffsets(nvrhi::VulkanBindingOffsets()
+																   .setConstantBufferOffset(0)
+																   .setShaderResourceOffset(2)
+																   .setSamplerOffset(10))
+											.addItem(nvrhi::BindingLayoutItem::PushConstants(2, sizeof(DrawConstants)))
+											.addItem(nvrhi::BindingLayoutItem::VolatileConstantBuffer(0))
+											.addItem(nvrhi::BindingLayoutItem::ConstantBuffer(1))
+											.addItem(nvrhi::BindingLayoutItem::Texture_SRV(0))
+											.addItem(nvrhi::BindingLayoutItem::Sampler(0)));
+		if (!m_VertexShader || !m_FragmentShader || !m_ShadowFragmentShader || !m_ShadowLayout || !m_InputLayout ||
+			!m_BindingLayout)
 			throw std::runtime_error("Mesh preview shader/layout creation failed");
 		m_FrameConstants = device->createBuffer(nvrhi::BufferDesc()
 													.setByteSize(sizeof(FrameConstants))
@@ -161,6 +181,19 @@ namespace Aster
 			commands->writeTexture(m_BlackEnvironment, face, 0, black, sizeof(black));
 		m_Specular = m_BlackEnvironment;
 		m_BRDF = m_Textures[0];
+		m_EmptyShadows =
+			device->createTexture(nvrhi::TextureDesc()
+									  .setWidth(1)
+									  .setHeight(1)
+									  .setArraySize(4)
+									  .setDimension(nvrhi::TextureDimension::Texture2DArray)
+									  .setFormat(nvrhi::Format::D32)
+									  .setIsRenderTarget(true)
+									  .enableAutomaticStateTracking(nvrhi::ResourceStates::ShaderResource));
+		if (!m_EmptyShadows)
+			throw std::runtime_error("Shadow fallback allocation failed");
+		commands->clearDepthStencilTexture(m_EmptyShadows, nvrhi::AllSubresources, true, 1, false, 0);
+		m_Shadows = m_EmptyShadows;
 		std::map<std::pair<size_t, ImageColorSpace>, size_t> imageCache;
 		m_Samplers.push_back(device->createSampler(nvrhi::SamplerDesc()));
 		auto address = [](int mode)
@@ -259,6 +292,7 @@ namespace Aster
 				bindings.addItem(nvrhi::BindingSetItem::PushConstants(2, sizeof(DrawConstants)))
 					.addItem(nvrhi::BindingSetItem::ConstantBuffer(0, m_FrameConstants))
 					.addItem(nvrhi::BindingSetItem::ConstantBuffer(1, primitive.Constants));
+				auto shadowBindings = bindings;
 				const std::array maps{&material.BaseColorTexture, &material.MetallicRoughnessTexture,
 									  &material.NormalTexture, &material.OcclusionTexture, &material.EmissiveTexture};
 				for (size_t map = 0; map < maps.size(); ++map)
@@ -289,13 +323,20 @@ namespace Aster
 						static_cast<uint32_t>(map), m_Textures[imageIndex], nvrhi::Format::UNKNOWN, subresources));
 					bindings.addItem(
 						nvrhi::BindingSetItem::Sampler(static_cast<uint32_t>(map), m_Samplers[samplerIndex]));
+					if (map == 0)
+						shadowBindings
+							.addItem(nvrhi::BindingSetItem::Texture_SRV(0, m_Textures[imageIndex],
+																		nvrhi::Format::UNKNOWN, subresources))
+							.addItem(nvrhi::BindingSetItem::Sampler(0, m_Samplers[samplerIndex]));
 				}
 				commands->writeBuffer(primitive.Constants, &constants, sizeof(constants));
 				bindings.addItem(nvrhi::BindingSetItem::Texture_SRV(5, m_Specular))
+					.addItem(nvrhi::BindingSetItem::Texture_SRV(7, m_Shadows))
 					.addItem(nvrhi::BindingSetItem::Texture_SRV(6, m_BRDF))
 					.addItem(nvrhi::BindingSetItem::Sampler(5, m_Samplers[0]));
 				primitive.Bindings = device->createBindingSet(bindings, m_BindingLayout);
-				if (!primitive.Bindings)
+				primitive.ShadowBindings = device->createBindingSet(shadowBindings, m_ShadowLayout);
+				if (!primitive.Bindings || !primitive.ShadowBindings)
 					throw std::runtime_error("Preview material binding creation failed");
 				nvrhi::BufferDesc vertexDesc;
 				vertexDesc.setByteSize(source.Vertices.size() * sizeof(MeshVertex))
@@ -390,6 +431,52 @@ namespace Aster
 		recording.Submit();
 		if (!device->waitForIdle())
 			throw std::runtime_error("Mesh upload did not complete");
+	}
+
+	void MeshPreview::SetShadows(nvrhi::ITexture* shadows, std::span<const glm::mat4> matrices)
+	{
+		if (matrices.size() > MaxDirectionalLights || (!shadows && !matrices.empty()))
+			throw std::invalid_argument("Invalid shadow texture or camera count");
+		if (shadows)
+		{
+			const auto& desc = shadows->getDesc();
+			if (desc.dimension != nvrhi::TextureDimension::Texture2DArray || desc.format != nvrhi::Format::D32 ||
+				desc.arraySize < matrices.size() || desc.sampleCount != 1 || !desc.isShaderResource)
+				throw std::invalid_argument("Shadows require a sampled D32 array");
+		}
+		std::array<glm::mat4, MaxDirectionalLights> cameras{};
+		for (size_t index = 0; index < matrices.size(); ++index)
+		{
+			for (int column = 0; column < 4; ++column)
+				for (int row = 0; row < 4; ++row)
+					if (!std::isfinite(matrices[index][column][row]))
+						throw std::invalid_argument("Shadow camera must be finite");
+			cameras[index] = matrices[index];
+			double determinant = glm::determinant(glm::dmat4(matrices[index]));
+			if (!std::isfinite(determinant) || determinant == 0)
+				throw std::invalid_argument("Shadow camera must be invertible");
+		}
+		nvrhi::TextureHandle texture = shadows ? nvrhi::TextureHandle(shadows) : m_EmptyShadows;
+		if (texture != m_Shadows)
+		{
+			std::vector<nvrhi::BindingSetHandle> replacements;
+			for (const auto& primitive : m_Primitives)
+			{
+				auto desc = *primitive.Bindings->getDesc();
+				for (auto& binding : desc.bindings)
+					if (binding.type == nvrhi::ResourceType::Texture_SRV && binding.slot == 7)
+						binding = nvrhi::BindingSetItem::Texture_SRV(7, texture);
+				auto replacement = m_Device->createBindingSet(desc, m_BindingLayout);
+				if (!replacement)
+					throw std::runtime_error("Shadow material binding creation failed");
+				replacements.push_back(std::move(replacement));
+			}
+			for (size_t index = 0; index < m_Primitives.size(); ++index)
+				m_Primitives[index].Bindings = std::move(replacements[index]);
+		}
+		m_Shadows = std::move(texture);
+		m_ShadowMatrices = cameras;
+		m_ShadowCount = matrices.size();
 	}
 
 	void MeshPreview::SetDirectionalLights(std::span<const DirectionalLight> lights)
@@ -501,6 +588,19 @@ namespace Aster
 								 std::span<const MeshInstance> meshes, const glm::mat4& viewProjection,
 								 glm::vec3 cameraPosition)
 	{
+		DrawMeshBatch(commands, framebuffer, meshes, viewProjection, cameraPosition, false);
+	}
+
+	void MeshPreview::DrawShadowMeshes(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
+									   std::span<const MeshInstance> meshes, const glm::mat4& viewProjection)
+	{
+		DrawMeshBatch(commands, framebuffer, meshes, viewProjection, {}, true);
+	}
+
+	void MeshPreview::DrawMeshBatch(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
+									std::span<const MeshInstance> meshes, const glm::mat4& viewProjection,
+									glm::vec3 cameraPosition, bool shadow)
+	{
 		std::vector<Instance> instances;
 		for (const auto& mesh : meshes)
 		{
@@ -513,15 +613,22 @@ namespace Aster
 				instances.push_back({index, mesh.World});
 			}
 		}
-		DrawInstances(commands, framebuffer, viewProjection, cameraPosition, instances);
+		DrawInstances(commands, framebuffer, viewProjection, cameraPosition, instances, shadow);
 	}
 
 	void MeshPreview::DrawInstances(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
 									const glm::mat4& viewProjection, glm::vec3 cameraPosition,
-									std::span<const Instance> instances)
+									std::span<const Instance> instances, bool shadow)
 	{
-		auto format = framebuffer->getDesc().colorAttachments.at(0).texture->getDesc().format;
-		if (format != nvrhi::Format::RGBA16_FLOAT)
+		if (!commands || !framebuffer)
+			throw std::invalid_argument("Mesh drawing requires commands and a framebuffer");
+		if (shadow && (!framebuffer->getDesc().colorAttachments.empty() ||
+					   framebuffer->getFramebufferInfo().depthFormat != nvrhi::Format::D32 ||
+					   framebuffer->getFramebufferInfo().sampleCount != 1))
+			throw std::invalid_argument("Shadow drawing requires a depth-only single-sample D32 target");
+		auto format =
+			shadow ? nvrhi::Format::UNKNOWN : framebuffer->getDesc().colorAttachments.at(0).texture->getDesc().format;
+		if (!shadow && format != nvrhi::Format::RGBA16_FLOAT)
 			throw std::invalid_argument("Scene mesh rendering requires an HDR RGBA16F target");
 		auto depthFormat = framebuffer->getFramebufferInfo().depthFormat;
 		FrameConstants frame;
@@ -541,6 +648,8 @@ namespace Aster
 		frame.LightDirections = m_LightDirections;
 		frame.LightRadiance = m_LightRadiance;
 		frame.LightCount.x = static_cast<float>(m_LightCount);
+		frame.ShadowMatrices = m_ShadowMatrices;
+		frame.ShadowInfo.x = static_cast<float>(m_ShadowCount);
 		frame.Environment = m_Environment;
 		frame.Specular = m_SpecularInfo;
 		frame.Diffuse = m_Diffuse;
@@ -560,13 +669,15 @@ namespace Aster
 			{
 				nvrhi::GraphicsPipelineDesc desc;
 				desc.setVertexShader(m_VertexShader)
-					.setPixelShader(m_FragmentShader)
+					.setPixelShader(shadow ? m_ShadowFragmentShader : m_FragmentShader)
 					.setInputLayout(m_InputLayout)
-					.addBindingLayout(m_BindingLayout);
+					.addBindingLayout(shadow ? m_ShadowLayout : m_BindingLayout);
 				desc.renderState.rasterState
 					.setCullMode(material.DoubleSided ? nvrhi::RasterCullMode::None : nvrhi::RasterCullMode::Back)
 					.setFrontCounterClockwise(!mirrored)
 					.enableDepthClip();
+				if (shadow)
+					desc.renderState.rasterState.setDepthBias(1).setSlopeScaleDepthBias(1.5f);
 				desc.renderState.depthStencilState.setDepthTestEnable(depthFormat != nvrhi::Format::UNKNOWN)
 					.setDepthWriteEnable(depthFormat != nvrhi::Format::UNKNOWN);
 				pipeline = m_Device->createGraphicsPipeline(desc, framebuffer->getFramebufferInfo());
@@ -576,7 +687,7 @@ namespace Aster
 			nvrhi::GraphicsState state;
 			state.setPipeline(pipeline)
 				.setFramebuffer(framebuffer)
-				.addBindingSet(primitive.Bindings)
+				.addBindingSet(shadow ? primitive.ShadowBindings : primitive.Bindings)
 				.setViewport(nvrhi::ViewportState().addViewportAndScissorRect(
 					nvrhi::Viewport(static_cast<float>(info.width), static_cast<float>(info.height))))
 				.addVertexBuffer(nvrhi::VertexBufferBinding{primitive.Vertices, 0, 0})

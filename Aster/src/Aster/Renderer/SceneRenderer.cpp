@@ -1,4 +1,5 @@
 #include "Aster/Renderer/SceneRenderer.h"
+#include "Aster/Scene/ShadowCamera.h"
 #include <cmath>
 #include <stdexcept>
 
@@ -20,6 +21,43 @@ namespace Aster
 		auto meshes = m_Assets->Prepare(scene);
 		auto environment = m_Assets->PrepareEnvironment(scene);
 		auto lights = PrepareDirectionalLights(scene);
+		std::vector<glm::mat4> shadowMatrices;
+		if (!meshes.empty())
+		{
+			auto minimum = meshes.front().Minimum, maximum = meshes.front().Maximum;
+			for (const auto& mesh : meshes)
+			{
+				minimum = glm::min(minimum, mesh.Minimum);
+				maximum = glm::max(maximum, mesh.Maximum);
+			}
+			for (const auto& light : lights)
+				shadowMatrices.push_back(FitDirectionalShadow(minimum, maximum, light.DirectionToLight));
+			if (!m_Shadows)
+			{
+				auto shadows =
+					m_Device->createTexture(nvrhi::TextureDesc()
+												.setWidth(1024)
+												.setHeight(1024)
+												.setArraySize(4)
+												.setDimension(nvrhi::TextureDimension::Texture2DArray)
+												.setFormat(nvrhi::Format::D32)
+												.setIsRenderTarget(true)
+												.enableAutomaticStateTracking(nvrhi::ResourceStates::ShaderResource));
+				if (!shadows)
+					throw std::runtime_error("Scene shadow allocation failed");
+				std::array<nvrhi::FramebufferHandle, MaxDirectionalLights> framebuffers;
+				for (uint32_t layer = 0; layer < MaxDirectionalLights; ++layer)
+				{
+					framebuffers[layer] = m_Device->createFramebuffer(nvrhi::FramebufferDesc().setDepthAttachment(
+						nvrhi::FramebufferAttachment(shadows).setSubresources(
+							nvrhi::TextureSubresourceSet(0, 1, layer, 1))));
+					if (!framebuffers[layer])
+						throw std::runtime_error("Shadow framebuffer creation failed");
+				}
+				m_Shadows = std::move(shadows);
+				m_ShadowFramebuffers = std::move(framebuffers);
+			}
+		}
 		std::shared_ptr<EnvironmentTextures> textures;
 		if (environment)
 		{
@@ -41,11 +79,13 @@ namespace Aster
 		{
 			(void)model;
 			preview->SetDirectionalLights(lights);
+			preview->SetShadows(shadowMatrices.empty() ? nullptr : m_Shadows.Get(), shadowMatrices);
 			preview->SetEnvironment(environment ? environment->Map.get() : nullptr,
 									environment ? environment->Intensity : 1,
 									environment ? environment->RotationRadians : 0, textures.get());
 		}
 		m_Meshes = std::move(meshes);
+		m_ShadowMatrices = std::move(shadowMatrices);
 		m_CurrentEnvironment = std::move(textures);
 		m_EnvironmentIntensity = environment ? environment->Intensity : 1;
 		m_EnvironmentRotation = environment ? environment->RotationRadians : 0;
@@ -56,6 +96,7 @@ namespace Aster
 	{
 		m_Meshes.clear();
 		m_CurrentEnvironment.reset();
+		m_ShadowMatrices.clear();
 	}
 
 	void SceneRenderer::ReloadAssets()
@@ -93,6 +134,14 @@ namespace Aster
 		std::map<const ModelAsset*, std::vector<MeshPreview::MeshInstance>> batches;
 		for (const auto& mesh : m_Meshes)
 			batches[mesh.Model.get()].push_back({mesh.MeshIndex, mesh.World});
+		if (!m_ShadowMatrices.empty())
+		{
+			commands->clearDepthStencilTexture(m_Shadows, nvrhi::AllSubresources, true, 1, false, 0);
+			for (size_t layer = 0; layer < m_ShadowMatrices.size(); ++layer)
+				for (const auto& [model, instances] : batches)
+					m_Models.at(model)->DrawShadowMeshes(commands, m_ShadowFramebuffers[layer], instances,
+														 m_ShadowMatrices[layer]);
+		}
 		for (const auto& [model, instances] : batches)
 			m_Models.at(model)->DrawMeshes(commands, framebuffer, instances, viewProjection, eye);
 	}

@@ -127,7 +127,9 @@ Material-map sampling and the HDR/display pass are implemented. Diffuse IBL is
 available along with split-sum specular IBL and a perspective HDR sky background.
 Up to four authored directional lights contribute linear direct PBR illumination;
 entity rotation controls direction, and inspector/agent edits share validation
-and history. Shadows and SSAO remain pending.
+and history. Directional shadow maps use bounded light-space camera fits and
+filtered depth comparisons, preserving alpha masks and mirrored culling. See
+`docs/Shadows.md` for limits and validation. SSAO remains pending.
 See `docs/Assets.md`.
 
 `EnvironmentMap` owns HDR radiance, samples lat-long images and prepares diffuse

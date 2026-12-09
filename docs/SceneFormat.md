@@ -29,7 +29,8 @@ zero-intensity entries. Entity rotation aims local -Z along light travel; withou
 a Transform the light travels along world -Z. Position and scale do not affect it.
 The renderer sums their direct PBR contribution before tone mapping. Scenes with
 no authored lights retain the inspection key light; an explicit intensity of zero
-disables that key. Shadows are not yet implemented. Inspector and agent edits
+disables that key. Each light uses a filtered directional shadow map; see
+`docs/Shadows.md` for the current scene-scale and filter limits. Inspector and agent edits
 share scene validation and undo history.
 
 Generated UUIDs use random version-4/variant bits, are unrelated to process-local

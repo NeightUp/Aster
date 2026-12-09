@@ -15,12 +15,13 @@ layout(set = 0, binding = 5) uniform texture2D u_Occlusion;
 layout(set = 0, binding = 6) uniform texture2D u_Emissive;
 layout(set = 0, binding = 7) uniform textureCube u_Environment;
 layout(set = 0, binding = 8) uniform texture2D u_BRDF;
-layout(set = 0, binding = 9) uniform sampler u_BaseSampler;
-layout(set = 0, binding = 10) uniform sampler u_MetallicSampler;
-layout(set = 0, binding = 11) uniform sampler u_NormalSampler;
-layout(set = 0, binding = 12) uniform sampler u_OcclusionSampler;
-layout(set = 0, binding = 13) uniform sampler u_EmissiveSampler;
-layout(set = 0, binding = 14) uniform sampler u_EnvironmentSampler;
+layout(set = 0, binding = 9) uniform texture2DArray u_Shadows;
+layout(set = 0, binding = 10) uniform sampler u_BaseSampler;
+layout(set = 0, binding = 11) uniform sampler u_MetallicSampler;
+layout(set = 0, binding = 12) uniform sampler u_NormalSampler;
+layout(set = 0, binding = 13) uniform sampler u_OcclusionSampler;
+layout(set = 0, binding = 14) uniform sampler u_EmissiveSampler;
+layout(set = 0, binding = 15) uniform sampler u_EnvironmentSampler;
 layout(location = 0) out vec4 o_Color;
 
 const float PI = 3.141592653589793;
@@ -49,6 +50,37 @@ vec3 diffuseEnvironment(vec3 normal)
     vec3 irradiance = vec3(0);
     for (int index = 0; index < 9; ++index) irradiance += u_Frame.Diffuse[index].rgb * basis[index];
     return max(irradiance, vec3(0)) * u_Frame.Environment.y;
+}
+
+float shadowVisibility(int index, float nl)
+{
+    if (index >= int(u_Frame.ShadowInfo.x)) return 1.0;
+    vec4 projected = u_Frame.ShadowMatrices[index] * vec4(v_WorldPosition, 1.0);
+    if (projected.w <= 0.0) return 1.0;
+    vec3 ndc = projected.xyz / projected.w;
+    vec2 uv = ndc.xy * 0.5 + 0.5;
+    if (any(lessThan(uv, vec2(0))) || any(greaterThan(uv, vec2(1))) || ndc.z < 0.0 || ndc.z > 1.0)
+        return 1.0;
+    ivec2 size = textureSize(sampler2DArray(u_Shadows, u_EnvironmentSampler), 0).xy;
+    vec2 pixel = uv * vec2(size) - 0.5;
+    ivec2 origin = ivec2(floor(pixel));
+    vec2 fraction = fract(pixel);
+    float depth = ndc.z - (0.0003 + 0.001 * (1.0 - nl));
+    float visibility = 0.0;
+    // A 3x3 kernel of bilinear depth comparisons gives smooth sub-texel edges.
+    for (int y = -1; y <= 1; ++y)
+        for (int x = -1; x <= 1; ++x)
+        {
+            vec4 taps;
+            for (int tap = 0; tap < 4; ++tap)
+            {
+                ivec2 p = origin + ivec2(x, y) + ivec2(tap & 1, tap >> 1);
+                taps[tap] = any(lessThan(p, ivec2(0))) || any(greaterThanEqual(p, size)) ? 1.0 :
+                    (depth <= texelFetch(sampler2DArray(u_Shadows, u_EnvironmentSampler), ivec3(p, index), 0).r ? 1.0 : 0.0);
+            }
+            visibility += mix(mix(taps.x, taps.y, fraction.x), mix(taps.z, taps.w, fraction.x), fraction.y);
+        }
+    return visibility / 9.0;
 }
 
 void main()
@@ -104,7 +136,7 @@ void main()
         vec3 fresnel = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
         vec3 specular = distribution * geometry * fresnel / max(4.0 * nv * nl, 1e-6);
         vec3 diffuse = (1.0 - fresnel) * (1.0 - metallic) * base.rgb / PI;
-        direct += (diffuse + specular) * u_Frame.LightRadiance[lightIndex].rgb * nl;
+        direct += (diffuse + specular) * u_Frame.LightRadiance[lightIndex].rgb * nl * shadowVisibility(lightIndex, nl);
     }
     float occlusion = mix(1.0, texture(sampler2D(u_Occlusion, u_OcclusionSampler), materialUV(3)).r,
         clamp(u_Material.AlphaOcclusion.w, 0.0, 1.0));

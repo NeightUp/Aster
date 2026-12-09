@@ -41,5 +41,8 @@ namespace Aster
 		nvrhi::TextureHandle m_EnvironmentBRDF;
 		std::shared_ptr<EnvironmentTextures> m_CurrentEnvironment;
 		float m_EnvironmentIntensity = 1, m_EnvironmentRotation = 0;
+		nvrhi::TextureHandle m_Shadows;
+		std::array<nvrhi::FramebufferHandle, MaxDirectionalLights> m_ShadowFramebuffers;
+		std::vector<glm::mat4> m_ShadowMatrices;
 	};
 }

@@ -43,6 +43,7 @@ add_library(Aster STATIC
     Aster/src/Aster/Scene/CameraComponent.cpp
     Aster/src/Aster/Scene/SceneSerializer.cpp
     Aster/src/Aster/Scene/SceneLighting.cpp
+    Aster/src/Aster/Scene/ShadowCamera.cpp
     Aster/src/Aster/Assets/GltfImporter.cpp
     Aster/src/Aster/Assets/ImageDecoder.cpp
     Aster/src/Aster/Assets/ImageMipChain.cpp
