@@ -1,5 +1,14 @@
 # Validation record
 
+## Linux callback-test include fix — 2026-12-09
+
+CI for 57044b0 passed Windows/Linux/macOS Debug and Release CPU jobs, Linux
+sanitizers, and Windows/macOS graphics builds. The Linux graphics build failed
+because WindowInputTests included GLFW's default OpenGL header despite using no
+OpenGL API. It now defines GLFW_INCLUDE_NONE. The adjusted test rebuilds and
+passes in local Debug and Release; formatting and whitespace checks pass.
+Linux graphics compilation and strict Vulkan checks remain pending a CI rerun.
+
 ## Camera and basic component authoring — 2026-12-09
 
 Windows LLVM-MinGW Debug and Release pass 60/60 CTest entries. Document tests
