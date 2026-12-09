@@ -1,10 +1,12 @@
 #include "Aster/Assets/ModelAsset.h"
 #include "Aster/Audio/AudioWorld.h"
+#include "Aster/Core/ExecutablePath.h"
 #include "Aster/Physics/FixedStepClock.h"
 #include "Aster/Physics/PhysicsWorld.h"
 #include "Aster/Platform/Window.h"
 #include "Aster/Renderer/SceneRenderer.h"
 #include "Aster/Renderer/VulkanContext.h"
+#include "Aster/Runtime/GamePackage.h"
 #include "Aster/Scene/CameraComponent.h"
 #include "Aster/Scene/Prefab.h"
 #include "Aster/Scene/SceneSerializer.h"
@@ -18,6 +20,7 @@
 #include <fstream>
 #include <glm/gtc/matrix_transform.hpp>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -54,9 +57,18 @@ int main(int argc, char** argv)
 			throw std::invalid_argument("--scene is mutually exclusive with --model and --gpu-test");
 		std::unique_ptr<Aster::Scene> scene;
 		std::filesystem::path sceneRoot;
-		if (!scenePath.empty())
+		std::optional<Aster::GamePackage> game;
+		if (!gpuTest && modelPath.empty() && scenePath.empty())
 		{
-			auto path = std::filesystem::canonical(scenePath);
+			const auto packageRoot = Aster::GetExecutablePath().parent_path();
+			if (std::filesystem::exists(packageRoot / "AsterGame.json") ||
+				std::filesystem::exists(packageRoot / "AsterManifest.json") ||
+				std::filesystem::exists(packageRoot / "Content"))
+				game = Aster::LoadGamePackage(packageRoot);
+		}
+		if (!scenePath.empty() || game)
+		{
+			auto path = game ? game->SceneFile : std::filesystem::canonical(scenePath);
 			if (!std::filesystem::is_regular_file(path))
 				throw std::invalid_argument("Scene must be a regular file");
 			auto size = std::filesystem::file_size(path);
@@ -68,7 +80,7 @@ int main(int argc, char** argv)
 				input.peek() != std::char_traits<char>::eof())
 				throw std::invalid_argument("Cannot read stable scene file");
 			scene = Aster::SceneSerializer::Deserialize(document);
-			sceneRoot = path.parent_path();
+			sceneRoot = game ? game->AssetRoot : path.parent_path();
 		}
 		Aster::GraphicsSettings settings{requireValidation};
 		if (gpuTest)
@@ -96,7 +108,10 @@ int main(int argc, char** argv)
 			std::cout << "GPU clear, indexed mesh/depth readback and context recreation passed\n";
 			return 0;
 		}
-		Aster::Window window;
+		Aster::WindowSettings windowSettings;
+		if (game)
+			windowSettings.Title = game->Name;
+		Aster::Window window(windowSettings);
 		Aster::VulkanContext context(&window, settings);
 		std::unique_ptr<Aster::SceneRenderer> renderer;
 		std::unique_ptr<Aster::PhysicsWorld> physics;

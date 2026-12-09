@@ -1,5 +1,6 @@
 #include "Aster/Editor/ExportPlan.h"
 #include "Aster/Editor/SceneDocument.h"
+#include "Aster/Runtime/GamePackage.h"
 #include "Aster/Scene/CameraComponent.h"
 #include "Aster/Scene/MeshRendererComponent.h"
 #include "Aster/Scene/TransformComponent.h"
@@ -40,6 +41,20 @@ int main(int argc, char** argv)
 			throw std::invalid_argument("Usage: AsterSceneTool new | validate/inspect/normalize <scene> | apply "
 										"<scene> <commands> | export-plan <project> <recipe>");
 		std::string command = argv[1];
+		if (command == "check-game" && argc == 3)
+		{
+			const auto game = Aster::LoadGamePackage(argv[2]);
+			Aster::SceneDocument document;
+			document.Load(ReadDocument(game.SceneFile));
+			std::cout << Json{{"format", "aster.game.check"},
+							  {"version", 1},
+							  {"ok", true},
+							  {"name", game.Name},
+							  {"entityCount", document.GetScene().GetEntityCount()}}
+							 .dump()
+					  << '\n';
+			return 0;
+		}
 		if (command == "export-plan" && argc == 4)
 		{
 			Aster::ProjectDocument project;

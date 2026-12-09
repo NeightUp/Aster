@@ -6,7 +6,7 @@ option(ASTER_WARNINGS_AS_ERRORS "Treat Aster compiler warnings as errors" ON)
 option(ASTER_ENABLE_SANITIZERS "Enable address and undefined behavior sanitizers" OFF)
 option(ASTER_BUILD_GRAPHICS "Build GLFW/NVRHI Vulkan runtime" ON)
 option(ASTER_RUN_GPU_TESTS "Register hardware-dependent GPU tests" OFF)
-option(ASTER_STATIC_MINGW_RUNTIME "Link compiler runtimes statically into the MinGW game executable" ON)
+option(ASTER_STATIC_MINGW_RUNTIME "Link compiler runtimes statically into the MinGW game and scene tool" ON)
 if(ASTER_RUN_GPU_TESTS AND NOT ASTER_BUILD_GRAPHICS)
     message(FATAL_ERROR "ASTER_RUN_GPU_TESTS requires ASTER_BUILD_GRAPHICS=ON")
 endif()
@@ -42,6 +42,8 @@ target_link_libraries(AsterMiniaudio PRIVATE AsterSanitizers)
 
 add_library(Aster STATIC
     Aster/src/Aster/Core/UUID.cpp
+    Aster/src/Aster/Core/ExecutablePath.cpp
+    Aster/src/Aster/Runtime/GamePackage.cpp
     Aster/src/Aster/Input/InputState.cpp
     Aster/src/Aster/Scene/Scene.cpp
     Aster/src/Aster/Scene/TransformComponent.cpp
@@ -86,6 +88,9 @@ target_link_libraries(AsterEditorCore PUBLIC Aster::Aster PRIVATE AsterBuildOpti
 set_target_properties(AsterEditorCore PROPERTIES CXX_EXTENSIONS OFF)
 add_executable(AsterSceneTool tools/SceneTool.cpp)
 target_link_libraries(AsterSceneTool PRIVATE AsterEditorCore AsterBuildOptions nlohmann_json::nlohmann_json)
+if(MINGW AND ASTER_STATIC_MINGW_RUNTIME)
+    target_link_options(AsterSceneTool PRIVATE -static)
+endif()
 set_target_properties(AsterSceneTool PROPERTIES CXX_EXTENSIONS OFF)
 
 if(ASTER_BUILD_GRAPHICS)
@@ -117,6 +122,20 @@ if(ASTER_BUILD_GRAPHICS)
         target_link_options(AsterRuntime PRIVATE -static)
     endif()
     install(TARGETS AsterRuntime RUNTIME DESTINATION bin COMPONENT AsterRuntime)
+    set(ASTER_RUNTIME_STATIC_MINGW false)
+    set(ASTER_RUNTIME_TOOLCHAIN native)
+    if(MINGW)
+        set(ASTER_RUNTIME_TOOLCHAIN MinGW)
+    elseif(MSVC)
+        set(ASTER_RUNTIME_TOOLCHAIN MSVC)
+    endif()
+    if(MINGW AND ASTER_STATIC_MINGW_RUNTIME)
+        set(ASTER_RUNTIME_STATIC_MINGW true)
+    endif()
+    configure_file(cmake/RuntimeInfo.cmake.in runtime-install/RuntimeInfo.configured.cmake @ONLY)
+    file(GENERATE OUTPUT "${PROJECT_BINARY_DIR}/runtime-install/$<CONFIG>/RuntimeInfo.cmake"
+        INPUT "${PROJECT_BINARY_DIR}/runtime-install/RuntimeInfo.configured.cmake")
+    install(SCRIPT "${PROJECT_BINARY_DIR}/runtime-install/$<CONFIG>/RuntimeInfo.cmake" COMPONENT AsterRuntime)
     install(DIRECTORY third_party/licenses DESTINATION notices COMPONENT AsterRuntime)
     install(FILES third_party/README.md DESTINATION notices COMPONENT AsterRuntime)
     add_library(AsterEditorUI STATIC Editor/src/Aster/Editor/GuiRenderer.cpp Editor/src/Aster/Editor/SceneViewport.cpp Editor/src/Aster/Editor/TransformGizmo.cpp)

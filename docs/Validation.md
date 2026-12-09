@@ -1,5 +1,36 @@
 # Validation record
 
+## Packaged game startup and ZIP export — 2026-12-09
+
+The preceding export-plan commit `722146d` passed all ten CI jobs, including
+Windows/Linux/macOS CPU builds, Linux sanitizers, and graphics builds on all
+three platforms. The Linux graphics job also passed strict Vulkan runtime checks.
+The earlier `97a53ae` run had two cancelled macOS jobs; its other jobs passed.
+
+Windows LLVM-MinGW Debug and Release pass 66/66 CTest entries. Metadata tests
+cover native executable lookup after working-directory changes, nested scenes,
+strict schema/name/version/size validation and missing files. Unix CI additionally
+checks content-directory symlink escapes. Archive tests exercise source
+preservation, no-overwrite publication, same-size asset corruption, normalized
+Unicode filename collisions, omitted transitive glTF buffers, structured CLI
+errors, and mismatched/unsupported SDK metadata.
+
+Both GPU export smokes install an SDK, create and verify an archive, extract it
+to a Unicode directory and start the actual game from an unrelated working
+directory without --scene. Eight frames/ticks and one Lua instance complete with
+offline audio. SDK metadata binds the installed binary SHA-256 to its supported
+game format. The Windows Export.ps1 wrapper also produced and verified
+build/exports/AsterInput-Windows.zip using CMake's full Python interpreter.
+The debugger's bundled Python lacks zlib and is not used by the wrapper.
+
+Review covered runtime/editor separation, native path bounds, root-confined
+metadata, source-copy stability, regular ZIP entries, Unicode collision handling,
+streamed hashes, executable modes, SDK compatibility, exclusive publication and
+reserved-directory cleanup. Formatting and whitespace checks pass. No binaries
+or generated archives are committed. Cross-platform CI for this increment is
+pending; macOS GPU/dependency bundling, signing and clean-machine deployment
+remain unverified. The earlier unreproduced transport crash remains recorded.
+
 ## Validated export asset plans — 2026-12-09
 
 Windows LLVM-MinGW Debug and Release pass 63/63 CTest entries. New headless

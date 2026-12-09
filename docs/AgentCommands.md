@@ -51,4 +51,6 @@ invalidate scene references and runtime handles just like ordinary edits.
 
 The standalone GUI uses the same model for inspector edits and transform gizmos.
 The CLI remains file-based. The running editor also exposes opt-in authenticated
-commands documented in `docs/LiveAgent.md`. Game export remains pending.
+commands documented in `docs/LiveAgent.md`. CLI game export is documented in
+`docs/Export.md`; `AsterSceneTool check-game <package-root>` validates packaged
+metadata and scene data without launching a game.

@@ -1,0 +1,127 @@
+"""Exercise export publication, staged dependency checks and package integrity."""
+import argparse
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("scene_tool", type=Path)
+    parser.add_argument("fixtures", type=Path)
+    parser.add_argument("scratch", type=Path)
+    args = parser.parse_args()
+    module_path = Path(__file__).resolve().parents[1] / "tools" / "ExportGame.py"
+    specification = importlib.util.spec_from_file_location("aster_export", module_path)
+    exporter = importlib.util.module_from_spec(specification)
+    specification.loader.exec_module(exporter)
+    args.scratch.mkdir(parents=True, exist_ok=True)
+    root = Path(tempfile.mkdtemp(dir=args.scratch.resolve()))
+    source, sdk = root / "source", root / "sdk"
+    (source / "Scenes").mkdir(parents=True)
+    (sdk / "bin").mkdir(parents=True)
+    (sdk / "notices").mkdir()
+    runtime = "AsterRuntime.exe" if os.name == "nt" else "AsterRuntime"
+    (sdk / "bin" / runtime).write_bytes(b"opaque runtime fixture; never executed")
+    (sdk / "AsterRuntimeInfo.json").write_text(json.dumps({"format": "aster.runtime", "version": 1, "gameFormatVersion": 1, "runtime": runtime, "runtimeSHA256": hashlib.sha256((sdk / "bin" / runtime).read_bytes()).hexdigest()}), encoding="utf-8")
+    (sdk / "notices" / "License.txt").write_text("retained notice", encoding="utf-8")
+    for name in ("External.gltf", "Triangle.bin", "White.png"):
+        shutil.copyfile(args.fixtures / name, source / name)
+    scene = {"format": "aster.scene", "version": 1, "entities": [{
+        "id": "0b4d5bb5-54e8-4e7d-9e00-000000000700", "components": {
+            "Tag": {"name": "Exported"}, "Transform": {"position": [0, 0, 0], "rotation": [1, 0, 0, 0], "scale": [1, 1, 1]},
+            "MeshRenderer": {"asset": "External.gltf", "mesh": 0}}}]}
+    scene_path = source / "Scenes" / "Main.aster.json"
+    scene_path.write_text(json.dumps(scene), encoding="utf-8")
+    project = source / "Game.asterproject"
+    project.write_text(json.dumps({"format": "aster.project", "version": 1, "name": "Export test", "startScene": "Scenes/Main.aster.json"}), encoding="utf-8")
+    recipe = source / "Game.asterexport"
+    recipe_data = {"format": "aster.export", "version": 1, "scenes": [], "assets": ["External.gltf", "White.png", "Triangle.bin"]}
+    recipe.write_text(json.dumps(recipe_data), encoding="utf-8")
+    output = root / "Game.zip"
+    manifest = exporter.export_game(args.scene_tool, sdk, project, recipe, output)
+    if exporter.verify_package(output) != manifest or scene_path.read_text(encoding="utf-8") != json.dumps(scene):
+        raise RuntimeError("Package verification or source preservation failed")
+    original = output.read_bytes()
+    try:
+        exporter.export_game(args.scene_tool, sdk, project, recipe, output)
+    except FileExistsError:
+        pass
+    else:
+        raise RuntimeError("Export overwrote existing output")
+    if output.read_bytes() != original:
+        raise RuntimeError("Existing output changed")
+    corrupt = root / "Corrupt.zip"
+    with zipfile.ZipFile(output) as package, zipfile.ZipFile(corrupt, "x") as changed:
+        for info in package.infolist():
+            data = package.read(info)
+            changed.writestr(info, bytes([data[0] ^ 255]) + data[1:] if info.filename == "Content/Triangle.bin" else data)
+    try:
+        exporter.verify_package(corrupt)
+    except ValueError:
+        pass
+    else:
+        raise RuntimeError("Corrupted asset was accepted")
+    duplicate = root / "DuplicateNames.zip"
+    with zipfile.ZipFile(duplicate, "x") as changed:
+        changed.writestr("\u00e9.txt", b"first")
+        changed.writestr("e\u0301.txt", b"second")
+    try:
+        exporter.verify_package(duplicate)
+    except ValueError:
+        pass
+    else:
+        raise RuntimeError("Unicode-normalized duplicate archive names were accepted")
+    response = subprocess.run([sys.executable, str(module_path), "verify", str(corrupt)], capture_output=True, text=True, timeout=10)
+    if response.returncode != 1 or json.loads(response.stderr).get("ok") is not False:
+        raise RuntimeError("Export CLI error did not use the structured result envelope")
+    recipe_data["assets"].remove("Triangle.bin")
+    recipe.write_text(json.dumps(recipe_data), encoding="utf-8")
+    rejected = root / "MissingDependency.zip"
+    try:
+        exporter.export_game(args.scene_tool, sdk, project, recipe, rejected)
+    except RuntimeError:
+        pass
+    else:
+        raise RuntimeError("Missing transitive glTF dependency was accepted")
+    if rejected.exists() or list(root.glob(".aster-export-*")):
+        raise RuntimeError("Failed export published output or retained staging data")
+    recipe_data["assets"].append("Triangle.bin")
+    recipe.write_text(json.dumps(recipe_data), encoding="utf-8")
+    (sdk / "bin" / runtime).write_bytes(b"mismatched runtime")
+    try:
+        exporter.export_game(args.scene_tool, sdk, project, recipe, root / "MismatchedSDK.zip")
+    except ValueError:
+        pass
+    else:
+        raise RuntimeError("Mismatched runtime SDK was accepted")
+    (sdk / "bin" / runtime).write_bytes(b"opaque runtime fixture; never executed")
+    info_file = sdk / "AsterRuntimeInfo.json"
+    original_info = json.loads(info_file.read_text(encoding="utf-8"))
+    for change in ({"gameFormatVersion": 2}, {"toolchain": "MinGW", "staticMinGWRuntime": False}):
+        info_file.write_text(json.dumps(original_info | change), encoding="utf-8")
+        try:
+            exporter.export_game(args.scene_tool, sdk, project, recipe, root / "UnsupportedSDK.zip")
+        except ValueError:
+            pass
+        else:
+            raise RuntimeError("Unsupported runtime SDK was accepted")
+    info_file.write_text(json.dumps(original_info), encoding="utf-8")
+    for name in ("../escape", "/absolute", ".", "a//b", "NUL.txt", "A\\B", "C:file"):
+        try:
+            exporter.relative_path(name)
+        except ValueError:
+            continue
+        raise RuntimeError("Unsafe archive path accepted: " + name)
+    print("Export hashes, no-overwrite publication, nested scenes, source preservation and staged glTF dependency checks passed")
+
+
+if __name__ == "__main__":
+    main()

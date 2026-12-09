@@ -51,6 +51,11 @@ Open a renderable project with `--project Examples/Graphics.asterproject`; see
 `docs/Projects.md` for the manifest, save behavior and viewport controls. Select an
 entity in the hierarchy or viewport to use its translation, rotation or scale gizmo; each drag is one
 undo step.
+
+Export the input demo with `./tools/Export.ps1 -Project Examples/Input.asterproject -Recipe Examples/Input.asterexport -Output build/exports/Input.zip`.
+The archive contains its runtime, explicitly listed content and checked hash
+manifest. Extract it and launch AsterRuntime.exe. See [game export](docs/Export.md)
+for cross-platform commands, system dependencies and deployment limits.
 Open `--project Examples/MaterialGallery.asterproject` to compare six metal and
 dielectric spheres at three roughness values under a bundled Poly Haven HDRI.
 See `Examples/Assets/README.md` for provenance and regeneration instructions.

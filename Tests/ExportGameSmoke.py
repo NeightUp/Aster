@@ -1,0 +1,57 @@
+"""Export and launch a real game from its archive without a scene argument."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import uuid
+import zipfile
+
+
+def run(command, **options):
+    result = subprocess.run(command, capture_output=True, text=True, **options)
+    if result.returncode:
+        raise RuntimeError(f"Command failed ({result.returncode}): {command}\n{result.stdout}{result.stderr}")
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for argument in ("cmake", "build", "scene_tool", "project", "recipe", "scratch"):
+        parser.add_argument(argument, type=Path)
+    parser.add_argument("--config", default="Release")
+    parser.add_argument("--require-validation", action="store_true")
+    args = parser.parse_args()
+    root = args.scratch.resolve() / str(uuid.uuid4())
+    root.mkdir(parents=True)
+    sdk = root / "sdk"
+    run([str(args.cmake.resolve()), "--install", str(args.build.resolve()), "--config", args.config,
+         "--prefix", str(sdk), "--component", "AsterRuntime"], timeout=30)
+    exporter = Path(__file__).resolve().parents[1] / "tools" / "ExportGame.py"
+    archive = root / "Game.zip"
+    environment = os.environ.copy()
+    environment["PATH"] = str(Path(environment["SYSTEMROOT"]) / "System32") if os.name == "nt" else "/usr/bin:/bin"
+    run([sys.executable, str(exporter), "create", "--scene-tool", str(args.scene_tool.resolve()),
+         "--runtime-install", str(sdk), "--project", str(args.project.resolve()), "--recipe", str(args.recipe.resolve()),
+         "--output", str(archive)], env=environment, timeout=120)
+    run([sys.executable, str(exporter), "verify", str(archive)], env=environment, timeout=60)
+    game = root / "extracted-\u00e9"
+    with zipfile.ZipFile(archive) as package:
+        manifest = json.loads(package.read("AsterManifest.json"))
+        package.extractall(game)
+    executable = game / manifest["runtime"]
+    executable.chmod(0o755)
+    unrelated = root / "unrelated-working-directory"
+    unrelated.mkdir()
+    command = [str(executable), "--smoke", "--silent-audio"]
+    if args.require_validation:
+        command.append("--require-validation")
+    result = run(command, cwd=unrelated, env=environment, timeout=45)
+    if "Presented 8 frames" not in result.stdout or "Updated 1 script instances" not in result.stdout:
+        raise RuntimeError("Packaged startup did not run the game: " + result.stdout + result.stderr)
+    print("Verified exported game started without --scene from an unrelated working directory:", archive)
+
+
+if __name__ == "__main__":
+    main()

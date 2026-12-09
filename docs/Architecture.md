@@ -53,8 +53,8 @@ is a test failure, not silently skipped. CI compiles graphics on all platforms
 and uses Mesa software Vulkan plus Khronos validation on Linux. macOS runtime
 validation still requires a MoltenVK-capable environment.
 
-No complete PBR scene rendering or export
-pipeline is implemented yet. The validation scene exercises tag, transform,
+The renderer and export workflow have the limits described below.
+The validation scene exercises tag, transform,
 camera, lighting, render settings, mesh/environment references and rigid bodies.
 
 ## Rigid body simulation
@@ -230,8 +230,11 @@ entry if earlier work might have destroyed it. Snapshots do not keep entities al
 Distribution now has a runtime-only CMake install component with embedded shaders,
 retained notices and static MinGW compiler runtimes. A read-only export planner
 validates explicit file manifests and scene assets through the shared project
-model. Asset packaging and complete
-game export remain pending; see `docs/Export.md` for current deployment limits.
+model. CLI ZIP export copies only listed files, revalidates staged assets, binds
+SDK/binary hashes and writes a checked integrity manifest. Packaged startup finds
+adjacent metadata/content without scene arguments or working-directory coupling.
+GUI export, native dependency bundling/signing and complete platform deployment
+validation remain pending; see `docs/Export.md`.
 
 1. Platform and graphics bootstrap: pinned GLFW, NVRHI, GLM; Vulkan device lifecycle,
    validation layers, swapchain recreation, and clean shutdown. Establish Windows,
