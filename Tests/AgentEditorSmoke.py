@@ -186,6 +186,16 @@ def main():
             raise RuntimeError("Play did not stop")
         if call("play.get")["scene"] is not None or call("scene.get")["scene"] != authored:
             raise RuntimeError("Stopping play failed to restore authoring view")
+        created_root = root / "Created-\u00e9"
+        created = call("project.create", {"expectedRevision": revision(), "path": str(created_root),
+                       "name": "Agent project \u00e9"})
+        if created["project"]["name"] != "Agent project \u00e9" or created["modified"]:
+            raise RuntimeError("Live project creation failed")
+        created_scene = call("scene.get")["scene"]["entities"]
+        if len(created_scene) != 1 or "Camera" not in created_scene[0]["components"]:
+            raise RuntimeError("Created project has no validated starter camera")
+        if not (created_root / "Game.asterproject").is_file() or not (created_root / "Game.asterexport").is_file():
+            raise RuntimeError("Created project files are missing")
         call("editor.close", {"expectedRevision": revision()})
         if process.wait(timeout=10) != 0:
             raise RuntimeError("Editor exited with an error")

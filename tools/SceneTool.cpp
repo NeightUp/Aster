@@ -15,6 +15,14 @@
 namespace
 {
 
+	std::string PathText(const std::filesystem::path& path)
+	{
+		std::string text;
+		for (char8_t byte : path.generic_u8string())
+			text.push_back(static_cast<char>(byte));
+		return text;
+	}
+
 	std::string ReadDocument(const std::filesystem::path& path)
 	{
 		auto size = std::filesystem::file_size(path);
@@ -38,9 +46,23 @@ int main(int argc, char** argv)
 	try
 	{
 		if (argc < 2)
-			throw std::invalid_argument("Usage: AsterSceneTool new | validate/inspect/normalize <scene> | apply "
-										"<scene> <commands> | export-plan <project> <recipe>");
+			throw std::invalid_argument(
+				"Usage: AsterSceneTool new | validate/inspect/normalize <scene> | apply "
+				"<scene> <commands> | create-project <directory> <name> | export-plan <project> <recipe>");
 		std::string command = argv[1];
+		if (command == "create-project" && argc == 4)
+		{
+			Aster::ProjectDocument project;
+			project.Create(argv[2], argv[3]);
+			std::cout << Json{{"format", "aster.result"},
+							  {"version", 1},
+							  {"ok", true},
+							  {"project", PathText(project.GetProjectFile())},
+							  {"name", project.GetName()}}
+							 .dump()
+					  << '\n';
+			return 0;
+		}
 		if (command == "check-game" && argc == 3)
 		{
 			const auto game = Aster::LoadGamePackage(argv[2]);

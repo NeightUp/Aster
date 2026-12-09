@@ -55,6 +55,8 @@ Open a renderable project with `--project Examples/Graphics.asterproject`; see
 `docs/Projects.md` for the manifest, save behavior and viewport controls. Select an
 entity in the hierarchy or viewport to use its translation, rotation or scale gizmo; each drag is one
 undo step.
+Choose New project to create a starter scene, manifest and export recipe in a
+new directory, or use `AsterSceneTool create-project path/to/NewGame "My Game"`.
 
 Export the input demo with `./tools/Export.ps1 -Project Examples/Input.asterproject -Recipe Examples/Input.asterexport -Output build/exports/Input.zip`.
 The archive contains its runtime, explicitly listed content and checked hash
@@ -95,9 +97,10 @@ Scenes with rigid bodies simulate at 60 Hz; the falling-spheres example shares
 the material gallery assets. Lua lifecycle callbacks drive the scripted bouncing
 spheres; see `docs/Physics.md` and `docs/Scripting.md` for API coverage and limits.
 Exported games find adjacent content and start without scene arguments. Add `--require-validation` to
-require Khronos validation layers. NVRHI validation is always on. For LLVM-MinGW,
-put `.tools/llvm-mingw-20261202-ucrt-x86_64/bin` on the current process PATH before
-launching an executable directly. `Build.ps1 -GpuTests` registers GPU readback,
+require Khronos validation layers. NVRHI validation is always on. LLVM-MinGW
+runtime, editor and scene tool link compiler runtimes statically by default;
+other development tests may need `.tools/llvm-mingw-20261202-ucrt-x86_64/bin`
+on the current process PATH. `Build.ps1 -GpuTests` registers GPU readback,
 gizmo gestures and a live editor integration check in CTest; it requires a working
 desktop session. Agent transport tests also require loopback networking. GPU tests
 are otherwise excluded from CPU suites.

@@ -74,7 +74,7 @@ namespace Aster
 							   {"root", PathText(m_Project.GetRoot())},
 							   {"startScene", m_Project.GetScenePath()}};
 				Json methods = Json::array({"editor.status", "scene.get", "scene.apply", "scene.undo", "scene.redo",
-											"editor.select", "project.open", "project.save"});
+											"editor.select", "project.open", "project.create", "project.save"});
 				if (m_Actions.FrameViewport)
 					methods.push_back("viewport.frame");
 				if (m_Actions.ReloadAssets)
@@ -151,9 +151,12 @@ namespace Aster
 				}
 				result = status();
 			}
-			else if (method == "project.open")
+			else if (method == "project.open" || method == "project.create")
 			{
-				Fields(parameters, {"expectedRevision", "path"}, {"discardChanges"});
+				if (method == "project.create")
+					Fields(parameters, {"expectedRevision", "path", "name"}, {"discardChanges"});
+				else
+					Fields(parameters, {"expectedRevision", "path"}, {"discardChanges"});
 				ready();
 				const bool discard = parameters.value("discardChanges", false);
 				if (m_Project.IsModified() && !discard)
@@ -164,7 +167,10 @@ namespace Aster
 				std::u8string utf8;
 				for (char character : path)
 					utf8.push_back(static_cast<char8_t>(character));
-				m_Project.Open(std::filesystem::path(utf8));
+				if (method == "project.create")
+					m_Project.Create(std::filesystem::path(utf8), parameters["name"].get<std::string>(), discard);
+				else
+					m_Project.Open(std::filesystem::path(utf8));
 				m_Selection.clear();
 				result = status();
 			}

@@ -1,5 +1,32 @@
 # Validation record
 
+## Validated project creation and direct editor launch — 2026-12-09
+
+ProjectDocument now creates a new directory containing a validated starter
+camera scene, project manifest and export recipe. GUI, CLI and agent commands
+use this operation. Coverage checks valid UTF-8 paths/names, invalid names,
+missing parents, existing files/directories, gesture exclusion, unsaved-change
+protection, fresh history, revision preconditions, selection clearing and CLI
+creation followed by export/verification. The live editor integration creates
+a Unicode-named project through the authenticated endpoint.
+
+Windows Debug and Release configure/build and all 71 tests passed. The new
+dialog was inspected and used through the computer-use skill to create/open a
+project, showing its starter camera, clean saved state and success message.
+The resulting manifest was checked on disk. The MinGW editor now links compiler
+runtimes statically; PE import inspection shows only Windows/CRT system DLLs,
+and direct desktop launching passed without a compiler PATH. Review covered
+exclusive file creation, RAII cleanup, current-session preservation, UTF-8,
+editor-thread command routing and runtime/editor dependency separation.
+Formatting and whitespace checks passed. New Unix permission-failure cleanup
+and cross-platform project-creation results remain pending in CI.
+
+All ten jobs for 1241693 passed: Debug/Release on Windows, Ubuntu and macOS,
+Linux address/undefined sanitizers, and all three graphics jobs. This includes
+the preceding camera-lifecycle regression, concurrent transport coverage and
+clean Ubuntu export startup. The earlier unreproduced transport crash remains
+tracked; this CI result does not identify its cause.
+
 ## Camera lifecycle and concurrent transport coverage — 2026-12-09
 
 The previous runtime reproduced a camera-lifecycle defect on the GTX 1660 SUPER:

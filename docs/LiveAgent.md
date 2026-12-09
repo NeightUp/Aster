@@ -77,6 +77,7 @@ Revisions are document identities, not authentication secrets or saved scene dat
 | `scene.undo`, `scene.redo` | None | Shared GUI history; return changed/revision |
 | `editor.select` | `entity`: UUID string or null | Select an existing entity or clear selection |
 | `project.open` | `path`; optional `discardChanges` | Open a validated project; clear selection |
+| `project.create` | `path` (new directory), `name`; optional `discardChanges` | Create/open a validated starter project; clear selection |
 | `project.save` | None | Save the active scene with external-edit detection |
 | `viewport.frame` | None | Refresh assets and frame scene bounds |
 | `assets.reload` | None | Clear the asset cache for reimport |
@@ -85,7 +86,7 @@ Revisions are document identities, not authentication secrets or saved scene dat
 | `play.get` | None; no revision required | Play status plus simulation scene, or null when stopped |
 | `play.start`, `play.pause`, `play.resume`, `play.step`, `play.stop` | `expectedPlayRevision` | Shared editor play controls |
 
-`project.open` and `editor.close` reject modified scenes unless `discardChanges`
+`project.open`, `project.create` and `editor.close` reject modified scenes unless `discardChanges`
 is explicitly true. Agent mutations return `busy` during a GUI gesture; reads can
 inspect its current preview. Unknown methods/fields and malformed parameters are
 rejected. Use JSON Patch `test` operations on entity UUIDs before indexed edits.
@@ -125,5 +126,8 @@ dispatch distinct requests, check response ownership and verify that a failed
 handler does not prevent later requests. This extends coverage; it does not
 establish a cause or fix for the earlier unreproduced transport crash.
 
-Project creation UI, live-endpoint export and frame capture remain pending.
+Project creation requires an existing parent and refuses existing destination
+directories or files. It writes a starter camera scene, project manifest and
+export recipe through ProjectDocument; see `docs/Projects.md`.
+Live-endpoint export and frame capture remain pending.
 CLI game export is available through the tools documented in `docs/Export.md`.

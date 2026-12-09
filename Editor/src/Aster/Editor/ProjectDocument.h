@@ -2,6 +2,7 @@
 #include "Aster/Editor/SceneDocument.h"
 #include <filesystem>
 #include <string>
+#include <string_view>
 
 namespace Aster
 {
@@ -14,6 +15,10 @@ namespace Aster
 		{
 		}
 		void Open(const std::filesystem::path& projectFile);
+		// Requires an existing parent and a new directory. Never replaces existing
+		// paths; rejected creation preserves this session. Explicitly opt in to
+		// discarding unsaved authoring changes. Not a concurrent-writer file lock.
+		void Create(const std::filesystem::path& directory, std::string_view name, bool discardChanges = false);
 		void SaveScene();
 		bool IsOpen() const
 		{

@@ -14,8 +14,10 @@ embedded in the runtime. The current component retains the full third-party
 notice collection, including notices explicitly marked as editor/tool-only;
 those extra notices do not indicate linked editor dependencies.
 
-MinGW builds default to statically linking compiler runtimes into AsterRuntime,
-and AsterSceneTool, avoiding libc++.dll/libunwind.dll deployment.
+MinGW builds default to statically linking compiler runtimes into AsterRuntime
+and AsterSceneTool, avoiding libc++.dll/libunwind.dll deployment. The MinGW
+editor also selects static compiler runtimes by default for direct launching;
+it remains excluded from runtime SDKs and games.
 ASTER_STATIC_MINGW_RUNTIME=OFF
 restores dynamic compiler runtime linking for development; callers must then
 provide the required DLLs. ZIP export requires static MinGW compiler runtimes.

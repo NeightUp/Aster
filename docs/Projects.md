@@ -14,8 +14,29 @@ directory), display name and initial scene:
 
 Open it with `AsterEditor --project path/to/Game.asterproject`, or enter its path in
 the editor's Project file field and choose Open. The checked-in
-`Examples/Validation.asterproject` is a working example. Create a manifest and
-scene file to start a project; a project-creation wizard remains pending.
+`Examples/Validation.asterproject` is a working example. Choose New project in
+the Scene panel to create a project. Enter a new directory whose parent already
+exists and a display name. Existing directories/files are never overwritten.
+If the current scene is modified, save it or explicitly select the discard option.
+
+Creation writes Game.asterproject, Main.aster.json and Game.asterexport. The scene
+starts with a camera at (0,0,5); the export recipe starts empty and includes the
+start scene automatically. Add assets and secondary scenes to the recipe as the
+game grows. The project is opened through the same validated document model,
+with fresh history and no unsaved changes. Names accept valid UTF-8 up to 256
+bytes and reject control characters. Errors preserve the prior session and
+attempt to remove only newly owned files and the empty new directory; unexpected
+files are never recursively deleted. Initialization is not a filesystem lock or
+an atomic directory publication. Keep other writers away during creation.
+
+Headless creation uses that same operation:
+
+```sh
+AsterSceneTool create-project path/to/NewGame "My Game"
+```
+
+The authenticated live command is project.create; it requires revision and
+unsaved-change preconditions just like project.open. See `docs/LiveAgent.md`.
 
 Project and scene loading validate isolated data before replacing the session.
 Malformed manifests, unknown/duplicate fields, unsupported versions, oversized
@@ -71,5 +92,4 @@ respects depth, camera clipping, culling and mirrored transforms. Alpha-mask
 texel holes are not sampled. Picking rejects queries that exceed three million
 triangle tests rather than returning a partial result.
 
-Layout persistence, project creation UI, asset browser
-and export remain pending.
+Layout persistence, an asset browser and export UI remain pending.

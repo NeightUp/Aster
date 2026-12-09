@@ -1,6 +1,8 @@
 #include "Aster/Assets/AssetPath.h"
 #include "Aster/Core/UUID.h"
+#include "Aster/Editor/ExportPlan.h"
 #include "Aster/Editor/ProjectDocument.h"
+#include "Aster/Scene/SceneCamera.h"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -9,6 +11,7 @@
 #include <stdexcept>
 #ifndef _WIN32
 #include <sys/stat.h>
+#include <unistd.h>
 #endif
 
 namespace
@@ -49,6 +52,65 @@ int main(int argc, char** argv)
 			throw std::invalid_argument("Expected scratch output directory");
 		const auto root = std::filesystem::absolute(argv[1]) / Aster::UUID::Generate().ToString();
 		std::filesystem::create_directories(root / "Scenes");
+		{
+			Aster::ProjectDocument created;
+			const auto directory = root / std::filesystem::path(u8"new-project-\u00e9");
+			for (const auto& invalid : {std::string{}, std::string(257, 'a'), std::string("bad\nname"),
+										std::string("bad\0name", 8), std::string("\xFF")})
+			{
+				Reject([&] { created.Create(directory, invalid); });
+				Check(!std::filesystem::exists(directory) && !created.IsOpen());
+			}
+			Reject([&] { created.Create(root / "missing/child", "Game"); });
+			created.GetDocument().BeginTransaction();
+			Reject([&] { created.Create(directory, "Game", true); });
+			created.GetDocument().CancelTransaction();
+			created.Create(directory, "Game \xC3\xA9");
+			Check(created.IsOpen() && !created.IsModified() && created.GetName() == "Game \xC3\xA9");
+			Check(created.GetDocument().GetScene().GetEntityCount() == 1 && !created.GetDocument().CanUndo());
+			auto camera = Aster::GetSceneCamera(created.GetDocument().GetScene());
+			Check(camera && camera->Transform.Position == glm::vec3(0, 0, 5));
+			std::ifstream recipe(directory / "Game.asterexport");
+			std::string recipeText((std::istreambuf_iterator<char>(recipe)), {});
+			Check(Aster::BuildExportPlan(created, recipeText).Files == std::vector<std::string>{"Main.aster.json"});
+			const auto snapshot = created.GetDocument().Save();
+			const auto revision = created.GetDocument().GetRevision();
+			Reject([&] { created.Create(directory, "Overwrite", true); });
+			Check(created.GetDocument().Save() == snapshot && created.GetDocument().GetRevision() == revision);
+			Write(root / "existing-file", "sentinel");
+			Reject([&] { created.Create(root / "existing-file", "Game"); });
+			Check(std::filesystem::file_size(root / "existing-file") == 8);
+			std::filesystem::create_directory(root / "existing-directory");
+			Write(root / "existing-directory/sentinel", "sentinel");
+			Reject([&] { created.Create(root / "existing-directory", "Game"); });
+			Check(std::filesystem::file_size(root / "existing-directory/sentinel") == 8);
+			created.GetDocument().Apply(nlohmann::json{
+				{"format", "aster.commands"},
+				{"version", 1},
+				{"patch",
+				 nlohmann::json::array(
+					 {{{"op", "replace"}, {"path", "/entities/0/components/Tag/name"}, {"value", "Unsaved"}}})}}
+											.dump());
+			Reject([&] { created.Create(root / "discarded", "New"); });
+			Check(!std::filesystem::exists(root / "discarded") && created.IsModified());
+			created.Create(root / "discarded", "New", true);
+			Check(!created.IsModified() && created.GetName() == "New" && !created.GetDocument().CanUndo());
+#ifndef _WIN32
+			if (geteuid() != 0)
+			{
+				struct UmaskGuard
+				{
+					mode_t Previous = umask(0777);
+					~UmaskGuard()
+					{
+						umask(Previous);
+					}
+				} guard;
+				Reject([&] { created.Create(root / "unwritable", "Game"); });
+				Check(!std::filesystem::exists(root / "unwritable") && created.GetName() == "New");
+			}
+#endif
+		}
 		Aster::Scene scene;
 		scene.CreateEntity("Original");
 		const auto original = Aster::SceneSerializer::Serialize(scene);

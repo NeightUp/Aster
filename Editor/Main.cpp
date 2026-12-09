@@ -112,6 +112,11 @@ int main(int argc, char** argv)
 		Aster::InputState playInput;
 		Aster::PlaySession play;
 		std::array<char, 4096> projectInput{};
+		std::array<char, 4096> newProjectDirectory{};
+		std::array<char, 257> newProjectName{};
+		std::memcpy(newProjectName.data(), "My Game", 7);
+		bool discardForNewProject = false;
+		std::string newProjectError;
 		if (projectPath.size() < projectInput.size())
 			std::memcpy(projectInput.data(), projectPath.data(), projectPath.size());
 		std::string selection;
@@ -362,6 +367,54 @@ int main(int argc, char** argv)
 				ImGui::SameLine();
 				if (ImGui::Button("Cancel"))
 					ImGui::CloseCurrentPopup();
+				ImGui::EndPopup();
+			}
+			ImGui::SameLine();
+			if (ImGui::Button("New project"))
+			{
+				discardForNewProject = false;
+				newProjectError.clear();
+				ImGui::OpenPopup("Create project");
+			}
+			if (ImGui::BeginPopupModal("Create project", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+			{
+				ImGui::TextUnformatted("Creates a new directory. Its parent must already exist.");
+				ImGui::SetNextItemWidth(400);
+				ImGui::InputText("Directory", newProjectDirectory.data(), newProjectDirectory.size());
+				ImGui::InputText("Name", newProjectName.data(), newProjectName.size());
+				if (project.IsModified())
+					ImGui::Checkbox("Discard unsaved scene changes", &discardForNewProject);
+				ImGui::BeginDisabled(!newProjectDirectory[0] || !newProjectName[0] ||
+									 (project.IsModified() && !discardForNewProject));
+				if (ImGui::Button("Create"))
+				{
+					try
+					{
+						std::u8string directory;
+						for (char character : std::string_view(newProjectDirectory.data()))
+							directory.push_back(static_cast<char8_t>(character));
+						project.Create(std::filesystem::path(directory), newProjectName.data(), discardForNewProject);
+						selection.clear();
+						std::string path;
+						for (char8_t byte : project.GetProjectFile().generic_u8string())
+							path.push_back(static_cast<char>(byte));
+						projectInput.fill(0);
+						if (path.size() < projectInput.size())
+							std::memcpy(projectInput.data(), path.data(), path.size());
+						status = "Project created";
+						ImGui::CloseCurrentPopup();
+					}
+					catch (const std::exception& error)
+					{
+						newProjectError = error.what();
+					}
+				}
+				ImGui::EndDisabled();
+				ImGui::SameLine();
+				if (ImGui::Button("Cancel"))
+					ImGui::CloseCurrentPopup();
+				if (!newProjectError.empty())
+					ImGui::TextWrapped("%s", newProjectError.c_str());
 				ImGui::EndPopup();
 			}
 			ImGui::SameLine();

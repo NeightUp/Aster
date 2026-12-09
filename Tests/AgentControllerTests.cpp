@@ -117,6 +117,35 @@ int main(int argc, char** argv)
 		const auto beforeConflict = revision();
 		Check(call("project.save", {{"expectedRevision", beforeConflict}})["error"]["code"] == "operation_failed" &&
 			  revision() == beforeConflict);
+		const auto createdPath = root / "Created";
+		Check(call("project.create", {{"expectedRevision", loadedRevision},
+									  {"path", createdPath.string()},
+									  {"name", "Created"}})["error"]["code"] == "stale_revision");
+		Check(!std::filesystem::exists(createdPath));
+		Check(call("project.create", {{"expectedRevision", revision()},
+									  {"path", createdPath.string()}})["error"]["code"] == "invalid_params");
+		project.GetDocument().BeginTransaction();
+		Check(call("project.create", {{"expectedRevision", revision()},
+									  {"path", createdPath.string()},
+									  {"name", "Created"}})["error"]["code"] == "busy");
+		project.GetDocument().CancelTransaction();
+		selection = id.ToString();
+		Check(call("project.create",
+				   {{"expectedRevision", revision()}, {"path", createdPath.string()}, {"name", "Created"}})["ok"] ==
+			  true);
+		Check(selection.empty() && project.GetName() == "Created" && !project.IsModified());
+		Check(project.GetProjectFile() == std::filesystem::canonical(createdPath / "Game.asterproject"));
+		Check(call("scene.apply", {{"expectedRevision", revision()}, {"commands", Rename("Unsaved")}})["ok"] == true);
+		const auto nextPath = root / "Next";
+		Check(call("project.create", {{"expectedRevision", revision()},
+									  {"path", nextPath.string()},
+									  {"name", "Next"}})["error"]["code"] == "unsaved_changes");
+		Check(!std::filesystem::exists(nextPath));
+		Check(call("project.create", {{"expectedRevision", revision()},
+									  {"path", nextPath.string()},
+									  {"name", "Next"},
+									  {"discardChanges", true}})["ok"] == true);
+		Check(project.GetName() == "Next" && !project.IsModified());
 		std::cout << "Agent revisions, commands, conflicts, history, selection and project control passed\n";
 		return 0;
 	}

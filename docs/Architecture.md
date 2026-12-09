@@ -142,7 +142,10 @@ NVRHI renderer, including dynamic font textures, clipping and vertex offsets.
 The editor provides entity creation/deletion, UUID selection, tag, quaternion,
 position/scale and mesh-reference inspection, shared undo/redo, and GPU diagnostics. Inline edits
 commit on Enter. Versioned project loading, root-confined asset resolution and
-atomic scene saving with external-edit detection are implemented; see
+atomic scene saving with external-edit detection are implemented. Shared project
+creation provides a validated starter camera scene, manifest and export recipe
+through GUI, CLI and revision-checked agent commands, with existing-path and
+unsaved-change protection; see
 `docs/Projects.md`. A dedicated color/depth scene viewport supports orbit/pan/zoom,
 frame-all, explicit asset reload, mirrored transforms and shared GPU assets.
 The selected entity has world-space translation/rotation and local-axis scale
@@ -294,7 +297,7 @@ content. See `docs/EngineValidation.md` for coverage and its limits.
 | Requirement | Delivered implementation | Validation / remaining limit |
 | --- | --- | --- |
 | C++/CMake core and scene data | C++20 static Aster, opaque entities and eleven component codecs | Debug/Release behavior suites; headless sanitizer CI |
-| Standalone editor and AI control | Hierarchy/inspector, viewport/picking/gizmos, history/projects, isolated play and authenticated owner-thread commands | Windows hardware and Linux/macOS graphics checks; layout/project-creation/export GUI polish remains |
+| Standalone editor and AI control | Hierarchy/inspector, viewport/picking/gizmos, history/project creation, isolated play and authenticated owner-thread commands | Windows hardware and Linux/macOS graphics checks; layout and export GUI polish remains |
 | Requested renderer | Static glTF PBR, HDR/display transform, HDRI diffuse/specular IBL, filtered shadows and SSAO | Pixel/readback checks on Windows, Mesa Vulkan and macOS MoltenVK; no skinning/animation or alpha blending |
 | Physics | Jolt bodies/colliders, fixed steps, authoring and Lua body/velocity/impulse/kinematic/ray control | Headless behavior and runtime checks; contacts/joints/shape queries are additional work |
 | Gameplay | Lua lifecycle, entities/components, creation/destruction, prefabs and input | Integrated game exercises all 63 registered names, including entity equality; dedicated error/ownership tests |

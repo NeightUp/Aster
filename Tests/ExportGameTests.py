@@ -32,6 +32,24 @@ def main():
     (sdk / "bin" / runtime).write_bytes(b"opaque runtime fixture; never executed")
     (sdk / "AsterRuntimeInfo.json").write_text(json.dumps({"format": "aster.runtime", "version": 1, "gameFormatVersion": 1, "runtime": runtime, "runtimeSHA256": hashlib.sha256((sdk / "bin" / runtime).read_bytes()).hexdigest()}), encoding="utf-8")
     (sdk / "notices" / "License.txt").write_text("retained notice", encoding="utf-8")
+    created = root / "Created"
+    creation = subprocess.run([str(args.scene_tool.resolve()), "create-project", str(created), "Created game"],
+                              capture_output=True, text=True, timeout=15, check=True)
+    creation_result = json.loads(creation.stdout)
+    if not creation_result["ok"] or Path(creation_result["project"]) != created / "Game.asterproject":
+        raise RuntimeError("Project creation did not return its manifest path")
+    created_manifest = (created / "Game.asterproject").read_bytes()
+    repeated = subprocess.run([str(args.scene_tool.resolve()), "create-project", str(created), "Overwrite"],
+                              capture_output=True, text=True, timeout=15)
+    if repeated.returncode != 1 or (created / "Game.asterproject").read_bytes() != created_manifest:
+        raise RuntimeError("Project creation changed an existing directory")
+    starter_archive = root / "Starter.zip"
+    exporter.export_game(args.scene_tool, sdk, created / "Game.asterproject", created / "Game.asterexport", starter_archive)
+    exporter.verify_package(starter_archive)
+    with zipfile.ZipFile(starter_archive) as package:
+        starter_scene = json.loads(package.read("Content/Main.aster.json"))
+        if len(starter_scene["entities"]) != 1 or "Camera" not in starter_scene["entities"][0]["components"]:
+            raise RuntimeError("Created project did not export its validated starter scene")
     for name in ("External.gltf", "Triangle.bin", "White.png"):
         shutil.copyfile(args.fixtures / name, source / name)
     scene = {"format": "aster.scene", "version": 1, "entities": [{
