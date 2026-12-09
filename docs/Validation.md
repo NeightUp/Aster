@@ -1,5 +1,17 @@
 # Validation record
 
+## Camera and basic component authoring — 2026-12-09
+
+Windows LLVM-MinGW Debug and Release pass 60/60 CTest entries. Document tests
+cover camera add/remove/history, invalid FOV/near/far rollback with unchanged
+revision, tag removal, transform add/remove and undo. The real editor agent
+adds a camera, undoes/redoes and saves it, and verifies that invalid camera
+parameters or removing a physics body's required transform preserve revision.
+Existing GPU gizmo, renderer and runtime checks pass. Formatting and whitespace
+checks pass. Review confirmed draft reset on selection/source changes, bounded
+component fields, shared document validation and history. Cross-platform CI and
+manual camera-inspector interaction remain unverified for this increment.
+
 ## Physics segment ray queries — 2026-12-09
 
 Windows LLVM-MinGW Debug and Release pass 60/60 CTest entries. Ray tests cover

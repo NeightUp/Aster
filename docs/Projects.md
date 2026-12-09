@@ -57,6 +57,14 @@ fields. Scaling multiplies the initial signed axes by positive factors; mirrorin
 and zero axes are preserved. Use inspector scale fields to change signs or restore
 a zero axis. There is no snap control or local/world rotation toggle yet.
 
+The inspector can add/remove Tag and Transform and add/edit/remove Camera.
+Camera fields use radians for vertical FOV and positive near/far planes with
+far greater than near. Set camera commits the draft as one validated history
+operation; invalid drafts preserve the document. Removing a physics body's
+Transform is rejected until its body/collider are removed together. Runtime uses
+the first authored camera in entity creation order; the editor viewport keeps
+its independent navigation camera.
+
 Click a mesh in Viewport to select it, or click empty space to clear selection.
 Gizmo handles take priority over picking. Selection uses triangle geometry and
 respects depth, camera clipping, culling and mirrored transforms. Alpha-mask

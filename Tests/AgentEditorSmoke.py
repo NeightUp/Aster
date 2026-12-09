@@ -96,6 +96,7 @@ def main():
                 "motion": "static", "mass": 1, "friction": 0.5, "restitution": 0,
                 "gravityScale": 1, "sensor": False, "continuous": True, "linearVelocity": [0, 0, 0]}},
             {"op": "add", "path": "/entities/0/components/Collider", "value": {"shape": "box", "halfExtents": [0.5, 0.5, 0.5]}},
+            {"op": "add", "path": "/entities/0/components/Camera", "value": {"verticalFov": 1, "near": 0.25, "far": 250}},
             {"op": "add", "path": "/entities/0/components/Script", "value": {"asset": "Behavior.lua"}},
             {"op": "add", "path": "/entities/0/components/AudioSource", "value": {
                 "asset": "Tone.wav", "volume": 0.5, "loop": True, "spatial": False, "autoPlay": False}},
@@ -120,9 +121,19 @@ def main():
             raise RuntimeError("Agent physics undo failed")
         if "Script" in undone:
             raise RuntimeError("Agent script undo failed")
+        if "Camera" in undone:
+            raise RuntimeError("Agent camera undo failed")
         if "AudioSource" in undone:
             raise RuntimeError("Agent audio undo failed")
         call("scene.redo", {"expectedRevision": revision()})
+        before_invalid = revision()
+        for invalid_patch in (
+                [{"op": "remove", "path": "/entities/0/components/Transform"}],
+                [{"op": "replace", "path": "/entities/0/components/Camera/near", "value": 300}]):
+            call("scene.apply", {"expectedRevision": before_invalid, "commands": {
+                "format": "aster.commands", "version": 1, "patch": invalid_patch}}, "invalid_params")
+            if revision() != before_invalid:
+                raise RuntimeError("Invalid component edit changed revision")
         call("viewport.frame", {"expectedRevision": revision()})
         call("assets.reload", {"expectedRevision": revision()})
         call("project.save", {"expectedRevision": revision()})
@@ -135,7 +146,7 @@ def main():
             raise RuntimeError("Agent light save failed")
         for patch in commands["patch"]:
             component = patch["path"].rsplit("/", 1)[-1]
-            if component in ("RigidBody", "Collider", "Script", "AudioSource") and saved["entities"][0]["components"][component] != patch["value"]:
+            if component in ("RigidBody", "Collider", "Script", "AudioSource", "Camera") and saved["entities"][0]["components"][component] != patch["value"]:
                 raise RuntimeError("Agent physics save failed")
         saved_settings = saved["entities"][0]["components"]["RenderSettings"]
         saved_bias = saved_settings["ambientOcclusion"]["bias"]

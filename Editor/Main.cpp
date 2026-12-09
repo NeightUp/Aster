@@ -9,6 +9,7 @@
 #include "Aster/Physics/PhysicsComponents.h"
 #include "Aster/Platform/Window.h"
 #include "Aster/Renderer/VulkanContext.h"
+#include "Aster/Scene/CameraComponent.h"
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -158,6 +159,8 @@ int main(int argc, char** argv)
 		Aster::AudioSourceComponent audioDraft;
 		std::string audioDraftEntity, audioDraftSource;
 		std::string status = "Ready";
+		std::string cameraDraftEntity, cameraDraftSource;
+		Aster::CameraComponent cameraDraft;
 		unsigned frame = 0;
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
 		auto apply = [&](const nlohmann::json& patch)
@@ -343,7 +346,12 @@ int main(int argc, char** argv)
 					}
 					else
 						ImGui::TextUnformatted("Name exceeds inline editor capacity");
+					if (ImGui::Button("Remove tag"))
+						apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/Tag"}}}));
 				}
+				else if (ImGui::Button("Add tag"))
+					apply(nlohmann::json::array(
+						{{{"op", "add"}, {"path", prefix + "/components/Tag"}, {"value", {{"name", "Entity"}}}}}));
 				if (components.contains("Transform"))
 				{
 					for (const char* field : {"position", "scale"})
@@ -360,7 +368,42 @@ int main(int argc, char** argv)
 						apply(nlohmann::json::array({{{"op", "replace"},
 													  {"path", prefix + "/components/Transform/rotation"},
 													  {"value", rotation}}}));
+					if (ImGui::Button("Remove transform"))
+						apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/Transform"}}}));
 				}
+				else if (ImGui::Button("Add transform"))
+				{
+					const nlohmann::json identity = {
+						{"position", {0, 0, 0}}, {"rotation", {1, 0, 0, 0}}, {"scale", {1, 1, 1}}};
+					apply(nlohmann::json::array(
+						{{{"op", "add"}, {"path", prefix + "/components/Transform"}, {"value", identity}}}));
+				}
+				const auto cameraSource = components.contains("Camera") ? components["Camera"].dump() : "";
+				if (cameraDraftEntity != selection || cameraDraftSource != cameraSource)
+				{
+					cameraDraft = {};
+					if (components.contains("Camera"))
+					{
+						cameraDraft.VerticalFovRadians = components["Camera"]["verticalFov"].get<float>();
+						cameraDraft.NearClip = components["Camera"]["near"].get<float>();
+						cameraDraft.FarClip = components["Camera"]["far"].get<float>();
+					}
+					cameraDraftEntity = selection;
+					cameraDraftSource = cameraSource;
+				}
+				ImGui::SeparatorText("Camera");
+				ImGui::InputFloat("Vertical FOV (radians)", &cameraDraft.VerticalFovRadians);
+				ImGui::InputFloat("Near clip", &cameraDraft.NearClip);
+				ImGui::InputFloat("Far clip", &cameraDraft.FarClip);
+				if (ImGui::Button("Set camera"))
+					apply(nlohmann::json::array({{{"op", "add"},
+												  {"path", prefix + "/components/Camera"},
+												  {"value",
+												   {{"verticalFov", cameraDraft.VerticalFovRadians},
+													{"near", cameraDraft.NearClip},
+													{"far", cameraDraft.FarClip}}}}}));
+				if (components.contains("Camera") && ImGui::Button("Remove camera"))
+					apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/Camera"}}}));
 				const auto source = components.contains("MeshRenderer") ? components["MeshRenderer"].dump() : "";
 				if (meshDraftEntity != selection || meshDraftSource != source)
 				{

@@ -137,7 +137,9 @@ Viewport clicks select the nearest triangle within the camera clip range and
 clear selection on empty space. Picking accounts for face culling and mirrored
 transforms; alpha-mask texel holes are not sampled. Queries are bounded to three
 million triangles, with world bounds used for rejection and nearest-first pruning.
-Persistent layouts and full component authoring remain
+Camera projection authoring and adding/removing Tag/Transform components share
+the inspector's validated history model. Physics dependencies reject removing
+Transform while a body/collider remains. Persistent layouts and broader authoring remain
 pending; this is not the finished editor.
 `AsterEditor --smoke` exercises rendering, document history and window resize.
 

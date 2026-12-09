@@ -147,6 +147,38 @@ int main()
 		rejectsDuringTransaction([&] { document.Redo(); });
 		rejectsDuringTransaction([&] { document.Load(original); });
 		Check(document.CancelTransaction());
+		document.Load(original);
+		const auto cameraPatch = Packet(Json::array({{{"op", "add"},
+													  {"path", "/entities/0/components/Camera"},
+													  {"value", {{"verticalFov", 1}, {"near", 0.25}, {"far", 250}}}}}));
+		Check(document.Apply(cameraPatch));
+		const auto cameraSnapshot = document.Save();
+		const auto cameraRevision = document.GetRevision();
+		for (const auto& invalid : {Json{{"verticalFov", 0}, {"near", 0.25}, {"far", 250}},
+									Json{{"verticalFov", 1}, {"near", -1}, {"far", 250}},
+									Json{{"verticalFov", 1}, {"near", 0.25}, {"far", 0.25}}})
+		{
+			Reject(
+				[&]
+				{
+					document.Apply(Packet(
+						Json::array({{{"op", "add"}, {"path", "/entities/0/components/Camera"}, {"value", invalid}}})));
+				});
+			Check(document.Save() == cameraSnapshot && document.GetRevision() == cameraRevision);
+		}
+		Check(document.Undo() && document.Save() == original);
+		Check(document.Redo() && document.Save() == cameraSnapshot);
+		Check(document.Apply(Packet(Json::array({{{"op", "remove"}, {"path", "/entities/0/components/Camera"}},
+												 {{"op", "remove"}, {"path", "/entities/0/components/Tag"}}}))));
+		Check(document.GetScene().GetComponentTypes(document.GetScene().FindEntity(id)).empty());
+		Check(document.Undo() && document.Save() == cameraSnapshot);
+		const Json pose = {{"position", {1, 2, 3}}, {"rotation", {1, 0, 0, 0}}, {"scale", {1, 1, 1}}};
+		Check(document.Apply(
+			Packet(Json::array({{{"op", "add"}, {"path", "/entities/0/components/Transform"}, {"value", pose}}}))));
+		const auto transformed = document.Save();
+		Check(document.Apply(Packet(Json::array({{{"op", "remove"}, {"path", "/entities/0/components/Transform"}}}))));
+		Check(document.Save() == cameraSnapshot);
+		Check(document.Undo() && document.Save() == transformed);
 		std::cout << "Atomic scene commands, UUID selection, undo/redo, branch history and history limits passed\n";
 		return 0;
 	}
