@@ -1,5 +1,19 @@
 # Validation record
 
+## Physics segment ray queries — 2026-12-09
+
+Windows LLVM-MinGW Debug and Release pass 60/60 CTest entries. Ray tests cover
+closest-hit fraction/position/normal, bounded segments and misses, interior hits,
+sensors, static/dynamic bodies, sphere/capsule/rotated mirrored box shapes, scene
+pose edits/deletion, invalid ray rejection, invalid collider repair, Lua return
+values and missing-world/invalid-query errors. The validation scene also queries
+its actual physics object through Lua. Formatting and whitespace checks pass.
+
+Review covered query synchronization, body-lock lifetime, opaque hit handles,
+finite bounds, interior-normal convention and protected Lua result allocation.
+No graphics behavior or dependency changed. Existing local GPU/runtime/editor
+checks passed; Linux/macOS and sanitizer CI for this increment remain pending.
+
 ## Rotation and scale gizmos — 2026-12-09
 
 Windows LLVM-MinGW Debug and Release pass 60/60 CTest entries. The real GPU

@@ -1,6 +1,7 @@
 #include "Aster/Physics/FixedStepClock.h"
 #include "Aster/Physics/PhysicsWorld.h"
 #include "Aster/Scene/SceneSerializer.h"
+#include "Aster/Scripting/ScriptWorld.h"
 #include <iostream>
 #include <limits>
 #include <source_location>
@@ -39,6 +40,83 @@ int main()
 {
 	try
 	{
+		{
+			Aster::Scene queryScene;
+			auto near = Body(queryScene, Aster::BodyMotion::Static, Aster::ColliderShape::Box, {0, 0, 0});
+			auto far = Body(queryScene, Aster::BodyMotion::Dynamic, Aster::ColliderShape::Sphere, {0, -3, 0});
+			Aster::PhysicsWorld query(queryScene);
+			auto hit = query.RayCast({0, 3, 0}, {0, -10, 0});
+			Check(hit && hit->Handle == near && std::abs(hit->Fraction - 0.25f) < 1e-5f);
+			Check(glm::length(hit->Position - glm::vec3(0, 0.5f, 0)) < 1e-5f && hit->Normal == glm::vec3(0, 1, 0));
+			Check(!query.RayCast({3, 3, 0}, {0, -10, 0}));
+			Check(!query.RayCast({0, 3, 0}, {0, -1, 0}));
+			hit = query.RayCast({0, 0, 0}, {1, 0, 0});
+			Check(hit && hit->Fraction == 0 && hit->Normal == glm::vec3(-1, 0, 0));
+			queryScene.GetComponent<Aster::RigidBodyComponent>(near).Sensor = true;
+			Check(query.RayCast({0, 3, 0}, {0, -10, 0})->Handle == near);
+			queryScene.GetComponent<Aster::TransformComponent>(near).Position.x = 5;
+			hit = query.RayCast({0, 3, 0}, {0, -10, 0});
+			Check(hit && hit->Handle == far && std::abs(hit->Fraction - 0.55f) < 1e-5f);
+			queryScene.DestroyEntity(far);
+			Check(!query.RayCast({0, 3, 0}, {0, -10, 0}));
+			Reject([&] { query.RayCast({0, 0, 0}, {0, 0, 0}); });
+			Reject([&] { query.RayCast({0, 0, 0}, {std::numeric_limits<float>::quiet_NaN(), 0, 0}); });
+			Reject([&] { query.RayCast({1000000, 0, 0}, {1, 0, 0}); });
+			Reject([&] { query.RayCast({0, 0, 0}, {1000000, 1000000, 0}); });
+			queryScene.AddComponent<Aster::ScriptComponent>(near, "Query.lua");
+			Aster::ScriptWorld scripts(
+				queryScene,
+				[](std::string_view)
+				{
+					return R"(return {OnUpdate = function(self)
+local e,f,x,y,z,nx,ny,nz = Aster.RayCast(5,3,0,0,-10,0)
+assert(e == self and math.abs(f-0.25) < 0.00001)
+assert(x == 5 and math.abs(y-0.5) < 0.00001 and z == 0)
+assert(nx == 0 and ny == 1 and nz == 0)
+assert(Aster.RayCast(0,3,0,0,-10,0) == nil)
+end})";
+				},
+				&query);
+			scripts.Step();
+			scripts.Stop();
+			queryScene.GetComponent<Aster::ColliderComponent>(near).Radius = -1;
+			queryScene.GetComponent<Aster::ColliderComponent>(near).Shape = Aster::ColliderShape::Sphere;
+			Reject([&] { query.RayCast({5, 3, 0}, {0, -10, 0}); });
+			queryScene.GetComponent<Aster::ColliderComponent>(near).Radius = 0.5f;
+			Check(query.RayCast({5, 3, 0}, {0, -10, 0})->Handle == near);
+			for (auto shape : {Aster::ColliderShape::Sphere, Aster::ColliderShape::Capsule})
+			{
+				queryScene.GetComponent<Aster::ColliderComponent>(near).Shape = shape;
+				hit = query.RayCast({5, 3, 0}, {0, -10, 0});
+				Check(hit && hit->Handle == near && glm::length(hit->Normal - glm::vec3(0, 1, 0)) < 1e-5f);
+			}
+			queryScene.GetComponent<Aster::ColliderComponent>(near).Shape = Aster::ColliderShape::Box;
+			auto& pose = queryScene.GetComponent<Aster::TransformComponent>(near);
+			pose.Scale = {-2, 1, 1};
+			pose.Rotation = glm::angleAxis(0.78539816f, glm::vec3(0, 0, 1));
+			hit = query.RayCast({5, 3, 0}, {0, -10, 0});
+			Check(hit && glm::length(hit->Normal - glm::vec3(-0.70710678f, 0.70710678f, 0)) < 1e-5f);
+		}
+		for (bool providePhysics : {false, true})
+		{
+			Aster::Scene invalidScene;
+			invalidScene.AddComponent<Aster::ScriptComponent>(invalidScene.CreateEntity(), "InvalidQuery.lua");
+			Aster::PhysicsWorld empty(invalidScene);
+			Aster::ScriptWorld invalid(
+				invalidScene,
+				[](std::string_view) { return "return {OnUpdate = function(self) Aster.RayCast(0,0,0,0,0,0) end}"; },
+				providePhysics ? &empty : nullptr);
+			bool rejected = false;
+			try
+			{
+				invalid.Step();
+			}
+			catch (const std::runtime_error&)
+			{
+				rejected = true;
+			}
+			Check(rejected);
+		}
 		Aster::FixedStepClock clock;
 		size_t ticks = 0;
 		for (int frame = 0; frame < 120; ++frame)

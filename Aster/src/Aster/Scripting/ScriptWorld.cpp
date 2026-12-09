@@ -61,6 +61,7 @@ namespace Aster
 			PauseAudio,
 			ResumeAudio,
 			IsAudioPlaying,
+			RayCast,
 			KeyDown,
 			KeyPressed,
 			KeyReleased,
@@ -192,7 +193,24 @@ namespace Aster
 			auto& instance = Current(state);
 			auto& owner = instance.Owner;
 			auto& scene = owner.m_Scene;
-			if constexpr (Operation >= Command::KeyDown && Operation <= Command::Focused)
+			if constexpr (Operation == Command::RayCast)
+			{
+				if (!owner.m_Physics)
+					throw std::invalid_argument("Physics world is unavailable");
+				owner.RequireMutation();
+				auto hit = owner.m_Physics->RayCast(Vector(state, 1), Vector(state, 4));
+				if (!hit)
+				{
+					lua_pushnil(state);
+					return 1;
+				}
+				PushEntity(state, hit->Handle);
+				lua_pushnumber(state, hit->Fraction);
+				PushVector(state, hit->Position);
+				PushVector(state, hit->Normal);
+				return 8;
+			}
+			else if constexpr (Operation >= Command::KeyDown && Operation <= Command::Focused)
 			{
 				if (!owner.m_Input)
 					throw std::invalid_argument("Input state is unavailable");
@@ -482,11 +500,10 @@ namespace Aster
 			luaL_setfuncs(state, methods, 0);
 			lua_pop(state, 1);
 			lua_newtable(state);
-			const luaL_Reg engine[]{{"SpawnPrefab", Dispatch<Command::SpawnPrefab>},
-									{"CreateEntity", Dispatch<Command::CreateEntity>},
-									{"FindEntity", Dispatch<Command::FindEntity>},
-									{"GetEntities", Dispatch<Command::GetEntities>},
-									{nullptr, nullptr}};
+			const luaL_Reg engine[]{
+				{"SpawnPrefab", Dispatch<Command::SpawnPrefab>}, {"CreateEntity", Dispatch<Command::CreateEntity>},
+				{"FindEntity", Dispatch<Command::FindEntity>},	 {"GetEntities", Dispatch<Command::GetEntities>},
+				{"RayCast", Dispatch<Command::RayCast>},		 {nullptr, nullptr}};
 			luaL_setfuncs(state, engine, 0);
 			lua_newtable(state);
 			const luaL_Reg input[]{{"IsKeyDown", Dispatch<Command::KeyDown>},

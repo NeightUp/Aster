@@ -39,8 +39,23 @@ the current scene pose and authored initial velocity, not a solver checkpoint.
 Commands expose linear velocity, dynamic impulses and one-tick kinematic targets.
 Kinematic target velocity stops after its tick; explicit kinematic linear velocity
 continues. Sensors permit overlap without response. Continuous dynamic bodies use
-linear-cast CCD. Contact callbacks, queries, collision groups, mesh colliders,
+linear-cast CCD. Contact callbacks, overlap/shape queries, collision groups, mesh colliders,
 joints, interpolation and angular commands remain pending.
+
+`RayCast(origin, displacement)` synchronizes scene edits and returns the closest
+`PhysicsRayHit` (entity handle, segment fraction, position and outward normal), or
+nullopt. The displacement specifies both direction and length; it is not normalized.
+Its length must be in [1e-6,1000000], and both endpoints must stay within
++/-1000000 per axis. All values must be finite. Static, kinematic, dynamic and
+sensor colliders participate. Equal-distance hit ordering is unspecified. Starting
+inside a solid collider returns fraction zero and a normal opposite the ray;
+this convention avoids an undefined surface normal for an interior point.
+There are no per-query exclusion/layer filters yet. Queries do not advance time
+or publish simulation poses. Returned handles have the normal scene lifetime.
+
+Lua callbacks can call `Aster.RayCast(ox,oy,oz,dx,dy,dz)`. A miss returns nil; a hit
+returns entity,fraction,px,py,pz,nx,ny,nz. A physics world is required. Like other
+physics APIs, this is unavailable during module initialization.
 
 The world allows 4096 bodies, 65536 candidate pairs and 16384 contact constraints.
 It starts with a 16 MiB temporary arena and permits upstream heap fallback.

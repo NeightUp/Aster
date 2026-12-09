@@ -56,6 +56,7 @@ Engine API:
 | `Aster.FindEntity(uuid)` | Entity or nil |
 | `Aster.GetEntities()` | Creation-ordered array of opaque handles |
 | `Aster.SpawnPrefab(asset, x,y,z)` | Array of new entities; offset optional |
+| `Aster.RayCast(ox,oy,oz,dx,dy,dz)` | Closest physics hit or nil; see `docs/Physics.md` |
 | `entity:IsAlive()` | Safe after destruction |
 | `entity:Destroy()` | Destroys the live entity |
 | `entity:GetUUID()` | Persistent UUID string |
@@ -94,6 +95,7 @@ Stop is idempotent. A failed OnCreate still receives one Stop cleanup attempt.
 Run `AsterRuntime --scene Examples/ScriptedPhysics.aster.json` for independently
 scripted bouncing spheres. Validated prefab spawning is documented in `docs/Prefabs.md`.
 Keyboard/mouse queries and fixed-tick edge handling are documented in `docs/Input.md`.
+Closest-hit `Aster.RayCast` queries and return values are documented in `docs/Physics.md`.
 General component editing and editor play controls remain pending.
 Audio sources and lifecycle controls are
 documented in `docs/Audio.md`.

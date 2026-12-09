@@ -45,6 +45,7 @@ int main()
 			[](std::string_view)
 			{
 				return "return {OnUpdate = function(self, dt) assert(Aster.Input.WasKeyPressed('Space')); "
+					   "local hit = Aster.RayCast(0,3,0,0,-6,0); assert(hit == self); "
 					   "self:SetName('Simulated') end}";
 			},
 			&physics, {}, nullptr, &input);

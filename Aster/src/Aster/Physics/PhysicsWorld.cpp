@@ -7,6 +7,10 @@
 #include <Jolt/Core/JobSystemSingleThreaded.h>
 #include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Body/BodyLock.h>
+#include <Jolt/Physics/Collision/CastResult.h>
+#include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
+#include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
@@ -376,6 +380,38 @@ namespace Aster
 		{
 			return Vector(m_System.GetBodyInterface().GetLinearVelocity(Resolve(entity).Body));
 		}
+		std::optional<PhysicsRayHit> RayCast(glm::vec3 origin, glm::vec3 displacement)
+		{
+			Bounded(origin, 1000000);
+			Bounded(displacement, 1000000);
+			Bounded(origin + displacement, 1000000);
+			const double length = glm::length(glm::dvec3(displacement));
+			if (length < 1e-6 || length > 1000000)
+				throw std::invalid_argument("Ray displacement length must be in [1e-6,1000000]");
+			Synchronize();
+			const JPH::RRayCast ray(Position(origin), Vector(displacement));
+			JPH::RayCastResult result;
+			if (!m_System.GetNarrowPhaseQuery().CastRay(ray, result))
+				return std::nullopt;
+			JPH::BodyLockRead lock(m_System.GetBodyLockInterface(), result.mBodyID);
+			if (!lock.Succeeded())
+				throw std::runtime_error("Ray hit body is unavailable");
+			const auto point = ray.GetPointOnRay(result.mFraction);
+			const auto normal = result.mFraction == 0
+									? -glm::vec3(glm::dvec3(displacement) / length)
+									: Vector(lock.GetBody().GetWorldSpaceSurfaceNormal(result.mSubShapeID2, point));
+			for (const auto& [id, entry] : m_Entries)
+			{
+				(void)id;
+				if (entry.Body == result.mBodyID)
+					return PhysicsRayHit{entry.Definition.Handle,
+										 result.mFraction,
+										 {static_cast<float>(point.GetX()), static_cast<float>(point.GetY()),
+										  static_cast<float>(point.GetZ())},
+										 normal};
+			}
+			throw std::runtime_error("Ray hit has no scene entity");
+		}
 		void SetLinearVelocity(Entity entity, glm::vec3 velocity)
 		{
 			Bounded(velocity, 10000);
@@ -450,5 +486,9 @@ namespace Aster
 	void PhysicsWorld::MoveKinematic(Entity entity, glm::vec3 position, glm::quat rotation)
 	{
 		m_Impl->MoveKinematic(entity, position, rotation);
+	}
+	std::optional<PhysicsRayHit> PhysicsWorld::RayCast(glm::vec3 origin, glm::vec3 displacement)
+	{
+		return m_Impl->RayCast(origin, displacement);
 	}
 }
