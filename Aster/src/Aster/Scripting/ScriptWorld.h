@@ -15,7 +15,8 @@ namespace Aster
 	{
 	public:
 		using SourceProvider = std::function<std::string(std::string_view)>;
-		ScriptWorld(Scene& scene, SourceProvider source, PhysicsWorld* physics = nullptr);
+		using PrefabProvider = std::function<std::unique_ptr<Scene>(std::string_view)>;
+		ScriptWorld(Scene& scene, SourceProvider source, PhysicsWorld* physics = nullptr, PrefabProvider prefab = {});
 		~ScriptWorld(); // Releases VMs only; Stop explicitly runs OnDestroy callbacks.
 		ScriptWorld(const ScriptWorld&) = delete;
 		ScriptWorld& operator=(const ScriptWorld&) = delete;

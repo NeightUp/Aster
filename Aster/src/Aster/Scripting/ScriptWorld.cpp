@@ -1,4 +1,5 @@
 #include "Aster/Scripting/ScriptWorld.h"
+#include "Aster/Scene/Prefab.h"
 #include <algorithm>
 #include <array>
 #include <cstdlib>
@@ -31,6 +32,29 @@ namespace Aster
 	public:
 		static constexpr size_t MaxMemory = 64 * 1024 * 1024, MaxStateMemory = 8 * 1024 * 1024;
 		static constexpr size_t MaxSource = 1024 * 1024;
+		enum class Command
+		{
+			CreateEntity,
+			FindEntity,
+			GetEntities,
+			IsAlive,
+			Destroy,
+			GetUUID,
+			GetName,
+			SetName,
+			GetPosition,
+			SetPosition,
+			GetScale,
+			SetScale,
+			GetRotation,
+			SetRotation,
+			GetVelocity,
+			SetVelocity,
+			AddImpulse,
+			MoveKinematic,
+			Equal,
+			SpawnPrefab,
+		};
 		struct Instance
 		{
 			Impl& Owner;
@@ -52,8 +76,8 @@ namespace Aster
 		{
 			Entity Handle;
 		};
-		Impl(Scene& scene, SourceProvider source, PhysicsWorld* physics)
-			: m_Scene(scene), m_Source(std::move(source)), m_Physics(physics)
+		Impl(Scene& scene, SourceProvider source, PhysicsWorld* physics, PrefabProvider prefab)
+			: m_Scene(scene), m_Source(std::move(source)), m_Physics(physics), m_Prefab(std::move(prefab))
 		{
 			if (!m_Source)
 				throw std::invalid_argument("Script source provider is required");
@@ -132,7 +156,7 @@ namespace Aster
 			lua_pushnumber(state, value.z);
 			return 3;
 		}
-		template <int Operation>
+		template <Command Operation>
 		static int Dispatch(lua_State* state)
 		{
 			try
@@ -144,18 +168,46 @@ namespace Aster
 				return luaL_error(state, "%s", error.what());
 			}
 		}
-		template <int Operation>
+		template <Command Operation>
 		static int Execute(lua_State* state)
 		{
 			auto& instance = Current(state);
 			auto& owner = instance.Owner;
 			auto& scene = owner.m_Scene;
-			if constexpr (Operation == 18)
+			if constexpr (Operation == Command::SpawnPrefab)
+			{
+				owner.RequireMutation();
+				if (!owner.m_Prefab)
+					throw std::invalid_argument("Prefab provider is unavailable");
+				auto asset = String(state, 1);
+				ValidateAssetPath(asset);
+				auto offset = lua_gettop(state) == 1 ? glm::vec3(0) : Vector(state, 2);
+				auto prefab = owner.m_Prefab(asset);
+				if (!prefab)
+					throw std::invalid_argument("Prefab provider returned no scene");
+				if (prefab->GetEntityCount() > MaxPrefabEntities)
+					throw std::invalid_argument("Prefab exceeds 1024 entities");
+				lua_createtable(state, static_cast<int>(prefab->GetEntityCount()), 0);
+				for (size_t index = 0; index < prefab->GetEntityCount(); ++index)
+				{
+					PushEntity(state, {});
+					lua_rawseti(state, -2, static_cast<lua_Integer>(index + 1));
+				}
+				auto entities = InstantiatePrefab(scene, *prefab, offset);
+				for (size_t index = 0; index < entities.size(); ++index)
+				{
+					lua_rawgeti(state, -1, static_cast<lua_Integer>(index + 1));
+					static_cast<UserEntity*>(lua_touserdata(state, -1))->Handle = entities[index];
+					lua_pop(state, 1);
+				}
+				return 1;
+			}
+			else if constexpr (Operation == Command::Equal)
 			{
 				lua_pushboolean(state, Handle(state, 1) == Handle(state, 2));
 				return 1;
 			}
-			else if constexpr (Operation == 0) // Aster.CreateEntity
+			else if constexpr (Operation == Command::CreateEntity) // Aster.CreateEntity
 			{
 				owner.RequireMutation();
 				if (scene.GetEntityCount() >= SceneSerializerLimit)
@@ -167,7 +219,7 @@ namespace Aster
 				static_cast<UserEntity*>(lua_touserdata(state, -1))->Handle = entity;
 				return 1;
 			}
-			else if constexpr (Operation == 1) // FindEntity
+			else if constexpr (Operation == Command::FindEntity) // FindEntity
 			{
 				auto entity = scene.FindEntity(UUID::Parse(String(state, 1)));
 				if (scene.IsAlive(entity))
@@ -176,7 +228,7 @@ namespace Aster
 					lua_pushnil(state);
 				return 1;
 			}
-			else if constexpr (Operation == 2) // GetEntities
+			else if constexpr (Operation == Command::GetEntities) // GetEntities
 			{
 				auto entities = scene.GetEntities();
 				if (entities.size() > SceneSerializerLimit)
@@ -190,35 +242,35 @@ namespace Aster
 				}
 				return 1;
 			}
+			else if constexpr (Operation == Command::IsAlive)
+			{
+				lua_pushboolean(state, scene.IsAlive(Handle(state, 1)));
+				return 1;
+			}
 			else
 			{
 				auto entity = Handle(state, 1);
-				if constexpr (Operation == 3)
-				{
-					lua_pushboolean(state, scene.IsAlive(entity));
-					return 1;
-				}
 				if (!scene.IsAlive(entity))
 					throw std::invalid_argument("Script entity is stale or foreign");
-				if constexpr (Operation == 4)
+				if constexpr (Operation == Command::Destroy)
 				{
 					owner.RequireMutation();
 					scene.DestroyEntity(entity);
 					return 0;
 				}
-				else if constexpr (Operation == 5)
+				else if constexpr (Operation == Command::GetUUID)
 				{
 					auto id = scene.GetUUID(entity).ToString();
 					lua_pushlstring(state, id.data(), id.size());
 					return 1;
 				}
-				else if constexpr (Operation == 6)
+				else if constexpr (Operation == Command::GetName)
 				{
 					const auto name = scene.GetComponent<TagComponent>(entity).Tag;
 					lua_pushlstring(state, name.data(), name.size());
 					return 1;
 				}
-				else if constexpr (Operation == 7)
+				else if constexpr (Operation == Command::SetName)
 				{
 					owner.RequireMutation();
 					auto name = String(state, 2);
@@ -228,16 +280,16 @@ namespace Aster
 						scene.AddComponent<TagComponent>(entity, std::move(name));
 					return 0;
 				}
-				else if constexpr (Operation >= 8 && Operation <= 13)
+				else if constexpr (Operation >= Command::GetPosition && Operation <= Command::SetRotation)
 				{
 					TransformComponent transform = scene.HasComponent<TransformComponent>(entity)
 													   ? scene.GetComponent<TransformComponent>(entity)
 													   : TransformComponent{};
-					if constexpr (Operation == 8)
+					if constexpr (Operation == Command::GetPosition)
 						return PushVector(state, transform.Position);
-					else if constexpr (Operation == 10)
+					else if constexpr (Operation == Command::GetScale)
 						return PushVector(state, transform.Scale);
-					else if constexpr (Operation == 12)
+					else if constexpr (Operation == Command::GetRotation)
 					{
 						lua_pushnumber(state, transform.Rotation.w);
 						lua_pushnumber(state, transform.Rotation.x);
@@ -248,9 +300,9 @@ namespace Aster
 					else
 					{
 						owner.RequireMutation();
-						if constexpr (Operation == 9)
+						if constexpr (Operation == Command::SetPosition)
 							transform.Position = Vector(state, 2);
-						else if constexpr (Operation == 11)
+						else if constexpr (Operation == Command::SetScale)
 							transform.Scale = Vector(state, 2);
 						else
 							transform.Rotation = {Number(state, 2), Number(state, 3), Number(state, 4),
@@ -281,17 +333,20 @@ namespace Aster
 						throw std::invalid_argument("Physics world is unavailable");
 					owner.RequireMutation();
 					owner.m_Physics->Synchronize();
-					if constexpr (Operation == 14)
+					if constexpr (Operation == Command::GetVelocity)
 						return PushVector(state, owner.m_Physics->GetLinearVelocity(entity));
-					else if constexpr (Operation == 15)
-						owner.m_Physics->SetLinearVelocity(entity, Vector(state, 2));
-					else if constexpr (Operation == 16)
-						owner.m_Physics->AddImpulse(entity, Vector(state, 2));
 					else
-						owner.m_Physics->MoveKinematic(
-							entity, Vector(state, 2),
-							{Number(state, 5), Number(state, 6), Number(state, 7), Number(state, 8)});
-					return 0;
+					{
+						if constexpr (Operation == Command::SetVelocity)
+							owner.m_Physics->SetLinearVelocity(entity, Vector(state, 2));
+						else if constexpr (Operation == Command::AddImpulse)
+							owner.m_Physics->AddImpulse(entity, Vector(state, 2));
+						else
+							owner.m_Physics->MoveKinematic(
+								entity, Vector(state, 2),
+								{Number(state, 5), Number(state, 6), Number(state, 7), Number(state, 8)});
+						return 0;
+					}
 				}
 			}
 		}
@@ -317,29 +372,30 @@ namespace Aster
 			lua_setfield(state, -2, "__index");
 			lua_pushliteral(state, "Aster.Entity");
 			lua_setfield(state, -2, "__metatable");
-			const luaL_Reg methods[]{{"__eq", Dispatch<18>},
-									 {"IsAlive", Dispatch<3>},
-									 {"Destroy", Dispatch<4>},
-									 {"GetUUID", Dispatch<5>},
-									 {"GetName", Dispatch<6>},
-									 {"SetName", Dispatch<7>},
-									 {"GetPosition", Dispatch<8>},
-									 {"SetPosition", Dispatch<9>},
-									 {"GetScale", Dispatch<10>},
-									 {"SetScale", Dispatch<11>},
-									 {"GetRotation", Dispatch<12>},
-									 {"SetRotation", Dispatch<13>},
-									 {"GetLinearVelocity", Dispatch<14>},
-									 {"SetLinearVelocity", Dispatch<15>},
-									 {"AddImpulse", Dispatch<16>},
-									 {"MoveKinematic", Dispatch<17>},
+			const luaL_Reg methods[]{{"__eq", Dispatch<Command::Equal>},
+									 {"IsAlive", Dispatch<Command::IsAlive>},
+									 {"Destroy", Dispatch<Command::Destroy>},
+									 {"GetUUID", Dispatch<Command::GetUUID>},
+									 {"GetName", Dispatch<Command::GetName>},
+									 {"SetName", Dispatch<Command::SetName>},
+									 {"GetPosition", Dispatch<Command::GetPosition>},
+									 {"SetPosition", Dispatch<Command::SetPosition>},
+									 {"GetScale", Dispatch<Command::GetScale>},
+									 {"SetScale", Dispatch<Command::SetScale>},
+									 {"GetRotation", Dispatch<Command::GetRotation>},
+									 {"SetRotation", Dispatch<Command::SetRotation>},
+									 {"GetLinearVelocity", Dispatch<Command::GetVelocity>},
+									 {"SetLinearVelocity", Dispatch<Command::SetVelocity>},
+									 {"AddImpulse", Dispatch<Command::AddImpulse>},
+									 {"MoveKinematic", Dispatch<Command::MoveKinematic>},
 									 {nullptr, nullptr}};
 			luaL_setfuncs(state, methods, 0);
 			lua_pop(state, 1);
 			lua_newtable(state);
-			const luaL_Reg engine[]{{"CreateEntity", Dispatch<0>},
-									{"FindEntity", Dispatch<1>},
-									{"GetEntities", Dispatch<2>},
+			const luaL_Reg engine[]{{"SpawnPrefab", Dispatch<Command::SpawnPrefab>},
+									{"CreateEntity", Dispatch<Command::CreateEntity>},
+									{"FindEntity", Dispatch<Command::FindEntity>},
+									{"GetEntities", Dispatch<Command::GetEntities>},
 									{nullptr, nullptr}};
 			luaL_setfuncs(state, engine, 0);
 			lua_setglobal(state, "Aster");
@@ -521,12 +577,13 @@ namespace Aster
 		Scene& m_Scene;
 		SourceProvider m_Source;
 		PhysicsWorld* m_Physics;
+		PrefabProvider m_Prefab;
 		size_t m_Memory = 0;
 		std::map<UUID, std::unique_ptr<Instance>> m_Instances;
 		bool m_InCallback = false, m_Faulted = false, m_Stopped = false, m_Advancing = false;
 	};
-	ScriptWorld::ScriptWorld(Scene& scene, SourceProvider source, PhysicsWorld* physics)
-		: m_Impl(std::make_unique<Impl>(scene, std::move(source), physics))
+	ScriptWorld::ScriptWorld(Scene& scene, SourceProvider source, PhysicsWorld* physics, PrefabProvider prefab)
+		: m_Impl(std::make_unique<Impl>(scene, std::move(source), physics, std::move(prefab)))
 	{
 	}
 	ScriptWorld::~ScriptWorld() = default;

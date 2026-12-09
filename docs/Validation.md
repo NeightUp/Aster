@@ -1,5 +1,23 @@
 # Validation record
 
+## Prefab spawning and MSVC dispatch correction — 2026-12-09
+
+Windows LLVM-MinGW Debug and Release pass 54/54 CTest entries. Tests compare all
+supported component values, fresh UUIDs, existing reference stability, placement,
+absent tags/transforms, combined-scene conflicts, size bounds and self-instantiation.
+Lua tests verify returned handles and next-tick script startup. The GPU runtime
+loads one sphere prefab three times, simulates/presents/resizes, and completes
+with four script instances. The core validation scene also instantiates a prefab.
+
+Review checked rollback of partially constructed entities, preflight global
+constraints, explicit copy coverage, path confinement, Lua allocation ordering,
+UUID collisions and runtime ownership. Formatting and whitespace checks pass.
+Lua commit `77aad97` passed Linux/macOS CPU builds and Linux sanitizers; MSVC
+rejected unreachable template branches under the existing warnings-as-errors
+policy. Those branches now use mutually exclusive compile-time paths, without
+disabling warnings. Its replacement CI result remains pending. Audio, general
+component editing, input, editor play controls and export remain unfinished.
+
 ## Lua lifecycle and physics scripting — 2026-12-09
 
 Windows Debug and Release pass 52/52 CTest entries, including GPU presentation

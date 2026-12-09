@@ -55,6 +55,7 @@ Engine API:
 | `Aster.CreateEntity(name)` | New opaque entity, at most 100000 scene entities |
 | `Aster.FindEntity(uuid)` | Entity or nil |
 | `Aster.GetEntities()` | Creation-ordered array of opaque handles |
+| `Aster.SpawnPrefab(asset, x,y,z)` | Array of new entities; offset optional |
 | `entity:IsAlive()` | Safe after destruction |
 | `entity:Destroy()` | Destroys the live entity |
 | `entity:GetUUID()` | Persistent UUID string |
@@ -88,5 +89,6 @@ OnDestroy callbacks, releases all instances, then reports the first failure.
 Stop is idempotent. A failed OnCreate still receives one Stop cleanup attempt.
 
 Run `AsterRuntime --scene Examples/ScriptedPhysics.aster.json` for independently
-scripted bouncing spheres. Prefab spawning, general component editing, input,
+scripted bouncing spheres. Validated prefab spawning is documented in `docs/Prefabs.md`.
+General component editing, input,
 audio bindings and editor play controls remain pending.

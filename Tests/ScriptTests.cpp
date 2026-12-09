@@ -190,6 +190,41 @@ return {OnDestroy = function(self) self:SetName('Stopped'); error('stop failure'
 			Check(scripts.GetInstanceCount() == 0);
 			scripts.Stop();
 		}
+		{
+			Aster::Scene spawning, prefab;
+			Script(spawning, "Spawner.lua");
+			auto child = Script(prefab, "Child.lua");
+			prefab.AddComponent<Aster::TransformComponent>(child).Position = {1, 2, 3};
+			std::string encodedPrefab = Aster::SceneSerializer::Serialize(prefab);
+			Aster::ScriptWorld scripts(
+				spawning,
+				[](std::string_view asset) -> std::string
+				{
+					if (asset == "Child.lua")
+						return "return {OnCreate = function(self) self:SetName('Ready') end}";
+					return R"(return {OnCreate = function(self)
+ local first = Aster.SpawnPrefab('Prefabs/Test.json', 10, 0, 0)
+ local second = Aster.SpawnPrefab('Prefabs/Test.json')
+ assert(#first == 1 and #second == 1 and first[1] ~= second[1])
+ local x,y,z = first[1]:GetPosition(); assert(x == 11 and y == 2 and z == 3)
+ assert(first[1]:GetName() == 'Child.lua')
+end})";
+				},
+				nullptr,
+				[&](std::string_view asset)
+				{
+					Check(asset == "Prefabs/Test.json");
+					return Aster::SceneSerializer::Deserialize(encodedPrefab);
+				});
+			scripts.Step();
+			Check(spawning.GetEntityCount() == 3 && scripts.GetInstanceCount() == 1);
+			scripts.Step();
+			Check(scripts.GetInstanceCount() == 3);
+			for (auto entity : spawning.GetEntities())
+				if (spawning.GetComponent<Aster::ScriptComponent>(entity).Asset == "Child.lua")
+					Check(spawning.GetComponent<Aster::TagComponent>(entity).Tag == "Ready");
+			scripts.Stop();
+		}
 		std::cout
 			<< "Lua lifecycle, isolated state, ownership, transforms, physics, memory and instruction bounds passed\n";
 	}

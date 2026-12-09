@@ -70,7 +70,9 @@ Lua lifecycle callbacks control entity transforms, creation/destruction and body
 commands. Each entity owns an isolated, memory/instruction-bounded Lua 5.5.1 VM;
 script references share editor/agent history and scene persistence. Runtime calls
 scripts before physics. See `docs/Scripting.md` for callback ordering, error
-semantics and API coverage. Prefabs, general component editing, input, contact
+semantics and API coverage. Validated prefab spawning preserves components,
+assigns fresh UUIDs and supports Lua placement with rollback on failure; see
+`docs/Prefabs.md`. General component editing, input, contact
 callbacks, physics queries and editor play mode remain pending.
 
 ## Scene persistence

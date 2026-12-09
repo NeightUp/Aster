@@ -5,6 +5,7 @@
 #include "Aster/Renderer/SceneRenderer.h"
 #include "Aster/Renderer/VulkanContext.h"
 #include "Aster/Scene/CameraComponent.h"
+#include "Aster/Scene/Prefab.h"
 #include "Aster/Scene/SceneSerializer.h"
 #include "Aster/Scene/TransformComponent.h"
 #include "Aster/Scripting/ScriptWorld.h"
@@ -110,7 +111,7 @@ int main(int argc, char** argv)
 			if (hasScripts)
 				scripts = std::make_unique<Aster::ScriptWorld>(
 					*scene, [&](std::string_view asset) { return Aster::LoadScriptSource(sceneRoot, asset); },
-					physics.get());
+					physics.get(), [&](std::string_view asset) { return Aster::LoadPrefab(sceneRoot, asset); });
 			renderer = std::make_unique<Aster::SceneRenderer>(context.GetRHIDevice());
 			renderer->Update(*scene, sceneRoot);
 			// Use the first authored camera in creation order. Without one, fit

@@ -67,6 +67,7 @@ operations and undo history.
 ./build/debug/AsterRuntime.exe --smoke --scene Examples/MaterialGallery.aster.json
 ./build/debug/AsterRuntime.exe --scene Examples/Physics.aster.json
 ./build/debug/AsterRuntime.exe --scene Examples/ScriptedPhysics.aster.json
+./build/debug/AsterRuntime.exe --scene Examples/PrefabPhysics.aster.json
 ```
 
 The first verifies GPU clear, indexed triangle coverage/depth, and context recreation

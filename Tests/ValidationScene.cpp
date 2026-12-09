@@ -3,6 +3,7 @@
 #include "Aster/Scene/DirectionalLightComponent.h"
 #include "Aster/Scene/EnvironmentComponent.h"
 #include "Aster/Scene/MeshRendererComponent.h"
+#include "Aster/Scene/Prefab.h"
 #include "Aster/Scene/RenderSettingsComponent.h"
 #include "Aster/Scene/Scene.h"
 #include "Aster/Scene/SceneSerializer.h"
@@ -37,6 +38,11 @@ int main()
 		scripts.Step();
 		physics.Step();
 		scripts.Stop();
+		Aster::Scene prefab;
+		prefab.CreateEntity("Validation/Prefab");
+		auto spawned = Aster::InstantiatePrefab(scene, prefab);
+		if (spawned.size() != 1 || !scene.DestroyEntity(spawned.front()))
+			throw std::runtime_error("Prefab spawning failed");
 		auto temporary = scene.CreateEntity("Validation/Temporary");
 		if (!scene.DestroyEntity(temporary) || scene.IsAlive(temporary))
 			throw std::runtime_error("Entity destruction failed");
@@ -50,7 +56,7 @@ int main()
 		auto loaded = Aster::SceneSerializer::Deserialize(serialized);
 		if (Aster::SceneSerializer::Serialize(*loaded) != serialized)
 			throw std::runtime_error("Validation scene serialization did not round-trip");
-		std::cout << "Aster scene core validation passed (no rendering or scripting yet).\n";
+		std::cout << "Aster scene, persistence, Lua, physics and prefab validation passed.\n";
 		return 0;
 	}
 	catch (const std::exception& error)

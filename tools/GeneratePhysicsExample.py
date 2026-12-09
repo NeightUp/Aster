@@ -1,5 +1,6 @@
 """Generate the Aster-owned falling-spheres scene using material gallery assets."""
 import json
+import copy
 import math
 from pathlib import Path
 
@@ -49,4 +50,18 @@ for entity in entities[3:]:
     "format": "aster.scene", "version": 1, "entities": entities}, indent=2) + "\n", encoding="utf-8")
 (root / "ScriptedPhysics.asterproject").write_text(json.dumps({
     "format": "aster.project", "version": 1, "name": "Aster scripted physics", "startScene": "ScriptedPhysics.aster.json"},
+    indent=2) + "\n", encoding="utf-8")
+
+prefab = copy.deepcopy(entities[3])
+prefab["id"] = "0b4d5bb5-54e8-4e7d-9e00-000000000400"
+prefab["components"]["Transform"]["position"] = [0, 3, 0]
+(root / "Prefabs").mkdir(exist_ok=True)
+(root / "Prefabs" / "Sphere.aster.json").write_text(json.dumps({
+    "format": "aster.scene", "version": 1, "entities": [prefab]}, indent=2) + "\n", encoding="utf-8")
+spawned = entities[:3] + [{"id": "0b4d5bb5-54e8-4e7d-9e00-000000000303", "components": {
+    "Tag": {"name": "Sphere spawner"}, "Script": {"asset": "Scripts/SpawnSpheres.lua"}}}]
+(root / "PrefabPhysics.aster.json").write_text(json.dumps({
+    "format": "aster.scene", "version": 1, "entities": spawned}, indent=2) + "\n", encoding="utf-8")
+(root / "PrefabPhysics.asterproject").write_text(json.dumps({
+    "format": "aster.project", "version": 1, "name": "Aster prefab physics", "startScene": "PrefabPhysics.aster.json"},
     indent=2) + "\n", encoding="utf-8")

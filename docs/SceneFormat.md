@@ -53,6 +53,9 @@ together in a single command transaction when authoring a new physics entity.
 each entity its own module state; the editor stores the reference without running
 it. Source loading and lifecycle limits are documented in `docs/Scripting.md`.
 
+Prefabs reuse this schema with a smaller per-asset entity limit. Instantiation
+creates fresh identities and validates the combined scene; see `docs/Prefabs.md`.
+
 Generated UUIDs use random version-4/variant bits, are unrelated to process-local
 handles, and are not security tokens. UUID parsing accepts upper/lowercase hex;
 writing uses canonical lowercase. UUID metadata is immutable during an entity's
