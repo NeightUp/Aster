@@ -2,6 +2,11 @@
 
 ## Specular environment preparation — 2026-12-08
 
+MSVC CI exposed a missing explicit `<string>` include in the environment test;
+the environment and prefilter tests now include their standard-library headers
+directly. Unix builds/sanitizers/strict GPU checks passed at `c293400`; its three
+MSVC jobs failed on that test include. MSVC revalidation of the fix is pending.
+
 Windows Debug and Release pass 42/42 CTest entries. CPU prefilter checks cover
 cube faces/edge conventions, constant HDR mip energy, directional blurring,
 smooth Fresnel limits, the independent fully rough normal-incidence integral

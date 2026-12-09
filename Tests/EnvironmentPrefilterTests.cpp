@@ -5,6 +5,8 @@
 #include <limits>
 #include <source_location>
 #include <stdexcept>
+#include <string>
+#include <utility>
 
 namespace
 {
