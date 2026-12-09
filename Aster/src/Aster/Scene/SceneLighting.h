@@ -1,4 +1,5 @@
 #pragma once
+#include "Aster/Scene/RenderSettingsComponent.h"
 #include "Aster/Scene/Scene.h"
 #include <glm/glm.hpp>
 #include <vector>
@@ -14,4 +15,5 @@ namespace Aster
 	// Creation order, at most four authored lights. Scenes without an authored
 	// light retain the inspection key light; an explicit zero intensity disables it.
 	std::vector<DirectionalLight> PrepareDirectionalLights(const Scene& scene);
+	RenderSettingsComponent PrepareRenderSettings(const Scene& scene);
 }

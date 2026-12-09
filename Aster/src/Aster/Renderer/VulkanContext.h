@@ -41,7 +41,8 @@ namespace Aster
 		// before tone mapping and the display overlay. Mutually exclusive with a model preview.
 		using FrameScene = FrameOverlay;
 		// Overlay resources must outlive submission; Present waits for GPU completion.
-		bool Present(const std::array<float, 4>& color, const FrameOverlay& overlay = {}, const FrameScene& scene = {});
+		bool Present(const std::array<float, 4>& color, const FrameOverlay& overlay = {}, const FrameScene& scene = {},
+					 float exposure = 0);
 		nvrhi::IDevice* GetRHIDevice() const;
 		void VerifyReadback();
 		void SetPreviewModel(const ModelAsset& model);

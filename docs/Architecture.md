@@ -133,6 +133,9 @@ filtered depth comparisons, preserving alpha masks and mirrored culling. See
 prepass feeds hemisphere SSAO and bilateral filtering, applied only to ambient
 lighting in both editor and runtime. See `docs/AmbientOcclusion.md` for defaults,
 tests and the remaining screen-space/temporal limitations.
+An optional scene-wide `RenderSettings` component controls display exposure,
+shadow enablement and SSAO enablement/radius/bias/strength through validated
+inspector and agent edits. Defaults apply when the component is absent.
 See `docs/Assets.md`.
 
 `EnvironmentMap` owns HDR radiance, samples lat-long images and prepares diffuse

@@ -161,6 +161,16 @@ int main(int argc, char** argv)
 		renderer.Update(scene, fixtureRoot);
 		auto [blocked, blockedDepth] = render();
 		Check(unblocked.r > 0.01f && blocked.r < unblocked.r * 0.1f && blockedDepth == unblockedDepth);
+		auto renderEntity = scene.CreateEntity("Rendering controls");
+		auto& renderSettings = scene.AddComponent<Aster::RenderSettingsComponent>(renderEntity);
+		renderSettings.ShadowsEnabled = false;
+		renderer.Update(scene, fixtureRoot);
+		auto [noShadow, noShadowDepth] = render();
+		Check(glm::length(noShadow - unblocked) < 0.005f && noShadowDepth == unblockedDepth);
+		renderSettings.ShadowsEnabled = true;
+		renderer.Update(scene, fixtureRoot);
+		auto [shadowAgain, shadowAgainDepth] = render();
+		Check(shadowAgain.r < unblocked.r * 0.1f && shadowAgainDepth == unblockedDepth);
 		scene.DestroyEntity(blocker);
 		renderer.Update(scene, fixtureRoot);
 		auto [restored, restoredDepth] = render();

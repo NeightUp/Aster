@@ -39,6 +39,12 @@ namespace Aster
 				throw std::invalid_argument("Component numbers must be finite float values");
 			return static_cast<float>(number);
 		}
+		bool Boolean(const Json& value)
+		{
+			if (!value.is_boolean())
+				throw std::invalid_argument("Expected a boolean component value");
+			return value.get<bool>();
+		}
 
 		glm::vec3 Vector(const Json& value)
 		{
@@ -59,13 +65,15 @@ namespace Aster
 			throw std::invalid_argument("Scene exceeds entity limit");
 		Json entities = Json::array();
 		(void)PrepareDirectionalLights(scene);
+		(void)PrepareRenderSettings(scene);
 		bool hasEnvironment = false;
 		for (auto entity : scene.GetEntities())
 		{
 			for (auto type : scene.GetComponentTypes(entity))
 				if (type != typeid(TagComponent) && type != typeid(TransformComponent) &&
 					type != typeid(CameraComponent) && type != typeid(MeshRendererComponent) &&
-					type != typeid(EnvironmentComponent) && type != typeid(DirectionalLightComponent))
+					type != typeid(EnvironmentComponent) && type != typeid(DirectionalLightComponent) &&
+					type != typeid(RenderSettingsComponent))
 					throw std::invalid_argument("Scene contains a component without a serialization codec");
 			Json components = Json::object();
 			if (scene.HasComponent<TagComponent>(entity))
@@ -97,6 +105,17 @@ namespace Aster
 				const auto& light = scene.GetComponent<DirectionalLightComponent>(entity);
 				light.Validate();
 				components["DirectionalLight"] = {{"color", Vector(light.Color)}, {"intensity", light.Intensity}};
+			}
+			if (scene.HasComponent<RenderSettingsComponent>(entity))
+			{
+				const auto& settings = scene.GetComponent<RenderSettingsComponent>(entity);
+				components["RenderSettings"] = {{"exposure", settings.ExposureEV},
+												{"shadows", settings.ShadowsEnabled},
+												{"ambientOcclusion",
+												 {{"enabled", settings.AmbientOcclusionEnabled},
+												  {"radius", settings.AmbientRadius},
+												  {"bias", settings.AmbientBias},
+												  {"strength", settings.AmbientStrength}}}};
 			}
 			if (scene.HasComponent<EnvironmentComponent>(entity))
 			{
@@ -206,6 +225,18 @@ namespace Aster
 						light.Validate();
 						scene->AddComponent<DirectionalLightComponent>(entity, light);
 					}
+					else if (position.key() == "RenderSettings")
+					{
+						Fields(component, {"exposure", "shadows", "ambientOcclusion"});
+						const auto& ambient = component.at("ambientOcclusion");
+						Fields(ambient, {"enabled", "radius", "bias", "strength"});
+						RenderSettingsComponent settings{
+							Number(component.at("exposure")), Boolean(component.at("shadows")),
+							Boolean(ambient.at("enabled")),	  Number(ambient.at("radius")),
+							Number(ambient.at("bias")),		  Number(ambient.at("strength"))};
+						settings.Validate();
+						scene->AddComponent<RenderSettingsComponent>(entity, settings);
+					}
 					else if (position.key() == "Environment")
 					{
 						Fields(component, {"asset", "intensity", "rotation"});
@@ -223,6 +254,7 @@ namespace Aster
 				}
 			}
 			(void)PrepareDirectionalLights(*scene);
+			(void)PrepareRenderSettings(*scene);
 			return scene;
 		}
 		catch (const Json::exception& error)

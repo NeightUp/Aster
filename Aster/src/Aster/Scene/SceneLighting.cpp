@@ -4,6 +4,22 @@
 
 namespace Aster
 {
+	RenderSettingsComponent PrepareRenderSettings(const Scene& scene)
+	{
+		RenderSettingsComponent result;
+		bool found = false;
+		for (auto entity : scene.GetEntities())
+			if (scene.HasComponent<RenderSettingsComponent>(entity))
+			{
+				if (found)
+					throw std::invalid_argument("Scene supports only one render settings component");
+				result = scene.GetComponent<RenderSettingsComponent>(entity);
+				result.Validate();
+				found = true;
+			}
+		return result;
+	}
+
 	std::vector<DirectionalLight> PrepareDirectionalLights(const Scene& scene)
 	{
 		std::vector<DirectionalLight> result;

@@ -20,7 +20,9 @@ retain full ambient visibility unless an occlusion image is explicitly supplied.
 
 Defaults are radius 0.5 world units, bias 0.02 and strength 1. The pass API accepts
 radius [0.001,10000], bias [0,radius] and strength [0,4]; zero strength returns
-full visibility. Scene-level parameter authoring is still pending. Targets resize
+full visibility. A scene's optional `RenderSettings` component exposes these
+parameters and the enable switch to the inspector and agent commands. Disabled
+SSAO skips its prepass and filtering, restoring full ambient visibility. Targets resize
 transactionally within [1,4096] per dimension. Private depth plus two R8 outputs
 retain six bytes per pixel, independent of the HDR/display targets.
 

@@ -2,6 +2,7 @@
 import argparse
 from collections import deque
 import json
+import math
 import os
 from pathlib import Path
 import queue
@@ -89,7 +90,10 @@ def main():
             {"op": "replace", "path": "/entities/0/components/Transform/position", "value": [1, 0, 0]},
             {"op": "replace", "path": "/entities/0/components/Environment/intensity", "value": 2},
             {"op": "replace", "path": "/entities/0/components/Environment/rotation", "value": 0.5},
-            {"op": "add", "path": "/entities/0/components/DirectionalLight", "value": {"color": [1, 0.5, 0.25], "intensity": 4}}]}
+            {"op": "add", "path": "/entities/0/components/DirectionalLight", "value": {"color": [1, 0.5, 0.25], "intensity": 4}},
+            {"op": "add", "path": "/entities/0/components/RenderSettings", "value": {
+                "exposure": 1, "shadows": False,
+                "ambientOcclusion": {"enabled": False, "radius": 1, "bias": 0.05, "strength": 2}}}]}
         call("scene.apply", {"expectedRevision": initial_revision, "commands": commands})
         call("scene.apply", {"expectedRevision": initial_revision, "commands": commands}, "stale_revision")
         call("editor.close", {"expectedRevision": revision()}, "unsaved_changes")
@@ -101,6 +105,8 @@ def main():
             raise RuntimeError("Agent environment undo failed")
         if "DirectionalLight" in call("scene.get")["scene"]["entities"][0]["components"]:
             raise RuntimeError("Agent light undo failed")
+        if "RenderSettings" in call("scene.get")["scene"]["entities"][0]["components"]:
+            raise RuntimeError("Agent render settings undo failed")
         call("scene.redo", {"expectedRevision": revision()})
         call("viewport.frame", {"expectedRevision": revision()})
         call("assets.reload", {"expectedRevision": revision()})
@@ -112,6 +118,12 @@ def main():
             raise RuntimeError("Agent environment save failed")
         if saved["entities"][0]["components"]["DirectionalLight"] != {"color": [1, 0.5, 0.25], "intensity": 4}:
             raise RuntimeError("Agent light save failed")
+        saved_settings = saved["entities"][0]["components"]["RenderSettings"]
+        saved_bias = saved_settings["ambientOcclusion"]["bias"]
+        if saved_settings != {
+                "exposure": 1, "shadows": False,
+                "ambientOcclusion": {"enabled": False, "radius": 1, "bias": saved_bias, "strength": 2}} or not math.isclose(saved_bias, 0.05, rel_tol=1e-6):
+            raise RuntimeError("Agent render settings save failed")
         call("editor.close", {"expectedRevision": revision()})
         if process.wait(timeout=10) != 0:
             raise RuntimeError("Editor exited with an error")

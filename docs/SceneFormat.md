@@ -33,6 +33,17 @@ disables that key. Each light uses a filtered directional shadow map; see
 `docs/Shadows.md` for the current scene-scale and filter limits. Inspector and agent edits
 share scene validation and undo history.
 
+`RenderSettings` is an optional scene-wide component with `exposure` (finite
+photographic stops in [-16,16]), `shadows` (boolean), and `ambientOcclusion`.
+The latter contains `enabled` (boolean), `radius` ([0.001,10000] world units),
+`bias` ([0,radius]) and `strength` ([0,4]). Numbers must be finite even when a
+feature is disabled. A scene may contain at most one settings component; entity
+transforms do not affect it. Removing it restores exposure 0, enabled shadows,
+and enabled SSAO with radius 0.5, bias 0.02 and strength 1. Strength zero skips
+SSAO work and restores full screen visibility. Disabled shadows skip shadow
+passes. Exposure applies to the complete HDR scene before editor UI composition.
+The inspector and agent commands share validation, history and persistence.
+
 Generated UUIDs use random version-4/variant bits, are unrelated to process-local
 handles, and are not security tokens. UUID parsing accepts upper/lowercase hex;
 writing uses canonical lowercase. UUID metadata is immutable during an entity's

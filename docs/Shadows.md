@@ -2,7 +2,8 @@
 
 The shared scene renderer creates one 1024-square D32 shadow layer for each of up
 to four directional lights, including the default inspection key. A retained
-four-layer array uses 16 MiB. Each frame clears the layers and renders scene mesh
+four-layer array uses 16 MiB. The optional `RenderSettings` component can disable
+shadow rendering through the inspector or agent commands. Each enabled frame clears the layers and renders scene mesh
 instances from their light cameras before the HDR material pass. Dedicated depth
 bindings exclude the sampled shadow array, preventing attachment feedback.
 

@@ -400,12 +400,15 @@ namespace Aster
 			return m_RHI;
 		}
 
-		bool Present(const std::array<float, 4>& color, const FrameOverlay& overlay, const FrameScene& scene)
+		bool Present(const std::array<float, 4>& color, const FrameOverlay& overlay, const FrameScene& scene,
+					 float exposure)
 		{
 			if (!m_Window)
 				throw std::logic_error("Cannot present without a window");
 			if (scene && m_Preview)
 				throw std::invalid_argument("Choose a scene renderer or a model preview");
+			if (!std::isfinite(exposure) || exposure < -16 || exposure > 16)
+				throw std::invalid_argument("Exposure must be finite stops in [-16,16]");
 			for (float channel : color)
 				if (!std::isfinite(channel))
 					throw std::invalid_argument("Clear color must be finite");
@@ -445,7 +448,7 @@ namespace Aster
 				else
 					m_Preview->Draw(commands, m_HDRFramebuffer, m_Preview->GetPreviewCamera(aspect),
 									m_Preview->GetPreviewCameraPosition(aspect));
-				m_ToneMapper->Draw(commands, m_HDR, m_Framebuffers[index]);
+				m_ToneMapper->Draw(commands, m_HDR, m_Framebuffers[index], exposure);
 			}
 			if (overlay)
 				overlay(commands, m_Framebuffers[index]);
@@ -1017,9 +1020,10 @@ namespace Aster
 		return m_Impl->GetRHIDevice();
 	}
 
-	bool VulkanContext::Present(const std::array<float, 4>& color, const FrameOverlay& overlay, const FrameScene& scene)
+	bool VulkanContext::Present(const std::array<float, 4>& color, const FrameOverlay& overlay, const FrameScene& scene,
+								float exposure)
 	{
-		return m_Impl->Present(color, overlay, scene);
+		return m_Impl->Present(color, overlay, scene, exposure);
 	}
 	void VulkanContext::VerifyReadback()
 	{

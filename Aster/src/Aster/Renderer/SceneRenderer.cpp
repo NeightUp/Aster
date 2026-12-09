@@ -21,8 +21,9 @@ namespace Aster
 		auto meshes = m_Assets->Prepare(scene);
 		auto environment = m_Assets->PrepareEnvironment(scene);
 		auto lights = PrepareDirectionalLights(scene);
+		auto settings = PrepareRenderSettings(scene);
 		std::vector<glm::mat4> shadowMatrices;
-		if (!meshes.empty())
+		if (settings.ShadowsEnabled && !meshes.empty())
 		{
 			auto minimum = meshes.front().Minimum, maximum = meshes.front().Maximum;
 			for (const auto& mesh : meshes)
@@ -85,6 +86,7 @@ namespace Aster
 									environment ? environment->RotationRadians : 0, textures.get());
 		}
 		m_Meshes = std::move(meshes);
+		m_Settings = settings;
 		m_ShadowMatrices = std::move(shadowMatrices);
 		m_CurrentEnvironment = std::move(textures);
 		m_EnvironmentIntensity = environment ? environment->Intensity : 1;
@@ -97,6 +99,7 @@ namespace Aster
 		m_Meshes.clear();
 		m_CurrentEnvironment.reset();
 		m_ShadowMatrices.clear();
+		m_Settings = {};
 	}
 
 	void SceneRenderer::ReloadAssets()
@@ -142,7 +145,8 @@ namespace Aster
 					m_Models.at(model)->DrawShadowMeshes(commands, m_ShadowFramebuffers[layer], instances,
 														 m_ShadowMatrices[layer]);
 		}
-		if (!batches.empty())
+		const bool ambientEnabled = m_Settings.AmbientOcclusionEnabled && m_Settings.AmbientStrength > 0;
+		if (!batches.empty() && ambientEnabled)
 		{
 			m_AmbientOcclusion.Resize(info.width, info.height);
 			for (const auto& [model, instances] : batches)
@@ -155,8 +159,15 @@ namespace Aster
 			for (const auto& [model, instances] : batches)
 				m_Models.at(model)->DrawDepthMeshes(commands, m_AmbientOcclusion.GetDepthFramebuffer(), instances,
 													viewProjection);
-			m_AmbientOcclusion.Draw(commands, viewProjection, eye);
+			m_AmbientOcclusion.Draw(commands, viewProjection, eye, m_Settings.AmbientRadius, m_Settings.AmbientBias,
+									m_Settings.AmbientStrength);
 		}
+		else
+			for (const auto& [model, instances] : batches)
+			{
+				(void)instances;
+				m_Models.at(model)->SetAmbientOcclusion(nullptr);
+			}
 		for (const auto& [model, instances] : batches)
 			m_Models.at(model)->DrawMeshes(commands, framebuffer, instances, viewProjection, eye);
 	}

@@ -145,6 +145,8 @@ int main(int argc, char** argv)
 		std::string lightDraftEntity, lightDraftSource;
 		std::array<float, 3> lightColor{1, 1, 1};
 		float lightIntensity = 3;
+		std::string renderDraftEntity, renderDraftSource;
+		Aster::RenderSettingsComponent renderDraft;
 		std::string status = "Ready";
 		unsigned frame = 0;
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
@@ -429,6 +431,49 @@ int main(int argc, char** argv)
 				if (components.contains("DirectionalLight") && ImGui::Button("Remove directional light"))
 					apply(
 						nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/DirectionalLight"}}}));
+				const auto renderSource =
+					components.contains("RenderSettings") ? components["RenderSettings"].dump() : "";
+				if (renderDraftEntity != selection || renderDraftSource != renderSource)
+				{
+					renderDraft = {};
+					if (components.contains("RenderSettings"))
+					{
+						const auto& settings = components["RenderSettings"];
+						const auto& ambient = settings["ambientOcclusion"];
+						renderDraft.ExposureEV = settings["exposure"].get<float>();
+						renderDraft.ShadowsEnabled = settings["shadows"].get<bool>();
+						renderDraft.AmbientOcclusionEnabled = ambient["enabled"].get<bool>();
+						renderDraft.AmbientRadius = ambient["radius"].get<float>();
+						renderDraft.AmbientBias = ambient["bias"].get<float>();
+						renderDraft.AmbientStrength = ambient["strength"].get<float>();
+					}
+					renderDraftEntity = selection;
+					renderDraftSource = renderSource;
+				}
+				if (ImGui::CollapsingHeader("Scene rendering",
+											components.contains("RenderSettings") ? ImGuiTreeNodeFlags_DefaultOpen : 0))
+				{
+					ImGui::InputFloat("Exposure (stops)", &renderDraft.ExposureEV);
+					ImGui::Checkbox("Shadows", &renderDraft.ShadowsEnabled);
+					ImGui::Checkbox("Ambient occlusion", &renderDraft.AmbientOcclusionEnabled);
+					ImGui::InputFloat("AO radius", &renderDraft.AmbientRadius);
+					ImGui::InputFloat("AO bias", &renderDraft.AmbientBias);
+					ImGui::InputFloat("AO strength", &renderDraft.AmbientStrength);
+					if (ImGui::Button("Set render settings"))
+						apply(nlohmann::json::array({{{"op", "add"},
+													  {"path", prefix + "/components/RenderSettings"},
+													  {"value",
+													   {{"exposure", renderDraft.ExposureEV},
+														{"shadows", renderDraft.ShadowsEnabled},
+														{"ambientOcclusion",
+														 {{"enabled", renderDraft.AmbientOcclusionEnabled},
+														  {"radius", renderDraft.AmbientRadius},
+														  {"bias", renderDraft.AmbientBias},
+														  {"strength", renderDraft.AmbientStrength}}}}}}}));
+					if (components.contains("RenderSettings") && ImGui::Button("Remove render settings"))
+						apply(nlohmann::json::array(
+							{{{"op", "remove"}, {"path", prefix + "/components/RenderSettings"}}}));
+				}
 				if (ImGui::Button("Delete entity"))
 				{
 					apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix}}}));

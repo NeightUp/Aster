@@ -31,11 +31,16 @@ namespace Aster
 		{
 			return m_Meshes;
 		}
+		const RenderSettingsComponent& GetSettings() const
+		{
+			return m_Settings;
+		}
 
 	private:
 		nvrhi::IDevice* m_Device;
 		SkyRenderer m_SkyRenderer;
 		AmbientOcclusion m_AmbientOcclusion;
+		RenderSettingsComponent m_Settings;
 		std::filesystem::path m_Root;
 		std::unique_ptr<SceneAssets> m_Assets;
 		std::vector<SceneMesh> m_Meshes;

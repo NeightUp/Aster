@@ -142,6 +142,6 @@ namespace Aster
 		commands->clearTextureFloat(m_HDR, nvrhi::AllSubresources, nvrhi::Color(0.035f, 0.04f, 0.055f, 1));
 		commands->clearDepthStencilTexture(m_Depth, nvrhi::AllSubresources, true, 1, false, 0);
 		m_Renderer.Draw(commands, m_Framebuffer, GetViewProjection(), GetEye());
-		m_ToneMapper.Draw(commands, m_HDR, m_DisplayFramebuffer);
+		m_ToneMapper.Draw(commands, m_HDR, m_DisplayFramebuffer, m_Renderer.GetSettings().ExposureEV);
 	}
 }

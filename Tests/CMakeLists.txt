@@ -61,6 +61,11 @@ add_test(NAME Assets.EnvironmentPrefilter COMMAND AsterEnvironmentPrefilterTests
 set_tests_properties(Assets.EnvironmentPrefilter PROPERTIES TIMEOUT 30)
 
 add_executable(AsterLightingTests LightingTests.cpp)
+add_executable(AsterRenderSettingsTests RenderSettingsTests.cpp)
+target_link_libraries(AsterRenderSettingsTests PRIVATE Aster::Aster AsterBuildOptions nlohmann_json::nlohmann_json)
+set_target_properties(AsterRenderSettingsTests PROPERTIES CXX_EXTENSIONS OFF)
+add_test(NAME Scene.RenderingSettings COMMAND AsterRenderSettingsTests)
+set_tests_properties(Scene.RenderingSettings PROPERTIES TIMEOUT 30)
 target_link_libraries(AsterLightingTests PRIVATE Aster::Aster AsterBuildOptions)
 set_target_properties(AsterLightingTests PROPERTIES CXX_EXTENSIONS OFF)
 add_test(NAME Scene.DirectionalLighting COMMAND AsterLightingTests)

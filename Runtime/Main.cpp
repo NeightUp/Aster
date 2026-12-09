@@ -156,7 +156,8 @@ int main(int argc, char** argv)
 								   camera.GetProjection(aspect) * cameraTransform.GetViewMatrix(),
 								   cameraTransform.Position);
 				};
-			if (context.Present({0.035f, 0.06f, 0.10f, 1.0f}, {}, drawScene))
+			if (context.Present({0.035f, 0.06f, 0.10f, 1.0f}, {}, drawScene,
+								renderer ? renderer->GetSettings().ExposureEV : 0))
 				++frames;
 			else
 				std::this_thread::sleep_for(std::chrono::milliseconds(10));
