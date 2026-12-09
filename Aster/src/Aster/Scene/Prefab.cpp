@@ -1,5 +1,6 @@
 #include "Aster/Scene/Prefab.h"
 #include "Aster/Assets/AssetPath.h"
+#include "Aster/Audio/AudioSourceComponent.h"
 #include "Aster/Physics/PhysicsComponents.h"
 #include "Aster/Scene/CameraComponent.h"
 #include "Aster/Scene/DirectionalLightComponent.h"
@@ -78,7 +79,8 @@ namespace Aster
 				if (field.key() != "Tag" && field.key() != "Transform" && field.key() != "Camera" &&
 					field.key() != "MeshRenderer" && field.key() != "Environment" &&
 					field.key() != "DirectionalLight" && field.key() != "RenderSettings" &&
-					field.key() != "RigidBody" && field.key() != "Collider" && field.key() != "Script")
+					field.key() != "RigidBody" && field.key() != "Collider" && field.key() != "Script" &&
+					field.key() != "AudioSource")
 					throw std::invalid_argument("Prefab contains a component without a copy adapter");
 			if (components.contains("Transform"))
 			{
@@ -115,6 +117,7 @@ namespace Aster
 				Copy<RigidBodyComponent>(destination, target, *prepared, origin);
 				Copy<ColliderComponent>(destination, target, *prepared, origin);
 				Copy<ScriptComponent>(destination, target, *prepared, origin);
+				Copy<AudioSourceComponent>(destination, target, *prepared, origin);
 			}
 		}
 		catch (...)

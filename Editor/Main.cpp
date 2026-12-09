@@ -1,3 +1,4 @@
+#include "Aster/Audio/AudioSourceComponent.h"
 #include "Aster/Editor/AgentController.h"
 #include "Aster/Editor/AgentServer.h"
 #include "Aster/Editor/GuiRenderer.h"
@@ -153,6 +154,9 @@ int main(int argc, char** argv)
 		Aster::ColliderComponent colliderDraft;
 		std::array<char, 1024> scriptDraft{};
 		std::string scriptDraftEntity, scriptDraftSource;
+		std::array<char, 1024> audioDraftPath{};
+		Aster::AudioSourceComponent audioDraft;
+		std::string audioDraftEntity, audioDraftSource;
 		std::string status = "Ready";
 		unsigned frame = 0;
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
@@ -604,6 +608,46 @@ int main(int argc, char** argv)
 													  {"value", {{"asset", scriptDraft.data()}}}}}));
 					if (components.contains("Script") && ImGui::Button("Remove script"))
 						apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/Script"}}}));
+				}
+				const auto audioSource = components.contains("AudioSource") ? components["AudioSource"].dump() : "";
+				if (audioDraftEntity != selection || audioDraftSource != audioSource)
+				{
+					audioDraft = {};
+					audioDraftPath.fill(0);
+					if (components.contains("AudioSource"))
+					{
+						const auto& audioComponent = components["AudioSource"];
+						auto asset = audioComponent["asset"].get<std::string>();
+						if (asset.size() < audioDraftPath.size())
+							std::memcpy(audioDraftPath.data(), asset.data(), asset.size());
+						audioDraft.Volume = audioComponent["volume"].get<float>();
+						audioDraft.Loop = audioComponent["loop"].get<bool>();
+						audioDraft.Spatial = audioComponent["spatial"].get<bool>();
+						audioDraft.AutoPlay = audioComponent["autoPlay"].get<bool>();
+					}
+					audioDraftEntity = selection;
+					audioDraftSource = audioSource;
+				}
+				if (ImGui::CollapsingHeader("Audio source",
+											components.contains("AudioSource") ? ImGuiTreeNodeFlags_DefaultOpen : 0))
+				{
+					ImGui::InputText("Audio asset", audioDraftPath.data(), audioDraftPath.size());
+					ImGui::InputFloat("Volume", &audioDraft.Volume);
+					ImGui::Checkbox("Loop", &audioDraft.Loop);
+					ImGui::Checkbox("Spatial", &audioDraft.Spatial);
+					ImGui::Checkbox("Auto play", &audioDraft.AutoPlay);
+					if (ImGui::Button("Set audio"))
+						apply(nlohmann::json::array({{{"op", "add"},
+													  {"path", prefix + "/components/AudioSource"},
+													  {"value",
+													   {{"asset", audioDraftPath.data()},
+														{"volume", audioDraft.Volume},
+														{"loop", audioDraft.Loop},
+														{"spatial", audioDraft.Spatial},
+														{"autoPlay", audioDraft.AutoPlay}}}}}));
+					if (components.contains("AudioSource") && ImGui::Button("Remove audio"))
+						apply(
+							nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/AudioSource"}}}));
 				}
 				if (ImGui::Button("Delete entity"))
 				{

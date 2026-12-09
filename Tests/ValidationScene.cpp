@@ -1,4 +1,5 @@
 #include "Aster/Audio/AudioEngine.h"
+#include "Aster/Audio/AudioSourceComponent.h"
 #include "Aster/Physics/PhysicsWorld.h"
 #include "Aster/Scene/CameraComponent.h"
 #include "Aster/Scene/DirectionalLightComponent.h"
@@ -30,6 +31,8 @@ int main()
 		scene.AddComponent<Aster::EnvironmentComponent>(object, "Environments/Studio.hdr", 1.0f, 0.0f).Validate();
 		scene.AddComponent<Aster::DirectionalLightComponent>(object).Validate();
 		scene.AddComponent<Aster::RenderSettingsComponent>(object).Validate();
+		scene.AddComponent<Aster::AudioSourceComponent>(object, "Audio/Validation.wav", 0.5f, true, false, false)
+			.Validate();
 		scene.AddComponent<Aster::RigidBodyComponent>(object).Validate();
 		scene.AddComponent<Aster::ColliderComponent>(object).Validate();
 		Aster::PhysicsWorld physics(scene);

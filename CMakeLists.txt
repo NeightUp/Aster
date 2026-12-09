@@ -61,6 +61,8 @@ add_library(Aster STATIC
     Aster/src/Aster/Assets/AssetPath.cpp
     Aster/src/Aster/Audio/AudioClip.cpp
     Aster/src/Aster/Audio/AudioEngine.cpp
+    Aster/src/Aster/Audio/AudioSourceComponent.cpp
+    Aster/src/Aster/Audio/AudioWorld.cpp
     Aster/src/Aster/Assets/SceneAssets.cpp
 )
 add_library(Aster::Aster ALIAS Aster)

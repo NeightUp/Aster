@@ -1,4 +1,5 @@
 #include "Aster/Scene/SceneSerializer.h"
+#include "Aster/Audio/AudioSourceComponent.h"
 #include "Aster/Physics/PhysicsScene.h"
 #include "Aster/Scene/CameraComponent.h"
 #include "Aster/Scene/DirectionalLightComponent.h"
@@ -70,6 +71,7 @@ namespace Aster
 		(void)PrepareRenderSettings(scene);
 		(void)PreparePhysicsBodies(scene);
 		ValidateSceneScripts(scene);
+		(void)PrepareAudioSources(scene);
 		bool hasEnvironment = false;
 		for (auto entity : scene.GetEntities())
 		{
@@ -78,9 +80,19 @@ namespace Aster
 					type != typeid(CameraComponent) && type != typeid(MeshRendererComponent) &&
 					type != typeid(EnvironmentComponent) && type != typeid(DirectionalLightComponent) &&
 					type != typeid(RenderSettingsComponent) && type != typeid(RigidBodyComponent) &&
-					type != typeid(ColliderComponent) && type != typeid(ScriptComponent))
+					type != typeid(ColliderComponent) && type != typeid(ScriptComponent) &&
+					type != typeid(AudioSourceComponent))
 					throw std::invalid_argument("Scene contains a component without a serialization codec");
 			Json components = Json::object();
+			if (scene.HasComponent<AudioSourceComponent>(entity))
+			{
+				const auto& audio = scene.GetComponent<AudioSourceComponent>(entity);
+				components["AudioSource"] = {{"asset", audio.Asset},
+											 {"volume", audio.Volume},
+											 {"loop", audio.Loop},
+											 {"spatial", audio.Spatial},
+											 {"autoPlay", audio.AutoPlay}};
+			}
 			if (scene.HasComponent<ScriptComponent>(entity))
 			{
 				const auto& script = scene.GetComponent<ScriptComponent>(entity);
@@ -271,6 +283,15 @@ namespace Aster
 						settings.Validate();
 						scene->AddComponent<RenderSettingsComponent>(entity, settings);
 					}
+					else if (position.key() == "AudioSource")
+					{
+						Fields(component, {"asset", "volume", "loop", "spatial", "autoPlay"});
+						AudioSourceComponent audio{component.at("asset").get<std::string>(),
+												   Number(component.at("volume")), Boolean(component.at("loop")),
+												   Boolean(component.at("spatial")), Boolean(component.at("autoPlay"))};
+						audio.Validate();
+						scene->AddComponent<AudioSourceComponent>(entity, std::move(audio));
+					}
 					else if (position.key() == "Script")
 					{
 						Fields(component, {"asset"});
@@ -350,6 +371,7 @@ namespace Aster
 			(void)PrepareRenderSettings(*scene);
 			(void)PreparePhysicsBodies(*scene);
 			ValidateSceneScripts(*scene);
+			(void)PrepareAudioSources(*scene);
 			return scene;
 		}
 		catch (const Json::exception& error)

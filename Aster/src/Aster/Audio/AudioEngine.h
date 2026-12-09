@@ -4,6 +4,7 @@
 
 namespace Aster
 {
+	void ValidateAudioListener(glm::vec3 position, glm::vec3 forward, glm::vec3 up);
 	class AudioEngine;
 	class AudioVoice
 	{
@@ -23,7 +24,7 @@ namespace Aster
 	struct AudioPlayback
 	{
 		float Volume = 1;
-		bool Loop = false, Spatial = false;
+		bool Loop = false, Spatial = false, StartPaused = false;
 		glm::vec3 Position{0};
 	};
 	// Single control thread; the device's internal mixing thread never sees scene
@@ -40,6 +41,7 @@ namespace Aster
 		void Pause(AudioVoice voice);
 		void Resume(AudioVoice voice);
 		bool IsPlaying(AudioVoice voice) const; // false for stale/foreign/default voices
+		bool HasVoice(AudioVoice voice) const;
 		void SetVolume(AudioVoice voice, float volume);
 		void SetPosition(AudioVoice voice, glm::vec3 position);
 		void SetListener(glm::vec3 position, glm::vec3 forward, glm::vec3 up);

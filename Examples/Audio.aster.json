@@ -1,0 +1,24 @@
+{
+  "format": "aster.scene",
+  "version": 1,
+  "entities": [
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000500",
+      "components": {
+        "Tag": {
+          "name": "Scripted audio"
+        },
+        "Script": {
+          "asset": "Scripts/Audio.lua"
+        },
+        "AudioSource": {
+          "asset": "Assets/Tone.wav",
+          "volume": 0.2,
+          "loop": true,
+          "spatial": false,
+          "autoPlay": false
+        }
+      }
+    }
+  ]
+}

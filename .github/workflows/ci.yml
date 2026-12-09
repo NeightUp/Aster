@@ -101,6 +101,9 @@ jobs:
       - name: Linux validated prefab runtime
         if: runner.os == 'Linux'
         run: xvfb-run -a ./build/graphics/AsterRuntime --smoke --scene Examples/PrefabPhysics.aster.json --require-validation
+      - name: Linux validated silent audio runtime
+        if: runner.os == 'Linux'
+        run: xvfb-run -a ./build/graphics/AsterRuntime --smoke --silent-audio --scene Examples/Audio.aster.json --require-validation
       - name: Linux validated gizmo gestures
         if: runner.os == 'Linux'
         run: ./build/graphics/Tests/AsterGizmoTests --require-validation

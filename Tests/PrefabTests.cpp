@@ -1,3 +1,4 @@
+#include "Aster/Audio/AudioSourceComponent.h"
 #include "Aster/Physics/PhysicsComponents.h"
 #include "Aster/Scene/CameraComponent.h"
 #include "Aster/Scene/DirectionalLightComponent.h"
@@ -52,6 +53,7 @@ int main(int argc, char** argv)
 		source.AddComponent<Aster::RigidBodyComponent>(original).Mass = 2;
 		source.AddComponent<Aster::ColliderComponent>(original).Shape = Aster::ColliderShape::Capsule;
 		source.AddComponent<Aster::ScriptComponent>(original, "Scripts/Test.lua");
+		source.AddComponent<Aster::AudioSourceComponent>(original, "Tone.wav", 0.5f, true, false, true);
 		auto untagged = source.CreateEntity();
 		source.RemoveComponent<Aster::TagComponent>(untagged);
 		auto existing = destination.CreateEntity("Existing");

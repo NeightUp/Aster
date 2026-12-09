@@ -66,6 +66,9 @@ Engine API:
 | `entity:GetLinearVelocity()`, `SetLinearVelocity(x,y,z)` | Synchronized physics velocity |
 | `entity:AddImpulse(x,y,z)` | Dynamic body impulse |
 | `entity:MoveKinematic(x,y,z,w,qx,qy,qz)` | Target for the next physics tick |
+| `entity:PlayAudio()`, `StopAudio()` | Restart or release the entity's audio voice |
+| `entity:PauseAudio()`, `ResumeAudio()` | Pause/resume the existing cursor |
+| `entity:IsAudioPlaying()` | Current source playback state |
 
 Transform getters return identity defaults when absent; setters add Transform.
 Physics shape/scale constraints also apply to transform writes. All numbers must
@@ -90,5 +93,6 @@ Stop is idempotent. A failed OnCreate still receives one Stop cleanup attempt.
 
 Run `AsterRuntime --scene Examples/ScriptedPhysics.aster.json` for independently
 scripted bouncing spheres. Validated prefab spawning is documented in `docs/Prefabs.md`.
-General component editing, input,
-audio bindings and editor play controls remain pending.
+General component editing, input and editor play controls remain pending.
+Audio sources and lifecycle controls are
+documented in `docs/Audio.md`.

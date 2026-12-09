@@ -1,0 +1,6 @@
+{
+  "format": "aster.project",
+  "version": 1,
+  "name": "Aster scripted audio",
+  "startScene": "Audio.aster.json"
+}

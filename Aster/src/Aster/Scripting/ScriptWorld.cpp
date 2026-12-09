@@ -1,4 +1,5 @@
 #include "Aster/Scripting/ScriptWorld.h"
+#include "Aster/Audio/AudioWorld.h"
 #include "Aster/Scene/Prefab.h"
 #include <algorithm>
 #include <array>
@@ -54,6 +55,11 @@ namespace Aster
 			MoveKinematic,
 			Equal,
 			SpawnPrefab,
+			PlayAudio,
+			StopAudio,
+			PauseAudio,
+			ResumeAudio,
+			IsAudioPlaying,
 		};
 		struct Instance
 		{
@@ -76,8 +82,9 @@ namespace Aster
 		{
 			Entity Handle;
 		};
-		Impl(Scene& scene, SourceProvider source, PhysicsWorld* physics, PrefabProvider prefab)
-			: m_Scene(scene), m_Source(std::move(source)), m_Physics(physics), m_Prefab(std::move(prefab))
+		Impl(Scene& scene, SourceProvider source, PhysicsWorld* physics, PrefabProvider prefab, AudioWorld* audio)
+			: m_Scene(scene), m_Source(std::move(source)), m_Physics(physics), m_Prefab(std::move(prefab)),
+			  m_Audio(audio)
 		{
 			if (!m_Source)
 				throw std::invalid_argument("Script source provider is required");
@@ -280,6 +287,29 @@ namespace Aster
 						scene.AddComponent<TagComponent>(entity, std::move(name));
 					return 0;
 				}
+				else if constexpr (Operation >= Command::PlayAudio && Operation <= Command::IsAudioPlaying)
+				{
+					if (!owner.m_Audio)
+						throw std::invalid_argument("Audio world is unavailable");
+					owner.RequireMutation();
+					if constexpr (Operation == Command::IsAudioPlaying)
+					{
+						lua_pushboolean(state, owner.m_Audio->IsPlaying(entity));
+						return 1;
+					}
+					else
+					{
+						if constexpr (Operation == Command::PlayAudio)
+							owner.m_Audio->Play(entity);
+						else if constexpr (Operation == Command::StopAudio)
+							owner.m_Audio->Stop(entity);
+						else if constexpr (Operation == Command::PauseAudio)
+							owner.m_Audio->Pause(entity);
+						else
+							owner.m_Audio->Resume(entity);
+						return 0;
+					}
+				}
 				else if constexpr (Operation >= Command::GetPosition && Operation <= Command::SetRotation)
 				{
 					TransformComponent transform = scene.HasComponent<TransformComponent>(entity)
@@ -308,22 +338,26 @@ namespace Aster
 							transform.Rotation = {Number(state, 2), Number(state, 3), Number(state, 4),
 												  Number(state, 5)};
 						(void)transform.GetMatrix();
-						if (scene.HasComponent<TransformComponent>(entity))
-						{
-							auto previous = scene.GetComponent<TransformComponent>(entity);
+						bool hadTransform = scene.HasComponent<TransformComponent>(entity);
+						auto previous =
+							hadTransform ? scene.GetComponent<TransformComponent>(entity) : TransformComponent{};
+						if (hadTransform)
 							scene.GetComponent<TransformComponent>(entity) = transform;
-							try
-							{
-								(void)PreparePhysicsBodies(scene);
-							}
-							catch (...)
-							{
-								scene.GetComponent<TransformComponent>(entity) = previous;
-								throw;
-							}
-						}
 						else
 							scene.AddComponent<TransformComponent>(entity, transform);
+						try
+						{
+							(void)PreparePhysicsBodies(scene);
+							(void)PrepareAudioSources(scene);
+						}
+						catch (...)
+						{
+							if (hadTransform)
+								scene.GetComponent<TransformComponent>(entity) = previous;
+							else
+								scene.RemoveComponent<TransformComponent>(entity);
+							throw;
+						}
 						return 0;
 					}
 				}
@@ -373,6 +407,11 @@ namespace Aster
 			lua_pushliteral(state, "Aster.Entity");
 			lua_setfield(state, -2, "__metatable");
 			const luaL_Reg methods[]{{"__eq", Dispatch<Command::Equal>},
+									 {"PlayAudio", Dispatch<Command::PlayAudio>},
+									 {"StopAudio", Dispatch<Command::StopAudio>},
+									 {"PauseAudio", Dispatch<Command::PauseAudio>},
+									 {"ResumeAudio", Dispatch<Command::ResumeAudio>},
+									 {"IsAudioPlaying", Dispatch<Command::IsAudioPlaying>},
 									 {"IsAlive", Dispatch<Command::IsAlive>},
 									 {"Destroy", Dispatch<Command::Destroy>},
 									 {"GetUUID", Dispatch<Command::GetUUID>},
@@ -578,12 +617,14 @@ namespace Aster
 		SourceProvider m_Source;
 		PhysicsWorld* m_Physics;
 		PrefabProvider m_Prefab;
+		AudioWorld* m_Audio;
 		size_t m_Memory = 0;
 		std::map<UUID, std::unique_ptr<Instance>> m_Instances;
 		bool m_InCallback = false, m_Faulted = false, m_Stopped = false, m_Advancing = false;
 	};
-	ScriptWorld::ScriptWorld(Scene& scene, SourceProvider source, PhysicsWorld* physics, PrefabProvider prefab)
-		: m_Impl(std::make_unique<Impl>(scene, std::move(source), physics, std::move(prefab)))
+	ScriptWorld::ScriptWorld(Scene& scene, SourceProvider source, PhysicsWorld* physics, PrefabProvider prefab,
+							 AudioWorld* audio)
+		: m_Impl(std::make_unique<Impl>(scene, std::move(source), physics, std::move(prefab), audio))
 	{
 	}
 	ScriptWorld::~ScriptWorld() = default;

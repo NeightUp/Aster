@@ -81,7 +81,10 @@ Pinned miniaudio supplies immutable bounded WAV/FLAC/MP3 clips, stereo 48 kHz
 mixing, opaque voice ownership, looping, pause/resume, volume and spatial controls.
 The default offline engine supports deterministic device-free checks; explicit
 Device output opens hardware. See `docs/Audio.md` for limits and lifetime rules.
-Scene components, caching, Lua controls and runtime audio integration remain pending.
+AudioSource scene components, bounded root-confined caching, inspector/agent
+authoring and Lua play/stop/pause/resume controls are integrated. Runtime follows
+the camera listener and offers silent offline mixing for automated integration
+checks. Speaker/platform validation and streaming remain pending.
 
 ## Scene persistence
 

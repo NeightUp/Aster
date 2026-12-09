@@ -10,6 +10,8 @@ The generator also writes ScriptedPhysics, whose three spheres reference the
 Aster-authored `Examples/Scripts/Bounce.lua` lifecycle example.
 PrefabPhysics uses the Aster-authored SpawnSpheres.lua script and generated
 Prefabs/Sphere.aster.json to create three independently scripted bodies.
+`Tone.wav` is an Aster-authored 440 Hz PCM fixture generated with
+`tools/GenerateAudioFixtures.py`; Audio.aster.json uses it for scripted playback.
 
 `StudioSmall09_1k.hdr` is **Studio Small 09** by **Sergej Majboroda**, from
 [Poly Haven](https://polyhaven.com/a/studio_small_09), provided under

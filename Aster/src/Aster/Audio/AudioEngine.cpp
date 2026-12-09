@@ -129,7 +129,8 @@ namespace Aster
 			(void)inserted;
 			try
 			{
-				Require(ma_sound_start(&found->second->Sound));
+				if (!playback.StartPaused)
+					Require(ma_sound_start(&found->second->Sound));
 			}
 			catch (...)
 			{
@@ -182,6 +183,10 @@ namespace Aster
 		auto found = m_Impl->Voices.find(voice.m_Voice);
 		return found != m_Impl->Voices.end() && ma_sound_is_playing(&found->second->Sound);
 	}
+	bool AudioEngine::HasVoice(AudioVoice voice) const
+	{
+		return voice.m_Engine == m_Impl->ID && m_Impl->Voices.contains(voice.m_Voice);
+	}
 	void AudioEngine::SetVolume(AudioVoice voice, float volume)
 	{
 		Volume(volume);
@@ -195,6 +200,15 @@ namespace Aster
 	}
 	void AudioEngine::SetListener(glm::vec3 position, glm::vec3 forward, glm::vec3 up)
 	{
+		ValidateAudioListener(position, forward, up);
+		forward = glm::normalize(forward);
+		up = glm::normalize(up);
+		ma_engine_listener_set_position(&m_Impl->Engine, 0, position.x, position.y, position.z);
+		ma_engine_listener_set_direction(&m_Impl->Engine, 0, forward.x, forward.y, forward.z);
+		ma_engine_listener_set_world_up(&m_Impl->Engine, 0, up.x, up.y, up.z);
+	}
+	void ValidateAudioListener(glm::vec3 position, glm::vec3 forward, glm::vec3 up)
+	{
 		Position(position);
 		Position(forward);
 		Position(up);
@@ -202,11 +216,6 @@ namespace Aster
 		if (forwardLength < 1e-6 || upLength < 1e-6 ||
 			glm::length(glm::cross(glm::dvec3(forward) / forwardLength, glm::dvec3(up) / upLength)) < 1e-6)
 			throw std::invalid_argument("Audio listener requires independent forward/up vectors");
-		forward = glm::normalize(forward);
-		up = glm::normalize(up);
-		ma_engine_listener_set_position(&m_Impl->Engine, 0, position.x, position.y, position.z);
-		ma_engine_listener_set_direction(&m_Impl->Engine, 0, forward.x, forward.y, forward.z);
-		ma_engine_listener_set_world_up(&m_Impl->Engine, 0, up.x, up.y, up.z);
 	}
 	void AudioEngine::CollectFinished()
 	{
@@ -224,7 +233,7 @@ namespace Aster
 			throw std::invalid_argument("Audio render requires stereo frames, at most one second");
 		if (stereo.empty())
 			return;
-		std::fill(stereo.begin(), stereo.end(), 0);
+		std::fill(stereo.begin(), stereo.end(), 0.0f);
 		Require(
 			ma_engine_read_pcm_frames(&m_Impl->Engine, stereo.data(), stereo.size() / AudioClip::Channels, nullptr));
 	}

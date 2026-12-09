@@ -53,6 +53,12 @@ together in a single command transaction when authoring a new physics entity.
 each entity its own module state; the editor stores the reference without running
 it. Source loading and lifecycle limits are documented in `docs/Scripting.md`.
 
+`AudioSource` contains `asset` (root-relative audio path), `volume` ([0,4]) and
+boolean `loop`, `spatial`, `autoPlay`. Up to 256 sources are accepted. Transform
+position supplies spatial placement; without a transform it is the origin.
+Positions must be within +/-1000000. Scene loading validates these fields without
+opening audio files or devices. See `docs/Audio.md` for runtime/cache behavior.
+
 Prefabs reuse this schema with a smaller per-asset entity limit. Instantiation
 creates fresh identities and validates the combined scene; see `docs/Prefabs.md`.
 

@@ -36,6 +36,7 @@ def main():
     manifest.write_text(json.dumps({"format": "aster.project", "version": 1,
                                    "name": "Agent smoke", "startScene": "Scene.json"}), encoding="utf-8")
     shutil.copyfile(Path(__file__).parent / "Fixtures" / "Triangle.glb", root / "Triangle.glb")
+    shutil.copyfile(Path(__file__).parent / "Fixtures" / "Tone.wav", root / "Tone.wav")
     (root / "Studio.hdr").write_bytes(b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n" + bytes([128, 64, 32, 131]))
     token = secrets.token_hex(32)
     environment = os.environ.copy()
@@ -96,6 +97,8 @@ def main():
                 "gravityScale": 1, "sensor": False, "continuous": True, "linearVelocity": [0, 0, 0]}},
             {"op": "add", "path": "/entities/0/components/Collider", "value": {"shape": "box", "halfExtents": [0.5, 0.5, 0.5]}},
             {"op": "add", "path": "/entities/0/components/Script", "value": {"asset": "Behavior.lua"}},
+            {"op": "add", "path": "/entities/0/components/AudioSource", "value": {
+                "asset": "Tone.wav", "volume": 0.5, "loop": True, "spatial": False, "autoPlay": False}},
             {"op": "add", "path": "/entities/0/components/RenderSettings", "value": {
                 "exposure": 1, "shadows": False,
                 "ambientOcclusion": {"enabled": False, "radius": 1, "bias": 0.05, "strength": 2}}}]}
@@ -117,6 +120,8 @@ def main():
             raise RuntimeError("Agent physics undo failed")
         if "Script" in undone:
             raise RuntimeError("Agent script undo failed")
+        if "AudioSource" in undone:
+            raise RuntimeError("Agent audio undo failed")
         call("scene.redo", {"expectedRevision": revision()})
         call("viewport.frame", {"expectedRevision": revision()})
         call("assets.reload", {"expectedRevision": revision()})
@@ -130,7 +135,7 @@ def main():
             raise RuntimeError("Agent light save failed")
         for patch in commands["patch"]:
             component = patch["path"].rsplit("/", 1)[-1]
-            if component in ("RigidBody", "Collider", "Script") and saved["entities"][0]["components"][component] != patch["value"]:
+            if component in ("RigidBody", "Collider", "Script", "AudioSource") and saved["entities"][0]["components"][component] != patch["value"]:
                 raise RuntimeError("Agent physics save failed")
         saved_settings = saved["entities"][0]["components"]["RenderSettings"]
         saved_bias = saved_settings["ambientOcclusion"]["bias"]

@@ -1,5 +1,29 @@
 # Validation record
 
+## Scene audio, Lua controls and silent runtime — 2026-12-09
+
+Windows LLVM-MinGW Debug and Release pass 57/57 CTest entries. Scene audio tests
+cover lazy creation, paused startup, cache sharing, volume updates, play/pause/
+resume/stop, identity replacement, invalid input repair, strict schema/count limits
+and Lua commands. Invalid Lua audio-source placement rolls back the added transform.
+Prefab comparisons preserve AudioSource fields. The live editor agent authors,
+undoes/redoes and saves the component. The silent runtime example produces nonzero
+PCM while exercising Lua controls, presentation, resize and clean shutdown.
+
+Review covered cache/voice ownership, device-thread isolation, initial auto-play
+suppression for explicit controls, preflight/fault behavior, camera listener
+selection, component copy coverage and guarded Lua calls. Formatting and whitespace
+checks pass. The audio foundation `d540bc9` passed every Linux/macOS job, including
+sanitizers and strict Linux Vulkan checks. MSVC rejected an integer zero passed
+through std::fill to a float buffer; the fills now use explicit float values.
+Replacement CI results remain pending.
+
+Automatic approval review rejected the real default-device tone check, interpreting
+the user's hardware-validation condition as requiring manual intervention. User
+permission was requested; no real-device tone was run. Speaker validation remains
+pending, and offline passes do not establish audible output. Input, general
+component editing, editor play controls and packaged export remain unfinished.
+
 ## miniaudio clip and mixer foundation — 2026-12-09
 
 Windows LLVM-MinGW Debug and Release pass 55/55 CTest entries, including all

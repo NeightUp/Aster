@@ -38,6 +38,41 @@ listener validation, voice limits and ownership. The core validation scene also
 mixes PCM. Fixtures are Aster-authored 440 Hz tones, reproducible with
 `tools/GenerateAudioFixtures.py`.
 
-Scene audio components, asset caching, Lua controls, runtime playback integration
-and actual speaker/platform validation remain pending. Offline passes establish
-mixing behavior, not audible output or hardware compatibility.
+`AudioSource` components contain a root-relative `asset`, finite `volume` in
+[0,4], and boolean `loop`, `spatial`, `autoPlay`. Defaults are volume 1, no loop,
+spatial enabled and auto-play enabled. A scene allows 256 sources. Optional entity
+transforms provide source position; rotation/scale do not aim or size a source.
+The component uses shared scene validation, inspector/agent history and persistence,
+and is preserved by prefab spawning. The editor authors audio without playing it.
+
+`AudioWorld` binds a scene that must outlive it and a fixed project root. It loads
+at most 16 clips / 256 MiB, sharing canonical files. Synchronize preflights all
+definitions/files before changing voices; successful cache loads may remain after
+a later load failure. Invalid inputs can be repaired and retried. Allocation or
+backend errors during synchronization mutations fault the world; recreate it after
+repair. Recreating the world also reloads changed files. The device is lazy, so
+scenes without sources open no hardware. Default output remains Offline.
+
+New sources start according to autoPlay; disabled auto-play creates a paused
+voice. Position and volume edits preserve the cursor. Asset, loop, spatial,
+auto-play or entity-identity changes rebuild the voice. Completed/stopped sources
+do not restart every synchronization. Play restarts from the beginning; Pause
+and Resume preserve an existing cursor, and Resume does nothing once Stop or
+completion has removed the voice. Commands synchronize scene edits first and
+reject stale/foreign entities. An initial Stop/Pause does not briefly auto-play
+that source while preparing it. Listener configuration is validated/cached before
+a device exists. Scene data never crosses into the device mixing thread.
+
+Lua entities expose PlayAudio, StopAudio, PauseAudio, ResumeAudio and IsAudioPlaying
+inside lifecycle callbacks. The audio world must outlive ScriptWorld and bind the
+same scene. Runtime synchronizes source positions after scripts/physics and uses
+the authored or fitted camera as listener. Normal runtime uses device output only
+when a source appears. `--silent-audio` mixes/discards exactly 800 stereo frames
+per 60-Hz tick and reports a peak, providing a device-free integration path.
+
+`AsterRuntime --smoke --silent-audio --scene Examples/Audio.aster.json` exercises
+Lua play/pause/resume/stop without speakers. Omitting silent mode uses hardware;
+the example emits a brief tone near startup. Actual speaker/platform validation
+remains pending. Offline passes establish mixing behavior, not audible output or
+hardware compatibility. Streaming, effects and additional listener policies remain
+future work.

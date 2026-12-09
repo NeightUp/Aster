@@ -1,4 +1,5 @@
 #include "Aster/Assets/ModelAsset.h"
+#include "Aster/Audio/AudioWorld.h"
 #include "Aster/Physics/FixedStepClock.h"
 #include "Aster/Physics/PhysicsWorld.h"
 #include "Aster/Platform/Window.h"
@@ -11,6 +12,7 @@
 #include "Aster/Scripting/ScriptWorld.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <fstream>
@@ -24,7 +26,7 @@ int main(int argc, char** argv)
 {
 	try
 	{
-		bool gpuTest = false, smoke = false, requireValidation = false;
+		bool gpuTest = false, smoke = false, requireValidation = false, silentAudio = false;
 		std::string modelPath, scenePath;
 		for (int index = 1; index < argc; ++index)
 		{
@@ -35,6 +37,8 @@ int main(int argc, char** argv)
 				smoke = true;
 			else if (option == "--require-validation")
 				requireValidation = true;
+			else if (option == "--silent-audio")
+				silentAudio = true;
 			else if (option == "--model" && index + 1 < argc)
 				modelPath = argv[++index];
 			else if (option == "--scene" && index + 1 < argc)
@@ -96,6 +100,7 @@ int main(int argc, char** argv)
 		Aster::VulkanContext context(&window, settings);
 		std::unique_ptr<Aster::SceneRenderer> renderer;
 		std::unique_ptr<Aster::PhysicsWorld> physics;
+		std::unique_ptr<Aster::AudioWorld> audio;
 		std::unique_ptr<Aster::ScriptWorld> scripts;
 		Aster::CameraComponent camera;
 		Aster::Entity activeCamera;
@@ -103,15 +108,22 @@ int main(int argc, char** argv)
 		cameraTransform.Position = {0, 0, 5};
 		if (scene)
 		{
-			bool hasScripts = false;
+			bool hasScripts = false, hasAudio = false;
 			for (auto entity : scene->GetEntities())
+			{
 				hasScripts = hasScripts || scene->HasComponent<Aster::ScriptComponent>(entity);
+				hasAudio = hasAudio || scene->HasComponent<Aster::AudioSourceComponent>(entity);
+			}
+			if (hasScripts || hasAudio)
+				audio = std::make_unique<Aster::AudioWorld>(
+					*scene, sceneRoot, silentAudio ? Aster::AudioOutput::Offline : Aster::AudioOutput::Device);
 			if (hasScripts || !Aster::PreparePhysicsBodies(*scene).empty())
 				physics = std::make_unique<Aster::PhysicsWorld>(*scene);
 			if (hasScripts)
 				scripts = std::make_unique<Aster::ScriptWorld>(
 					*scene, [&](std::string_view asset) { return Aster::LoadScriptSource(sceneRoot, asset); },
-					physics.get(), [&](std::string_view asset) { return Aster::LoadPrefab(sceneRoot, asset); });
+					physics.get(), [&](std::string_view asset) { return Aster::LoadPrefab(sceneRoot, asset); },
+					audio.get());
 			renderer = std::make_unique<Aster::SceneRenderer>(context.GetRHIDevice());
 			renderer->Update(*scene, sceneRoot);
 			// Use the first authored camera in creation order. Without one, fit
@@ -162,6 +174,8 @@ int main(int argc, char** argv)
 		Aster::FixedStepClock clock;
 		auto previousTime = std::chrono::steady_clock::now();
 		size_t simulationSteps = 0;
+		float audioPeak = 0;
+		std::array<float, 1600> audioFrames{}; // 800 stereo frames per 60-Hz tick
 		auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
 		while (!window.ShouldClose())
 		{
@@ -169,15 +183,39 @@ int main(int argc, char** argv)
 			auto now = std::chrono::steady_clock::now();
 			double elapsed = std::chrono::duration<double>(now - previousTime).count();
 			previousTime = now;
-			if (physics)
+			if (physics || audio)
 			{
-				auto result = clock.Advance(smoke ? Aster::FixedStepClock::Delta : elapsed,
-											[&]
-											{
-												if (scripts)
-													scripts->Step();
-												physics->Step();
-											});
+				auto result =
+					clock.Advance(smoke ? Aster::FixedStepClock::Delta : elapsed,
+								  [&]
+								  {
+									  if (scripts)
+										  scripts->Step();
+									  if (physics)
+										  physics->Step();
+									  if (audio)
+									  {
+										  audio->Synchronize();
+										  if (audio->GetVoiceCount())
+										  {
+											  auto transform = cameraTransform;
+											  if (scene->IsAlive(activeCamera))
+												  transform =
+													  scene->HasComponent<Aster::TransformComponent>(activeCamera)
+														  ? scene->GetComponent<Aster::TransformComponent>(activeCamera)
+														  : Aster::TransformComponent{};
+											  auto rotation = glm::normalize(transform.Rotation);
+											  audio->SetListener(transform.Position, rotation * glm::vec3(0, 0, -1),
+																 rotation * glm::vec3(0, 1, 0));
+										  }
+										  if (silentAudio)
+										  {
+											  audio->Render(audioFrames);
+											  for (float sample : audioFrames)
+												  audioPeak = std::max(audioPeak, std::abs(sample));
+										  }
+									  }
+								  });
 				simulationSteps += result.Steps;
 				if (result.Steps)
 					renderer->Update(*scene, sceneRoot);
@@ -223,6 +261,8 @@ int main(int argc, char** argv)
 			std::cout << "Simulated " << simulationSteps << " fixed physics steps\n";
 		if (scripts)
 			std::cout << "Updated " << finalScriptCount << " script instances\n";
+		if (audio && silentAudio)
+			std::cout << "Mixed audio peak " << audioPeak << '\n';
 		return 0;
 	}
 	catch (const std::exception& error)
