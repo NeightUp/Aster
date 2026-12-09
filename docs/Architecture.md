@@ -39,9 +39,9 @@ composition. The editor viewport and runtime preview share this path.
 mesh drawing without editor dependencies. `AsterRuntime --scene` loads authored
 scene meshes, HDR environments and cameras through it. Unlit
 materials skip lighting but receive the same global display transform.
-It is not yet the complete PBR scene renderer. Frames
-are serialized with device-idle waits for lifecycle correctness. Frame pipelining
-and additional lighting passes remain work for the renderer milestone. One Vulkan context
+Frames are serialized with device-idle waits for lifecycle correctness. Frame
+pipelining remains performance work; the delivered lighting passes and their
+limits are described below. One Vulkan context
 is supported per process because the static NVRHI backend uses a global dispatcher.
 The window must outlive its context, and all window operations use the main thread.
 Khronos validation is enabled when available; `--require-validation` fails clearly
@@ -54,8 +54,8 @@ and uses Mesa software Vulkan plus Khronos validation on Linux. macOS runtime
 validation still requires a MoltenVK-capable environment.
 
 The renderer and export workflow have the limits described below.
-The validation scene exercises tag, transform,
-camera, lighting, render settings, mesh/environment references and rigid bodies.
+The integrated validation game exercises all eleven current serialized component
+types and the public Lua gameplay API.
 
 ## Rigid body simulation
 
@@ -104,7 +104,9 @@ process-local handles. `GetUUID`/`FindEntity` map between them; loading or resto
 a UUID never revives an old handle. UUIDs are random version 4 identifiers, not
 security tokens. Duplicate UUIDs are rejected within a scene.
 
-Versioned JSON serialization covers tag, transform and camera components. Loading
+Versioned JSON serialization covers Tag, Transform, Camera, MeshRenderer,
+Environment, DirectionalLight, RenderSettings, RigidBody, Collider, Script and
+AudioSource. Loading
 constructs an isolated owned scene before callers replace their current scene.
 Unknown components/fields, invalid numbers, duplicate JSON keys/IDs and unsupported
 versions are rejected. Saving unregistered component types fails to prevent data
@@ -247,10 +249,13 @@ adjacent metadata/content without scene arguments or working-directory coupling.
 macOS graphics builds fetch pinned MoltenVK into .tools, use the same adjacent
 provider for GLFW/NVRHI, and include hashed native libraries in SDK/game archives.
 macOS loader/package checks passed CI for `87541a6` and do not establish GPU support.
-Actual macOS renderer/editor/runtime checks are now configured and remain pending.
+macOS renderer, SSAO, editor, gizmo/input/live-control and exported-game GPU checks
+passed the graphics job for `764e2b4` on Apple's Paravirtual device through MoltenVK.
 A pinned Ubuntu 24 runtime-only container check is configured to run exported
-content without build tools, networking or writable game files; its result is
-pending. It uses Mesa software Vulkan and offline audio.
+content without build tools, networking or writable game files. The image built
+successfully, but its Xvfb launcher stalled as PID 1 before game startup.
+Docker --init and an explicit PID guard address the readiness protocol; the
+updated container result remains pending. It uses Mesa software Vulkan and offline audio.
 GUI export, remaining native deployment/signing and complete platform deployment
 validation remain pending; see `docs/Export.md`.
 
@@ -279,6 +284,22 @@ The runnable EngineValidation project now contains all eleven serialized
 components and exercises the public Lua gameplay API. Headless tests use the
 shared project and isolated play models, while GPU/export checks launch the same
 content. See `docs/EngineValidation.md` for coverage and its limits.
+
+## Original specification acceptance map
+
+| Requirement | Delivered implementation | Validation / remaining limit |
+| --- | --- | --- |
+| C++/CMake core and scene data | C++20 static Aster, opaque entities and eleven component codecs | Debug/Release behavior suites; headless sanitizer CI |
+| Standalone editor and AI control | Hierarchy/inspector, viewport/picking/gizmos, history/projects, isolated play and authenticated owner-thread commands | Windows hardware and Linux/macOS graphics checks; layout/project-creation/export GUI polish remains |
+| Requested renderer | Static glTF PBR, HDR/display transform, HDRI diffuse/specular IBL, filtered shadows and SSAO | Pixel/readback checks on Windows, Mesa Vulkan and macOS MoltenVK; no skinning/animation or alpha blending |
+| Physics | Jolt bodies/colliders, fixed steps, authoring and Lua body/velocity/impulse/kinematic/ray control | Headless behavior and runtime checks; contacts/joints/shape queries are additional work |
+| Gameplay | Lua lifecycle, entities/components, creation/destruction, prefabs and input | Integrated game exercises all 63 registered names, including entity equality; dedicated error/ownership tests |
+| Audio | miniaudio, authored sources and Lua controls | Offline tests on all three OSes and confirmed Windows device output; other physical devices remain unverified |
+| Distributable game | Runtime-only SDK, explicit validated assets, native-library hashes and standalone ZIP startup | Windows export/import audit and macOS loader/GPU startup pass; clean Ubuntu timeout remains unresolved, signing is not automated |
+
+These results do not mark the full production specification complete. The clean
+runtime failure and earlier unreproduced transport crash remain tracked; actual
+device breadth, distribution/signing and deployment limits are explicit above.
 
 ## Sources and decisions
 

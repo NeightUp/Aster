@@ -60,7 +60,7 @@ def main():
         command.append("--require-validation")
     container_name = "aster-validation-" + uuid.uuid4().hex if args.container_image else None
     if container_name:
-        command = ["docker", "run", "--rm", "--name", container_name, "--network", "none", "--read-only",
+        command = ["docker", "run", "--init", "--rm", "--name", container_name, "--network", "none", "--read-only",
                    "--tmpfs", "/tmp:rw,exec,mode=1777", "--user", "65534:65534",
                    "--mount", f"type=bind,src={game},dst=/game,readonly", "--workdir", "/tmp",
                    args.container_image, "/game/" + manifest["runtime"], *command[1:]]

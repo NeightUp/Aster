@@ -27,7 +27,9 @@ GPU checks launch the same authored scene and export/extract/start its standalon
 archive from an unrelated working directory. Linux CI requests Khronos validation.
 These checks prove exercised API integration and successful frame submission;
 the renderer's pixel tests cover radiance, depth, shadows and SSAO separately.
-They do not establish clean-machine deployment or macOS GPU support.
+The macOS graphics job for 764e2b4 passed these checks on Apple's Paravirtual
+device through MoltenVK. This does not establish broad physical-device support;
+clean Ubuntu deployment is still being diagnosed separately.
 
 Run silently with:
 

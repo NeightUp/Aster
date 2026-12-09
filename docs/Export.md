@@ -50,7 +50,13 @@ UID, with network disabled and only temporary storage writable. It starts from
 /tmp without --scene, exercises eight ticks/frames and requires Vulkan validation.
 This checks runtime dependency closure without borrowing build-runner libraries.
 It uses software Vulkan and offline audio; it does not replace hardware checks.
-The new container result remains pending. Docker is unavailable on the current
+The image built successfully, but startup stalled in xvfb-run before the game
+entered main. The wrapper had become PID 1; Xvfb's readiness protocol does not
+notify that parent. The runner now uses Docker --init and the fixture rejects
+PID 1 with a clear error. This addresses the documented
+[Xvfb container readiness issue](https://unix.stackexchange.com/questions/244470/xvfb-not-sending-sigusr1-breaking-xvfb-run);
+the updated container result remains pending. Timeout diagnostics retain partial
+output and clean up the uniquely named owned container. Docker is unavailable on the current
 Windows workspace, so no local Docker installation was attempted.
 
 On a Linux development host with Docker already available:
@@ -81,9 +87,11 @@ Retained dependency revisions/licenses are listed in third_party/README.md.
 a window, Vulkan instance/device or audio service. It must be used alone. macOS
 CI checks this on the build and exported archive through --loader-only smoke
 mode. These checks do not establish renderer correctness or Metal GPU support.
-The macOS loader/export checks passed CI for 87541a6. Actual renderer, editor and
-exported-game GPU checks are now configured; their results and signing remain
-unverified. These macOS checks use NVRHI validation; Linux additionally requests
+The macOS loader/export checks passed CI for 87541a6. Renderer readback, SSAO,
+editor smoke, gizmos, input, live controls and exported-game presentation passed
+the graphics job for 764e2b4 on Apple's Paravirtual device through MoltenVK.
+This is hosted virtual-GPU evidence, not a physical-device compatibility survey.
+Signing remains unverified. These macOS checks use NVRHI validation; Linux additionally requests
 Khronos validation. Local Windows GPU tests use the installed Vulkan driver.
 
 ## CI validation archives
@@ -96,7 +104,8 @@ validation remains possible if the hosted runner cannot provide a suitable GPU.
 Linux uploads follow the clean-container smoke. Uploads use MIT-licensed
 actions/upload-artifact v7.0.2 pinned to immutable commit
 cf430e030ddbb5b0abf93d22962f4752f3646cd9. No archive is committed to Git.
-Artifact creation for this change remains pending. Run a downloaded game with
+The macOS archive was retained successfully for 764e2b4; Linux retention depends
+on the clean-container check passing. Run a downloaded game with
 --silent-audio for graphical validation without default-device playback.
 
 ## Export asset plans
@@ -187,4 +196,5 @@ exercise eight frames/ticks without opening an audio device. Explicit --scene or
 --model keeps the development preview behavior and overrides packaged startup.
 The runtime has no editor or live agent transport. Signing/notarization,
 GUI export controls and clean-machine checks
-on all target systems remain pending. macOS GPU execution is unverified.
+on all target systems remain pending. The hosted macOS GPU results are recorded
+above; physical-device coverage remains limited.
