@@ -131,7 +131,9 @@ selects one root-confined HDR asset, intensity and rotation per scene, with code
 inspector authoring and shared agent/history support. The viewport evaluates the
 diffuse coefficients on the GPU; see `docs/EnvironmentLighting.md`.
 GGX cubemap prefiltering and correlated-Smith split-sum BRDF integration feed
-shared linear GPU environment textures. Material shading samples them by
+shared linear GPU environment textures. Spherical-area-weighted source mips
+filter each importance sample's footprint to reduce bright-light noise.
+Material shading samples them by
 reflection direction and roughness before the HDR display pass.
 The sky pass samples the original radiance image with the same intensity/rotation,
 preserves depth, and precedes mesh rendering. Public graphics headers expose NVRHI

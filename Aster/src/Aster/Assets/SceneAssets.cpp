@@ -92,7 +92,7 @@ namespace Aster
 			input.peek() != std::char_traits<char>::eof())
 			throw std::invalid_argument("Cannot read stable environment asset");
 		auto map = std::make_shared<EnvironmentMap>(ImageDecoder::DecodeHDR(encoded));
-		size_t bytes = sizeof(EnvironmentMap) + map->GetRadiance().RGBA.capacity() * sizeof(float);
+		size_t bytes = map->GetPayloadBytes();
 		if (bytes > 256 * 1024 * 1024 - m_PayloadBytes)
 			throw std::invalid_argument("Scene asset cache payload budget exceeded");
 		m_Environments.emplace(resolved, map);

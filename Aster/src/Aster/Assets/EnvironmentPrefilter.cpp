@@ -12,6 +12,15 @@ namespace Aster
 	namespace
 	{
 		constexpr uint64_t MaxWork = 33554432;
+		float FootprintLOD(const EnvironmentMap& source, glm::dvec3 direction, double solidAngle)
+		{
+			const auto& image = source.GetRadiance();
+			double latitude = std::max(std::sqrt(std::max(0.0, 1 - direction.y * direction.y)),
+									   std::sin(std::numbers::pi / (2 * image.Height)));
+			double texelAngle =
+				2 * std::numbers::pi * std::numbers::pi * latitude / (double(image.Width) * image.Height);
+			return static_cast<float>(0.5 * std::log2(solidAngle / texelAngle));
+		}
 		void ValidateSamples(uint32_t samples)
 		{
 			if (samples < 16 || samples > 4096)
@@ -88,7 +97,12 @@ namespace Aster
 								   (static_cast<float>(y) + 0.5f) / static_cast<float>(size)}));
 						glm::dvec3 color(0);
 						if (!level || constant)
-							color = source.SampleRadiance(glm::vec3(normal));
+						{
+							double major = std::max({std::abs(normal.x), std::abs(normal.y), std::abs(normal.z)});
+							color = source.SampleRadiance(
+								glm::vec3(normal),
+								FootprintLOD(source, normal, 4 * major * major * major / (double(size) * size)));
+						}
 						else
 						{
 							auto up = std::abs(normal.z) < 0.999 ? glm::dvec3(0, 0, 1) : glm::dvec3(1, 0, 0);
@@ -102,7 +116,14 @@ namespace Aster
 								double nl = glm::dot(normal, light);
 								if (nl > 0)
 								{
-									color += glm::dvec3(source.SampleRadiance(glm::vec3(light))) * nl;
+									double alpha2 = roughness * roughness * roughness * roughness;
+									double denominator = localHalf.z * localHalf.z * (alpha2 - 1) + 1;
+									// V=N, so the GGX half-vector PDF transforms to D/4 for L.
+									double sampleAngle =
+										4 * std::numbers::pi * denominator * denominator / (samples * alpha2);
+									color += glm::dvec3(source.SampleRadiance(
+												 glm::vec3(light), FootprintLOD(source, light, sampleAngle))) *
+											 nl;
 									weight += nl;
 								}
 							}

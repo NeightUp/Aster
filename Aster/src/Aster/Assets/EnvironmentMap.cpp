@@ -39,6 +39,64 @@ namespace Aster
 			double x = direction.x, y = direction.y, z = direction.z;
 			return {1, y, z, x, x * y, y * z, 3 * z * z - 1, x * z, x * x - y * y};
 		}
+		HDRPixels Downsample(const HDRPixels& source)
+		{
+			HDRPixels result{std::max(1u, source.Width / 2), std::max(1u, source.Height / 2), {}};
+			result.RGBA.resize(static_cast<size_t>(result.Width) * result.Height * 4, 1);
+			for (uint32_t y = 0; y < result.Height; ++y)
+			{
+				double y0 = static_cast<double>(y) * source.Height / result.Height;
+				double y1 = static_cast<double>(y + 1) * source.Height / result.Height;
+				auto beginY = static_cast<uint32_t>(std::floor(y0));
+				auto endY = std::min(source.Height, static_cast<uint32_t>(std::ceil(y1)));
+				// A half-size footprint spans at most three source rows.
+				std::array<double, 3> latitudeWeights{};
+				for (uint32_t sy = beginY; sy < endY; ++sy)
+					latitudeWeights[sy - beginY] =
+						std::cos(Pi * std::max(y0, static_cast<double>(sy)) / source.Height) -
+						std::cos(Pi * std::min(y1, static_cast<double>(sy + 1)) / source.Height);
+				for (uint32_t x = 0; x < result.Width; ++x)
+				{
+					double x0 = static_cast<double>(x) * source.Width / result.Width;
+					double x1 = static_cast<double>(x + 1) * source.Width / result.Width;
+					auto beginX = static_cast<uint32_t>(std::floor(x0));
+					auto endX = std::min(source.Width, static_cast<uint32_t>(std::ceil(x1)));
+					glm::dvec3 color(0);
+					double weight = 0;
+					for (uint32_t sy = beginY; sy < endY; ++sy)
+						for (uint32_t sx = beginX; sx < endX; ++sx)
+						{
+							double sampleWeight =
+								(std::min(x1, static_cast<double>(sx + 1)) - std::max(x0, static_cast<double>(sx))) *
+								latitudeWeights[sy - beginY];
+							size_t offset = (static_cast<size_t>(sy) * source.Width + sx) * 4;
+							color += glm::dvec3(source.RGBA[offset], source.RGBA[offset + 1], source.RGBA[offset + 2]) *
+									 sampleWeight;
+							weight += sampleWeight;
+						}
+					auto filtered = Finite(color / weight);
+					size_t offset = (static_cast<size_t>(y) * result.Width + x) * 4;
+					for (int channel = 0; channel < 3; ++channel)
+						result.RGBA[offset + static_cast<size_t>(channel)] = filtered[channel];
+				}
+			}
+			return result;
+		}
+		glm::dvec3 Sample(const HDRPixels& image, double u, double v)
+		{
+			double x = u * image.Width - 0.5, y = v * image.Height - 0.5;
+			int x0 = static_cast<int>(std::floor(x)), y0 = static_cast<int>(std::floor(y));
+			auto texel = [&](int column, int row)
+			{
+				int width = static_cast<int>(image.Width);
+				column = (column % width + width) % width;
+				row = std::clamp(row, 0, static_cast<int>(image.Height) - 1);
+				size_t offset = (static_cast<size_t>(row) * image.Width + static_cast<size_t>(column)) * 4;
+				return glm::dvec3(image.RGBA[offset], image.RGBA[offset + 1], image.RGBA[offset + 2]);
+			};
+			return glm::mix(glm::mix(texel(x0, y0), texel(x0 + 1, y0), x - std::floor(x)),
+							glm::mix(texel(x0, y0 + 1), texel(x0 + 1, y0 + 1), x - std::floor(x)), y - std::floor(y));
+		}
 	}
 
 	EnvironmentMap::EnvironmentMap(HDRPixels radiance) : m_Radiance(std::move(radiance))
@@ -93,26 +151,38 @@ namespace Aster
 			double convolution = index == 0 ? 1 : (index <= 3 ? 2.0 / 3 : 0.25);
 			m_Diffuse[index] = Finite(coefficients[index] * convolution);
 		}
+		while (GetRadianceMip(m_Mips.size()).Width > 1 || GetRadianceMip(m_Mips.size()).Height > 1)
+			m_Mips.push_back(Downsample(GetRadianceMip(m_Mips.size())));
 	}
 
-	glm::vec3 EnvironmentMap::SampleRadiance(glm::vec3 direction) const
+	const HDRPixels& EnvironmentMap::GetRadianceMip(size_t level) const
 	{
+		return level == 0 ? m_Radiance : m_Mips.at(level - 1);
+	}
+
+	size_t EnvironmentMap::GetPayloadBytes() const
+	{
+		size_t bytes =
+			sizeof(EnvironmentMap) + m_Radiance.RGBA.capacity() * sizeof(float) + m_Mips.capacity() * sizeof(HDRPixels);
+		for (const auto& image : m_Mips)
+			bytes += image.RGBA.capacity() * sizeof(float);
+		return bytes;
+	}
+
+	glm::vec3 EnvironmentMap::SampleRadiance(glm::vec3 direction, float lod) const
+	{
+		if (!std::isfinite(lod))
+			throw std::invalid_argument("Environment mip level must be finite");
 		auto unit = Unit(direction);
 		double u = 0.5 + std::atan2(unit.z, unit.x) / (2 * Pi);
 		double v = std::acos(std::clamp(unit.y, -1.0, 1.0)) / Pi;
-		double x = u * m_Radiance.Width - 0.5, y = v * m_Radiance.Height - 0.5;
-		int x0 = static_cast<int>(std::floor(x)), y0 = static_cast<int>(std::floor(y));
-		auto texel = [&](int column, int row)
-		{
-			int width = static_cast<int>(m_Radiance.Width);
-			column = (column % width + width) % width;
-			row = std::clamp(row, 0, static_cast<int>(m_Radiance.Height) - 1);
-			size_t offset = (static_cast<size_t>(row) * m_Radiance.Width + static_cast<size_t>(column)) * 4;
-			return glm::dvec3(m_Radiance.RGBA[offset], m_Radiance.RGBA[offset + 1], m_Radiance.RGBA[offset + 2]);
-		};
-		return Finite(glm::mix(glm::mix(texel(x0, y0), texel(x0 + 1, y0), x - std::floor(x)),
-							   glm::mix(texel(x0, y0 + 1), texel(x0 + 1, y0 + 1), x - std::floor(x)),
-							   y - std::floor(y)));
+		float level = std::clamp(lod, 0.0f, static_cast<float>(m_Mips.size()));
+		auto lower = static_cast<size_t>(std::floor(level));
+		double fraction = level - static_cast<double>(lower);
+		auto color = Sample(GetRadianceMip(lower), u, v);
+		if (fraction > 0)
+			color = glm::mix(color, Sample(GetRadianceMip(lower + 1), u, v), fraction);
+		return Finite(color);
 	}
 
 	glm::vec3 EnvironmentMap::SampleDiffuse(glm::vec3 normal) const

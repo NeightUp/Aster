@@ -6,6 +6,7 @@
 #include <source_location>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace
 {
@@ -55,7 +56,31 @@ int main()
 			}
 			for (size_t index = 1; index < 9; ++index)
 				Near(map.GetDiffuseCoefficients()[index], {});
+			for (size_t level = 0; level < map.GetMipCount(); ++level)
+				Near(map.SampleRadiance({1, 2, 3}, static_cast<float>(level)), {8, 2, 0.5f});
 		}
+		// A north polar cap occupies a quarter of a 3-row sphere, rather
+		// than a third. Odd dimensions must retain its spherical energy.
+		auto capImage = Constant(3, 3, {});
+		for (size_t x = 0; x < 3; ++x)
+			capImage.RGBA[x * 4] = 6;
+		Aster::EnvironmentMap cap(std::move(capImage));
+		Check(cap.GetMipCount() == 2);
+		Near(cap.SampleRadiance({0, 1, 0}, -1), {6, 0, 0});
+		Near(cap.SampleRadiance({0, 1, 0}, 100), {1.5f, 0, 0});
+		Near(cap.SampleRadiance({0, 1, 0}, 0.5f), {3.75f, 0, 0});
+		Check(cap.GetPayloadBytes() >= sizeof(cap) + (36 + 4) * sizeof(float));
+		bool outOfRange = false;
+		try
+		{
+			cap.GetRadianceMip(2);
+		}
+		catch (const std::out_of_range&)
+		{
+			outOfRange = true;
+		}
+		Check(outOfRange);
+		Reject([&] { cap.SampleRadiance({1, 0, 0}, std::numeric_limits<float>::quiet_NaN()); });
 		// L=2 on the +X hemisphere. The exact Lambert result E/pi is 1+n.x;
 		// all higher odd harmonics vanish under Lambert convolution.
 		auto image = Constant(4, 2, {});

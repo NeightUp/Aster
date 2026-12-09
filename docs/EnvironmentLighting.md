@@ -8,8 +8,10 @@ owned pixels to its constructor. No image flip or gamma conversion is performed.
 
 The lat-long convention is +Y up, +X at u=0.5, +Z at u=0.75, with the seam at -X.
 Rows run north to south. Radiance sampling uses bilinear filtering, horizontal
-wrap and vertical clamp. Directions need not be unit length but must be finite
-and nonzero. The asset is noncopyable and nonmovable; share an immutable owner
+wrap and vertical clamp. Owned lower-resolution mips use spherical texel area
+weights, including odd dimensions, and fractional LOD sampling is trilinear.
+The cache payload budget includes these mips. Directions need not be unit length
+but must be finite and nonzero. The asset is noncopyable and nonmovable; share an immutable owner
 when needed. Const sampling is safe concurrently after construction.
 
 Add one `Environment` component in the inspector (HDR path, intensity and Y
@@ -64,7 +66,10 @@ orientation, pole rows, seam filtering and invalid inputs.
 
 `PrefilterEnvironment` builds a linear floating-point cubemap mip chain using
 deterministic GGX importance sampling. Faces use Vulkan order +X, -X, +Y, -Y,
-+Z, -Z with top-left image coordinates. Level zero samples the original radiance;
++Z, -Z with top-left image coordinates. Level zero filters to the cube texel's
+solid angle; GGX samples select source mip footprints from their probability
+density and the latitude-dependent panorama texel area. This reduces aliasing
+and noise from small bright lights without increasing the sample count. The
 remaining levels span perceptual roughness through 1. Constants retain their
 energy. Finite sample counts approximate concentrated/high-frequency lights.
 

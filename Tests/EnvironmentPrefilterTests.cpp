@@ -63,6 +63,18 @@ int main()
 		Check(blurred[0][0].RGBA[(4 * 8 + 4) * 4] > 1.9f);
 		Check(blurred[0][1].RGBA[(4 * 8 + 4) * 4] < 0.01f);
 		Check(blurred.back()[1].RGBA[0] > 0.05f && blurred.back()[1].RGBA[0] < 0.5f);
+		// A sub-pixel checkerboard should converge to its mean, rather than
+		// aliasing into bright/dark patches when baked at a much lower resolution.
+		Aster::HDRPixels checker{256, 128, std::vector<float>(256 * 128 * 4, 1)};
+		for (size_t y = 0; y < 128; ++y)
+			for (size_t x = 0; x < 256; ++x)
+				checker.RGBA[(y * 256 + x) * 4] = (x + y) % 2 ? 8.0f : 0.0f;
+		Aster::EnvironmentMap highFrequency(std::move(checker));
+		auto antialiased = Aster::PrefilterEnvironment(highFrequency, 8, 64);
+		for (const auto& level : antialiased)
+			for (const auto& face : level)
+				for (size_t pixel = 0; pixel < face.RGBA.size(); pixel += 4)
+					Check(std::abs(face.RGBA[pixel] - 4) < 0.02f);
 		for (float nv : {0.1f, 0.5f, 1.0f})
 		{
 			auto integral = Aster::IntegrateEnvironmentBRDF(nv, 0);
