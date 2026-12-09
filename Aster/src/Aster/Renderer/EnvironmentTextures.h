@@ -22,13 +22,17 @@ namespace Aster
 		{
 			return m_BRDF;
 		}
+		nvrhi::ITexture* GetRadiance() const
+		{
+			return m_Radiance;
+		}
 		uint32_t GetMipLevels() const
 		{
 			return m_Specular->getDesc().mipLevels;
 		}
 
 	private:
-		nvrhi::TextureHandle m_Specular, m_BRDF;
+		nvrhi::TextureHandle m_Specular, m_BRDF, m_Radiance;
 	};
 
 }

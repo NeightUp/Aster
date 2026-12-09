@@ -3,6 +3,7 @@
 #include "Aster/Editor/GuiRenderer.h"
 #include "Aster/Renderer/EnvironmentTextures.h"
 #include "Aster/Renderer/MeshPreview.h"
+#include "Aster/Renderer/SkyRenderer.h"
 #include "Aster/Renderer/ToneMapper.h"
 
 namespace Aster
@@ -12,7 +13,8 @@ namespace Aster
 	class SceneViewport
 	{
 	public:
-		SceneViewport(nvrhi::IDevice* device, GuiRenderer& gui) : m_Device(device), m_Gui(gui), m_ToneMapper(device)
+		SceneViewport(nvrhi::IDevice* device, GuiRenderer& gui)
+			: m_Device(device), m_Gui(gui), m_ToneMapper(device), m_SkyRenderer(device)
 		{
 		}
 		~SceneViewport();
@@ -25,10 +27,11 @@ namespace Aster
 		void ClearScene()
 		{
 			m_Meshes.clear();
+			m_CurrentEnvironment.reset();
 		}
 		void ReloadAssets()
 		{
-			m_Meshes.clear();
+			ClearScene();
 			m_Models.clear();
 			m_Environments.clear();
 			m_Assets.reset();
@@ -53,12 +56,15 @@ namespace Aster
 		nvrhi::IDevice* m_Device;
 		GuiRenderer& m_Gui;
 		ToneMapper m_ToneMapper;
+		SkyRenderer m_SkyRenderer;
 		std::filesystem::path m_Root;
 		std::unique_ptr<SceneAssets> m_Assets;
 		std::vector<SceneMesh> m_Meshes;
 		std::map<const ModelAsset*, std::unique_ptr<MeshPreview>> m_Models;
 		std::map<std::shared_ptr<const EnvironmentMap>, std::shared_ptr<EnvironmentTextures>> m_Environments;
 		nvrhi::TextureHandle m_EnvironmentBRDF;
+		std::shared_ptr<EnvironmentTextures> m_CurrentEnvironment;
+		float m_EnvironmentIntensity = 1, m_EnvironmentRotation = 0;
 		nvrhi::TextureHandle m_Color, m_HDR, m_Depth;
 		nvrhi::FramebufferHandle m_Framebuffer, m_DisplayFramebuffer;
 		ImTextureRef m_Image;

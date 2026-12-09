@@ -3,6 +3,7 @@
 #include "Aster/Renderer/CommandRecording.h"
 #include "Aster/Renderer/EnvironmentTextures.h"
 #include "Aster/Renderer/MeshPreview.h"
+#include "Aster/Renderer/SkyRenderer.h"
 #include "Aster/Renderer/ToneMapper.h"
 
 #include <GLFW/glfw3.h>
@@ -513,6 +514,7 @@ namespace Aster
 				throw std::runtime_error("GPU clear/readback pixels differ from expected color");
 			VerifyMesh(MeshVerification::Textured);
 			ToneMapper(m_RHI).VerifyReadback();
+			SkyRenderer(m_RHI).VerifyReadback();
 			VerifyMesh(MeshVerification::Minified);
 			VerifyMesh(MeshVerification::Lit);
 			VerifyMesh(MeshVerification::Masked);

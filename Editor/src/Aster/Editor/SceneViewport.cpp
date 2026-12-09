@@ -25,7 +25,7 @@ namespace Aster
 			auto assets = std::make_unique<SceneAssets>(canonical);
 			m_Models.clear();
 			m_Environments.clear();
-			m_Meshes.clear();
+			ClearScene();
 			m_Assets = std::move(assets);
 			m_Root = canonical;
 		}
@@ -59,6 +59,9 @@ namespace Aster
 		m_Meshes = std::move(meshes);
 		if (first)
 			FrameAll();
+		m_CurrentEnvironment = std::move(textures);
+		m_EnvironmentIntensity = environment ? environment->Intensity : 1;
+		m_EnvironmentRotation = environment ? environment->RotationRadians : 0;
 	}
 
 	void SceneViewport::Resize(uint32_t width, uint32_t height)
@@ -179,6 +182,9 @@ namespace Aster
 			return;
 		commands->clearTextureFloat(m_HDR, nvrhi::AllSubresources, nvrhi::Color(0.035f, 0.04f, 0.055f, 1));
 		commands->clearDepthStencilTexture(m_Depth, nvrhi::AllSubresources, true, 1, false, 0);
+		if (m_CurrentEnvironment)
+			m_SkyRenderer.Draw(commands, m_Framebuffer, m_CurrentEnvironment->GetRadiance(), GetViewProjection(),
+							   GetEye(), m_EnvironmentIntensity, m_EnvironmentRotation);
 		std::map<const ModelAsset*, std::vector<MeshPreview::MeshInstance>> batches;
 		for (const auto& mesh : m_Meshes)
 			batches[mesh.Model.get()].push_back({mesh.MeshIndex, mesh.World});

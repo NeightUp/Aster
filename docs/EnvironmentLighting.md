@@ -2,8 +2,8 @@
 
 `EnvironmentMap` owns decoded linear HDR radiance and prepares nine real spherical
 harmonic coefficients for diffuse lighting. Scene authoring and GPU diffuse
-lighting and split-sum specular IBL are implemented; sky rendering remains
-pending. Decode Radiance HDR bytes with `ImageDecoder::DecodeHDR`, then pass the
+lighting, split-sum specular IBL and a perspective HDR sky are implemented.
+Decode Radiance HDR bytes with `ImageDecoder::DecodeHDR`, then pass the
 owned pixels to its constructor. No image flip or gamma conversion is performed.
 
 The lat-long convention is +Y up, +X at u=0.5, +Z at u=0.75, with the seam at -X.
@@ -34,6 +34,14 @@ unlit materials ignore both. Preprocessing is synchronous and bounded; cache
 reload can pause interaction while baking. Production asset preprocessing and
 asynchronous loading remain future work.
 The runtime's whole-model preview does not yet load scene environments.
+
+The viewport sky samples the original HDR radiance at its source resolution,
+with horizontal wrapping and vertical clamping. It uses the same environment
+intensity and Y rotation as lighting, so camera orbit reveals the matching sky.
+The pass runs before meshes, writes no depth, and receives the shared display
+exposure/tone mapping afterward. Zero intensity draws black; removing the
+environment restores the viewport's clear background. `ClearScene` and asset
+reload discard the active sky reference along with the scene draw list.
 
 Diffuse preparation integrates each SH polynomial over the complete spherical
 texel, treating source radiance as constant within that texel. This avoids polar

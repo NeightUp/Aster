@@ -81,11 +81,15 @@ if(ASTER_BUILD_GRAPHICS)
         Aster/src/Aster/Platform/Window.cpp
         Aster/src/Aster/Renderer/MeshPreview.cpp
         Aster/src/Aster/Renderer/EnvironmentTextures.cpp
+        Aster/src/Aster/Renderer/SkyRenderer.cpp
         Aster/src/Aster/Renderer/ToneMapper.cpp
         Aster/src/Aster/Renderer/VulkanContext.cpp)
     include(cmake/Shaders.cmake)
     target_link_libraries(AsterGraphics PUBLIC Aster::Aster PRIVATE
         AsterBuildOptions glfw nvrhi_vk Vulkan::Headers ${CMAKE_DL_LIBS})
+    # Public renderer headers expose NVRHI; keep its core after the backend for
+    # one-pass static linkers while propagating its include requirements.
+    target_link_libraries(AsterGraphics PUBLIC nvrhi)
     target_compile_definitions(AsterGraphics PRIVATE
         VK_NO_PROTOTYPES VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1 GLFW_INCLUDE_VULKAN GLFW_INCLUDE_NONE NOMINMAX)
     set_target_properties(AsterGraphics PROPERTIES CXX_EXTENSIONS OFF)

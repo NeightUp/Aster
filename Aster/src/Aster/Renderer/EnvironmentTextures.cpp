@@ -68,9 +68,16 @@ namespace Aster
 											   .setDebugName("Aster GGX environment cube")
 											   .enableAutomaticStateTracking(nvrhi::ResourceStates::ShaderResource));
 		auto commands = device->createCommandList();
-		if (!m_Specular || !commands)
+		m_Radiance = device->createTexture(nvrhi::TextureDesc()
+											   .setWidth(source.GetRadiance().Width)
+											   .setHeight(source.GetRadiance().Height)
+											   .setFormat(nvrhi::Format::RGBA16_FLOAT)
+											   .setDebugName("Aster HDR sky radiance")
+											   .enableAutomaticStateTracking(nvrhi::ResourceStates::ShaderResource));
+		if (!m_Specular || !m_Radiance || !commands)
 			throw std::runtime_error("Environment cube allocation failed");
 		CommandRecording recording(device, commands);
+		Upload(commands, m_Radiance, source.GetRadiance());
 		for (size_t level = 0; level < levels.size(); ++level)
 			for (uint32_t face = 0; face < 6; ++face)
 				Upload(commands, m_Specular, levels[level][face], face, static_cast<uint32_t>(level));

@@ -1,5 +1,20 @@
 # Validation record
 
+## HDR sky background — 2026-12-08
+
+Windows Debug and Release pass 42/42 CTest entries. GPU sky readback checks use
+asymmetric HDR bands to verify north/south orientation, camera turning/translation, environment
+rotation, intensity scaling and zero intensity. Values above 1 remain HDR. D32
+readback confirms the sky preserves cleared depth; singular cameras and image
+feedback loops fail before rendering. The live editor scene test exercises the
+shared source-resolution sky upload and environment edits/reload.
+
+The complete CI workflow at header fix `b0bd094` is green, including all MSVC,
+macOS/Linux builds, sanitizers and strict Linux Vulkan/editor checks. Specular
+commit `ba4253a` CI is in progress at this checkpoint. Local Khronos validation
+layers and macOS GPU runtime remain unavailable; shadows, SSAO, simulation and
+export remain unfinished.
+
 ## Specular scene environment lighting — 2026-12-08
 
 Windows Debug and Release pass 42/42 CTest entries. GPU checks cover metallic
