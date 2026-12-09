@@ -31,7 +31,8 @@ These checks prove exercised API integration and successful frame submission;
 the renderer's pixel tests cover radiance, depth, shadows and SSAO separately.
 The macOS graphics job for 764e2b4 passed these checks on Apple's Paravirtual
 device through MoltenVK. This does not establish broad physical-device support;
-clean Ubuntu deployment is still being diagnosed separately.
+clean Ubuntu runtime startup also passed CI for ecf6854 with Mesa software Vulkan,
+offline audio, no build tools and read-only content.
 
 Run silently with:
 

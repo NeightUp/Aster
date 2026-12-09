@@ -257,8 +257,9 @@ passed the graphics job for `764e2b4` on Apple's Paravirtual device through Molt
 A pinned Ubuntu 24 runtime-only container check is configured to run exported
 content without build tools, networking or writable game files. The image built
 successfully, but its Xvfb launcher stalled as PID 1 before game startup.
-Docker --init and an explicit PID guard address the readiness protocol; the
-updated container result remains pending. It uses Mesa software Vulkan and offline audio.
+Docker --init and an explicit PID guard corrected the readiness protocol. The
+clean-container check and full Linux graphics job passed CI for ecf6854, including
+archive retention. It uses Mesa software Vulkan and offline audio.
 GUI export, remaining native deployment/signing and complete platform deployment
 validation remain pending; see `docs/Export.md`.
 
@@ -298,10 +299,10 @@ content. See `docs/EngineValidation.md` for coverage and its limits.
 | Physics | Jolt bodies/colliders, fixed steps, authoring and Lua body/velocity/impulse/kinematic/ray control | Headless behavior and runtime checks; contacts/joints/shape queries are additional work |
 | Gameplay | Lua lifecycle, entities/components, creation/destruction, prefabs and input | Integrated game exercises all 63 registered names, including entity equality; dedicated error/ownership tests |
 | Audio | miniaudio, authored sources and Lua controls | Offline tests on all three OSes and confirmed Windows device output; other physical devices remain unverified |
-| Distributable game | Runtime-only SDK, explicit validated assets, native-library hashes and standalone ZIP startup | Windows export/import audit and macOS loader/GPU startup pass; clean Ubuntu timeout remains unresolved, signing is not automated |
+| Distributable game | Runtime-only SDK, explicit validated assets, native-library hashes and standalone ZIP startup | Windows export/import audit, macOS loader/GPU startup and clean Ubuntu runtime startup pass; signing is not automated |
 
-These results do not mark the full production specification complete. The clean
-runtime failure and earlier unreproduced transport crash remain tracked; actual
+These results do not mark the full production specification complete. The earlier
+unreproduced transport crash remains tracked; actual
 device breadth, distribution/signing and deployment limits are explicit above.
 
 ## Sources and decisions

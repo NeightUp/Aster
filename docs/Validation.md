@@ -23,7 +23,8 @@ linked libraries resolved, Vulkan loader 1.3 queried successfully, and no entry 
 after starting xvfb-run. Its launcher was PID 1, which prevents Xvfb's parent
 readiness signal. The ecf6854 runner uses Docker --init, rejects accidental PID 1
 and retains display errors. Both local 71-test suites passed before that commit;
-the clean-container result remains pending.
+the clean-container check and full Linux graphics job passed for ecf6854. The
+exported game completed in seven seconds and the Linux QA archive was retained.
 
 The macOS graphics job for 764e2b4 passed renderer readback, SSAO, editor smoke,
 gizmos, window input, live controls and exported-game presentation through

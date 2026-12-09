@@ -55,7 +55,8 @@ entered main. The wrapper had become PID 1; Xvfb's readiness protocol does not
 notify that parent. The runner now uses Docker --init and the fixture rejects
 PID 1 with a clear error. This addresses the documented
 [Xvfb container readiness issue](https://unix.stackexchange.com/questions/244470/xvfb-not-sending-sigusr1-breaking-xvfb-run);
-the updated container result remains pending. Timeout diagnostics retain partial
+the clean-container check and complete Linux graphics job passed CI for ecf6854.
+The exported game completed in seven seconds. Timeout diagnostics retain partial
 output and clean up the uniquely named owned container. Docker is unavailable on the current
 Windows workspace, so no local Docker installation was attempted.
 
@@ -104,8 +105,8 @@ validation remains possible if the hosted runner cannot provide a suitable GPU.
 Linux uploads follow the clean-container smoke. Uploads use MIT-licensed
 actions/upload-artifact v7.0.2 pinned to immutable commit
 cf430e030ddbb5b0abf93d22962f4752f3646cd9. No archive is committed to Git.
-The macOS archive was retained successfully for 764e2b4; Linux retention depends
-on the clean-container check passing. Run a downloaded game with
+The macOS archive was retained successfully for 764e2b4 and the Linux archive for
+ecf6854 after its clean-container check passed. Run a downloaded game with
 --silent-audio for graphical validation without default-device playback.
 
 ## Export asset plans
