@@ -19,6 +19,7 @@ namespace Aster
 		}
 		auto meshes = m_Assets->Prepare(scene);
 		auto environment = m_Assets->PrepareEnvironment(scene);
+		auto lights = PrepareDirectionalLights(scene);
 		std::shared_ptr<EnvironmentTextures> textures;
 		if (environment)
 		{
@@ -39,6 +40,7 @@ namespace Aster
 		for (auto& [model, preview] : m_Models)
 		{
 			(void)model;
+			preview->SetDirectionalLights(lights);
 			preview->SetEnvironment(environment ? environment->Map.get() : nullptr,
 									environment ? environment->Intensity : 1,
 									environment ? environment->RotationRadians : 0, textures.get());

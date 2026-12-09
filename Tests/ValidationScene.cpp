@@ -1,4 +1,5 @@
 #include "Aster/Scene/CameraComponent.h"
+#include "Aster/Scene/DirectionalLightComponent.h"
 #include "Aster/Scene/EnvironmentComponent.h"
 #include "Aster/Scene/MeshRendererComponent.h"
 #include "Aster/Scene/Scene.h"
@@ -21,6 +22,7 @@ int main()
 		scene.AddComponent<Aster::TransformComponent>(object).GetMatrix();
 		scene.AddComponent<Aster::MeshRendererComponent>(object, "Models/Triangle.gltf", 0).Validate();
 		scene.AddComponent<Aster::EnvironmentComponent>(object, "Environments/Studio.hdr", 1.0f, 0.0f).Validate();
+		scene.AddComponent<Aster::DirectionalLightComponent>(object).Validate();
 		auto temporary = scene.CreateEntity("Validation/Temporary");
 		if (!scene.DestroyEntity(temporary) || scene.IsAlive(temporary))
 			throw std::runtime_error("Entity destruction failed");

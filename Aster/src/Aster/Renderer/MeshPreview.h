@@ -2,6 +2,7 @@
 
 #include "Aster/Assets/EnvironmentMap.h"
 #include "Aster/Assets/ModelAsset.h"
+#include "Aster/Scene/SceneLighting.h"
 
 #include <nvrhi/nvrhi.h>
 
@@ -25,6 +26,7 @@ namespace Aster
 			glm::mat4 World{1};
 		};
 		MeshPreview(nvrhi::IDevice* device, const ModelAsset& model, bool useAssetHierarchy = true);
+		void SetDirectionalLights(std::span<const DirectionalLight> lights);
 		// Copies diffuse coefficients and retains optional specular textures. Source
 		// owners need not span Draw. Null textures select diffuse-only lighting.
 		void SetEnvironment(const EnvironmentMap* environment, float intensity = 1, float rotation = 0,
@@ -61,6 +63,9 @@ namespace Aster
 		nvrhi::InputLayoutHandle m_InputLayout;
 		nvrhi::BindingLayoutHandle m_BindingLayout;
 		nvrhi::BufferHandle m_FrameConstants;
+		std::array<glm::vec4, MaxDirectionalLights> m_LightDirections{{{0.35f, 0.75f, 1, 0}}};
+		std::array<glm::vec4, MaxDirectionalLights> m_LightRadiance{{{3, 3, 3, 0}}};
+		size_t m_LightCount = 1;
 		glm::vec4 m_Environment{0, 1, 0, 1};
 		glm::vec4 m_SpecularInfo{0};
 		nvrhi::TextureHandle m_BlackEnvironment, m_Specular, m_BRDF;

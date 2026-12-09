@@ -125,7 +125,9 @@ Pinned MikkTSpace generates missing normal-map tangents, splits mirrored UV
 seams, and preserves the glTF flat-normal/tangent rules within geometry budgets.
 Material-map sampling and the HDR/display pass are implemented. Diffuse IBL is
 available along with split-sum specular IBL and a perspective HDR sky background.
-Shadows and SSAO remain pending.
+Up to four authored directional lights contribute linear direct PBR illumination;
+entity rotation controls direction, and inspector/agent edits share validation
+and history. Shadows and SSAO remain pending.
 See `docs/Assets.md`.
 
 `EnvironmentMap` owns HDR radiance, samples lat-long images and prepares diffuse

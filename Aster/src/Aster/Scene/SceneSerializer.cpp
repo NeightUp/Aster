@@ -1,7 +1,9 @@
 #include "Aster/Scene/SceneSerializer.h"
 #include "Aster/Scene/CameraComponent.h"
+#include "Aster/Scene/DirectionalLightComponent.h"
 #include "Aster/Scene/EnvironmentComponent.h"
 #include "Aster/Scene/MeshRendererComponent.h"
+#include "Aster/Scene/SceneLighting.h"
 #include "Aster/Scene/TransformComponent.h"
 
 #include <nlohmann/json.hpp>
@@ -56,13 +58,14 @@ namespace Aster
 		if (scene.GetEntityCount() > MaxEntities)
 			throw std::invalid_argument("Scene exceeds entity limit");
 		Json entities = Json::array();
+		(void)PrepareDirectionalLights(scene);
 		bool hasEnvironment = false;
 		for (auto entity : scene.GetEntities())
 		{
 			for (auto type : scene.GetComponentTypes(entity))
 				if (type != typeid(TagComponent) && type != typeid(TransformComponent) &&
 					type != typeid(CameraComponent) && type != typeid(MeshRendererComponent) &&
-					type != typeid(EnvironmentComponent))
+					type != typeid(EnvironmentComponent) && type != typeid(DirectionalLightComponent))
 					throw std::invalid_argument("Scene contains a component without a serialization codec");
 			Json components = Json::object();
 			if (scene.HasComponent<TagComponent>(entity))
@@ -88,6 +91,12 @@ namespace Aster
 				const auto& mesh = scene.GetComponent<MeshRendererComponent>(entity);
 				mesh.Validate();
 				components["MeshRenderer"] = {{"asset", mesh.AssetPath}, {"mesh", mesh.MeshIndex}};
+			}
+			if (scene.HasComponent<DirectionalLightComponent>(entity))
+			{
+				const auto& light = scene.GetComponent<DirectionalLightComponent>(entity);
+				light.Validate();
+				components["DirectionalLight"] = {{"color", Vector(light.Color)}, {"intensity", light.Intensity}};
 			}
 			if (scene.HasComponent<EnvironmentComponent>(entity))
 			{
@@ -189,6 +198,14 @@ namespace Aster
 						mesh.Validate();
 						scene->AddComponent<MeshRendererComponent>(entity, std::move(mesh));
 					}
+					else if (position.key() == "DirectionalLight")
+					{
+						Fields(component, {"color", "intensity"});
+						DirectionalLightComponent light{Vector(component.at("color")),
+														Number(component.at("intensity"))};
+						light.Validate();
+						scene->AddComponent<DirectionalLightComponent>(entity, light);
+					}
 					else if (position.key() == "Environment")
 					{
 						Fields(component, {"asset", "intensity", "rotation"});
@@ -205,6 +222,7 @@ namespace Aster
 						throw std::invalid_argument("Unknown scene component: " + position.key());
 				}
 			}
+			(void)PrepareDirectionalLights(*scene);
 			return scene;
 		}
 		catch (const Json::exception& error)

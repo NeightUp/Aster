@@ -23,6 +23,15 @@ Its entity transform does not affect distant illumination. Serialization and
 loading reject duplicate environments; project resolution validates file content.
 The inspector and generic scene commands share validation/history for these fields.
 
+`DirectionalLight` contains `color` (three linear RGB floats in [0,1]) and
+`intensity` (finite float in [0,1000000]). Up to four lights are supported, including
+zero-intensity entries. Entity rotation aims local -Z along light travel; without
+a Transform the light travels along world -Z. Position and scale do not affect it.
+The renderer sums their direct PBR contribution before tone mapping. Scenes with
+no authored lights retain the inspection key light; an explicit intensity of zero
+disables that key. Shadows are not yet implemented. Inspector and agent edits
+share scene validation and undo history.
+
 Generated UUIDs use random version-4/variant bits, are unrelated to process-local
 handles, and are not security tokens. UUID parsing accepts upper/lowercase hex;
 writing uses canonical lowercase. UUID metadata is immutable during an entity's

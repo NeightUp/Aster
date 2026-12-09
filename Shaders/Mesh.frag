@@ -83,23 +83,29 @@ void main()
     }
     vec3 viewDelta = u_Frame.CameraPosition.xyz - v_WorldPosition;
     vec3 v = length(viewDelta) > 1e-6 ? normalize(viewDelta) : vec3(0, 0, 1);
-    vec3 l = normalize(u_Frame.LightDirection.xyz);
-    vec3 halfDelta = v + l;
-    vec3 h = length(halfDelta) > 1e-6 ? normalize(halfDelta) : n;
     vec4 mr = texture(sampler2D(u_MetallicRoughness, u_MetallicSampler), materialUV(1));
     float metallic = clamp(u_Material.Material.x * mr.b, 0.0, 1.0);
     float roughness = clamp(u_Material.Material.y * mr.g, 0.04, 1.0);
-    float nv = clamp(dot(n, v), 0.0001, 1.0), nl = clamp(dot(n, l), 0.0, 1.0);
-    float nh = clamp(dot(n, h), 0.0, 1.0), vh = clamp(dot(v, h), 0.0, 1.0);
-    float a = roughness * roughness, a2 = a * a;
-    float denominator = nh * nh * (a2 - 1.0) + 1.0;
-    float distribution = a2 / max(PI * denominator * denominator, 1e-6);
-    float k = (roughness + 1.0) * (roughness + 1.0) / 8.0;
-    float geometry = (nv / (nv * (1.0 - k) + k)) * (nl / max(nl * (1.0 - k) + k, 1e-6));
+    float nv = clamp(dot(n, v), 0.0001, 1.0);
     vec3 f0 = mix(vec3(0.04), base.rgb, metallic);
-    vec3 fresnel = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
-    vec3 specular = distribution * geometry * fresnel / max(4.0 * nv * nl, 1e-6);
-    vec3 diffuse = (1.0 - fresnel) * (1.0 - metallic) * base.rgb / PI;
+    vec3 direct = vec3(0);
+    for (int lightIndex = 0; lightIndex < int(u_Frame.LightCount.x); ++lightIndex)
+    {
+        vec3 l = normalize(u_Frame.LightDirections[lightIndex].xyz);
+        vec3 halfDelta = v + l;
+        vec3 h = length(halfDelta) > 1e-6 ? normalize(halfDelta) : n;
+        float nl = clamp(dot(n, l), 0.0, 1.0);
+        float nh = clamp(dot(n, h), 0.0, 1.0), vh = clamp(dot(v, h), 0.0, 1.0);
+        float a = roughness * roughness, a2 = a * a;
+        float denominator = nh * nh * (a2 - 1.0) + 1.0;
+        float distribution = a2 / max(PI * denominator * denominator, 1e-6);
+        float k = (roughness + 1.0) * (roughness + 1.0) / 8.0;
+        float geometry = (nv / (nv * (1.0 - k) + k)) * (nl / max(nl * (1.0 - k) + k, 1e-6));
+        vec3 fresnel = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
+        vec3 specular = distribution * geometry * fresnel / max(4.0 * nv * nl, 1e-6);
+        vec3 diffuse = (1.0 - fresnel) * (1.0 - metallic) * base.rgb / PI;
+        direct += (diffuse + specular) * u_Frame.LightRadiance[lightIndex].rgb * nl;
+    }
     float occlusion = mix(1.0, texture(sampler2D(u_Occlusion, u_OcclusionSampler), materialUV(3)).r,
         clamp(u_Material.AlphaOcclusion.w, 0.0, 1.0));
     vec3 emission = texture(sampler2D(u_Emissive, u_EmissiveSampler), materialUV(4)).rgb * u_Material.EmissiveNormalScale.rgb;
@@ -117,6 +123,6 @@ void main()
             ambient += filtered * (f0 * integral.x + integral.y) * u_Frame.Environment.y;
         }
     }
-    vec3 radiance = (diffuse + specular) * u_Frame.LightColor.rgb * nl + occlusion * ambient + emission;
+    vec3 radiance = direct + occlusion * ambient + emission;
     o_Color = vec4(clamp(radiance, vec3(0), vec3(65504)), base.a);
 }

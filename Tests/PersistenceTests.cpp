@@ -1,4 +1,5 @@
 #include "Aster/Scene/CameraComponent.h"
+#include "Aster/Scene/DirectionalLightComponent.h"
 #include "Aster/Scene/EnvironmentComponent.h"
 #include "Aster/Scene/MeshRendererComponent.h"
 #include "Aster/Scene/SceneSerializer.h"
@@ -86,6 +87,7 @@ namespace
 		source.AddComponent<Aster::TransformComponent>(object).Scale = {2, -3, 4};
 		source.AddComponent<Aster::MeshRendererComponent>(object, "Models/Triangle.gltf", 0);
 		source.AddComponent<Aster::EnvironmentComponent>(object, "Environments/Studio.hdr", 2.0f, 0.5f);
+		source.AddComponent<Aster::DirectionalLightComponent>(object, glm::vec3(0.2f, 0.5f, 1), 7.0f);
 		source.RemoveComponent<Aster::TagComponent>(object);
 		auto text = Aster::SceneSerializer::Serialize(source);
 		auto loaded = Aster::SceneSerializer::Deserialize(text);
@@ -104,6 +106,26 @@ namespace
 		Check(environment.AssetPath == "Environments/Studio.hdr" && environment.Intensity == 2 &&
 			  environment.RotationRadians == 0.5f);
 		Check(Aster::SceneSerializer::Serialize(*loaded) == text);
+		auto invalidLight = Json::parse(text);
+		auto& lightJSON = invalidLight["entities"][1]["components"]["DirectionalLight"];
+		lightJSON["intensity"] = -1;
+		Reject([&] { Aster::SceneSerializer::Deserialize(invalidLight.dump()); });
+		lightJSON["intensity"] = 1000001;
+		Reject([&] { Aster::SceneSerializer::Deserialize(invalidLight.dump()); });
+		lightJSON["intensity"] = 3;
+		lightJSON["color"] = {1, -0.1, 0};
+		Reject([&] { Aster::SceneSerializer::Deserialize(invalidLight.dump()); });
+		lightJSON["color"] = {1, 0};
+		Reject([&] { Aster::SceneSerializer::Deserialize(invalidLight.dump()); });
+		lightJSON["color"] = {1, 1, 1};
+		lightJSON["unknown"] = 0;
+		Reject([&] { Aster::SceneSerializer::Deserialize(invalidLight.dump()); });
+		lightJSON.erase("unknown");
+		const auto extraLight = lightJSON;
+		for (int index = 0; index < 4; ++index)
+			invalidLight["entities"].push_back(
+				{{"id", Aster::UUID::Generate().ToString()}, {"components", {{"DirectionalLight", extraLight}}}});
+		Reject([&] { Aster::SceneSerializer::Deserialize(invalidLight.dump()); });
 		source.AddComponent<Aster::EnvironmentComponent>(camera, "Environments/Other.hdr", 1.0f, 0.0f);
 		Reject([&] { Aster::SceneSerializer::Serialize(source); });
 		source.RemoveComponent<Aster::EnvironmentComponent>(camera);

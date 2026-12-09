@@ -142,6 +142,9 @@ int main(int argc, char** argv)
 		std::string environmentDraftEntity, environmentDraftSource;
 		std::array<char, 4097> environmentDraft{};
 		float environmentIntensity = 1, environmentRotation = 0;
+		std::string lightDraftEntity, lightDraftSource;
+		std::array<float, 3> lightColor{1, 1, 1};
+		float lightIntensity = 3;
 		std::string status = "Ready";
 		unsigned frame = 0;
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
@@ -401,6 +404,31 @@ int main(int argc, char** argv)
 													{"rotation", environmentRotation}}}}}));
 				if (components.contains("Environment") && ImGui::Button("Remove environment"))
 					apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/Environment"}}}));
+				const auto lightSource =
+					components.contains("DirectionalLight") ? components["DirectionalLight"].dump() : "";
+				if (lightDraftEntity != selection || lightDraftSource != lightSource)
+				{
+					lightColor = {1, 1, 1};
+					lightIntensity = 3;
+					if (components.contains("DirectionalLight"))
+					{
+						lightColor = components["DirectionalLight"]["color"].get<std::array<float, 3>>();
+						lightIntensity = components["DirectionalLight"]["intensity"].get<float>();
+					}
+					lightDraftEntity = selection;
+					lightDraftSource = lightSource;
+				}
+				ImGui::SeparatorText("Directional light");
+				ImGui::InputFloat3("Light color (linear)", lightColor.data());
+				ImGui::InputFloat("Light intensity", &lightIntensity);
+				ImGui::TextUnformatted("Entity rotation aims local -Z along light travel.");
+				if (ImGui::Button("Set directional light"))
+					apply(nlohmann::json::array({{{"op", "add"},
+												  {"path", prefix + "/components/DirectionalLight"},
+												  {"value", {{"color", lightColor}, {"intensity", lightIntensity}}}}}));
+				if (components.contains("DirectionalLight") && ImGui::Button("Remove directional light"))
+					apply(
+						nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/DirectionalLight"}}}));
 				if (ImGui::Button("Delete entity"))
 				{
 					apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix}}}));

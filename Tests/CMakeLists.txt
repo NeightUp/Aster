@@ -60,6 +60,12 @@ set_target_properties(AsterEnvironmentPrefilterTests PROPERTIES CXX_EXTENSIONS O
 add_test(NAME Assets.EnvironmentPrefilter COMMAND AsterEnvironmentPrefilterTests)
 set_tests_properties(Assets.EnvironmentPrefilter PROPERTIES TIMEOUT 30)
 
+add_executable(AsterLightingTests LightingTests.cpp)
+target_link_libraries(AsterLightingTests PRIVATE Aster::Aster AsterBuildOptions)
+set_target_properties(AsterLightingTests PROPERTIES CXX_EXTENSIONS OFF)
+add_test(NAME Scene.DirectionalLighting COMMAND AsterLightingTests)
+set_tests_properties(Scene.DirectionalLighting PROPERTIES TIMEOUT 30)
+
 add_executable(AsterEnvironmentTests EnvironmentTests.cpp)
 target_link_libraries(AsterEnvironmentTests PRIVATE Aster::Aster AsterBuildOptions)
 set_target_properties(AsterEnvironmentTests PROPERTIES CXX_EXTENSIONS OFF)

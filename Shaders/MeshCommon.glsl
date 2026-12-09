@@ -2,8 +2,9 @@ layout(set = 0, binding = 0, std140) uniform FrameConstants
 {
     mat4 ViewProjection;
     vec4 CameraPosition;
-    vec4 LightDirection;
-    vec4 LightColor;
+    vec4 LightDirections[4];
+    vec4 LightRadiance[4];
+    vec4 LightCount;
     vec4 Environment; // enabled, intensity, sin(rotation), cos(rotation)
     vec4 Specular; // enabled, maximum prefilter LOD
     vec4 Diffuse[9]; // irradiance/pi SH coefficients

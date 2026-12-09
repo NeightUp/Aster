@@ -88,7 +88,8 @@ def main():
             {"op": "replace", "path": "/entities/0/components/Tag/name", "value": "Agent authored"},
             {"op": "replace", "path": "/entities/0/components/Transform/position", "value": [1, 0, 0]},
             {"op": "replace", "path": "/entities/0/components/Environment/intensity", "value": 2},
-            {"op": "replace", "path": "/entities/0/components/Environment/rotation", "value": 0.5}]}
+            {"op": "replace", "path": "/entities/0/components/Environment/rotation", "value": 0.5},
+            {"op": "add", "path": "/entities/0/components/DirectionalLight", "value": {"color": [1, 0.5, 0.25], "intensity": 4}}]}
         call("scene.apply", {"expectedRevision": initial_revision, "commands": commands})
         call("scene.apply", {"expectedRevision": initial_revision, "commands": commands}, "stale_revision")
         call("editor.close", {"expectedRevision": revision()}, "unsaved_changes")
@@ -98,6 +99,8 @@ def main():
             raise RuntimeError("Agent undo failed")
         if call("scene.get")["scene"]["entities"][0]["components"]["Environment"]["intensity"] != 0.5:
             raise RuntimeError("Agent environment undo failed")
+        if "DirectionalLight" in call("scene.get")["scene"]["entities"][0]["components"]:
+            raise RuntimeError("Agent light undo failed")
         call("scene.redo", {"expectedRevision": revision()})
         call("viewport.frame", {"expectedRevision": revision()})
         call("assets.reload", {"expectedRevision": revision()})
@@ -107,6 +110,8 @@ def main():
             raise RuntimeError("Agent scene save failed")
         if saved["entities"][0]["components"]["Environment"] != {"asset": "Studio.hdr", "intensity": 2, "rotation": 0.5}:
             raise RuntimeError("Agent environment save failed")
+        if saved["entities"][0]["components"]["DirectionalLight"] != {"color": [1, 0.5, 0.25], "intensity": 4}:
+            raise RuntimeError("Agent light save failed")
         call("editor.close", {"expectedRevision": revision()})
         if process.wait(timeout=10) != 0:
             raise RuntimeError("Editor exited with an error")

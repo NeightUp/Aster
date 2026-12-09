@@ -2,6 +2,7 @@
 #include "Aster/Renderer/SceneRenderer.h"
 #include "Aster/Renderer/VulkanContext.h"
 #include "Aster/Scene/CameraComponent.h"
+#include "Aster/Scene/DirectionalLightComponent.h"
 #include "Aster/Scene/EnvironmentComponent.h"
 #include "Aster/Scene/MeshRendererComponent.h"
 #include "Aster/Scene/TransformComponent.h"
@@ -127,6 +128,29 @@ int main(int argc, char** argv)
 		Check(renderer.Update(scene, fixtureRoot));
 		auto [switched, switchedDepth] = render();
 		Check(glm::length(switched - lit) < 0.005f && switchedDepth == meshDepth);
+		settings.Intensity = 0;
+		auto key = scene.CreateEntity("Red key");
+		auto& keyLight = scene.AddComponent<Aster::DirectionalLightComponent>(key, glm::vec3(1, 0, 0), 2.0f);
+		auto& keyTransform = scene.AddComponent<Aster::TransformComponent>(key);
+		renderer.Update(scene, fixtureRoot);
+		auto [red, redDepth] = render();
+		Check(red.r > 0.01f && red.g == 0 && red.b == 0 && redDepth == meshDepth);
+		keyLight.Intensity = 4;
+		renderer.Update(scene, fixtureRoot);
+		auto [brighter, brighterDepth] = render();
+		Check(glm::length(brighter - red * 2.0f) < 0.005f && brighterDepth == meshDepth);
+		keyTransform.Rotation = glm::angleAxis(glm::radians(180.0f), glm::vec3(0, 1, 0));
+		renderer.Update(scene, fixtureRoot);
+		auto [back, backDepth] = render();
+		Check(back == glm::vec3(0) && backDepth == meshDepth);
+		keyTransform.Rotation = {1, 0, 0, 0};
+		keyLight.Intensity = 2;
+		auto fill = scene.CreateEntity("Blue fill");
+		scene.AddComponent<Aster::DirectionalLightComponent>(fill, glm::vec3(0, 0, 1), 3.0f);
+		renderer.Update(scene, fixtureRoot);
+		auto [combined, combinedDepth] = render();
+		Check(std::abs(combined.r - red.r) < 0.005f && combined.g == 0 && combined.b > 0.01f &&
+			  combinedDepth == meshDepth);
 		Check(context.GetErrorCount() == 0);
 		std::cout << "Shared scene HDR, mesh/depth, environment edits, clear and reload checks passed\n";
 	}

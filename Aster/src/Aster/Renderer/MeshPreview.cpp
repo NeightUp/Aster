@@ -37,15 +37,15 @@ namespace Aster
 		{
 			glm::mat4 ViewProjection{1};
 			glm::vec4 CameraPosition{0, 0, 5, 1};
-			glm::vec4 LightDirection{0.35f, 0.75f, 1.0f, 0};
-			glm::vec4 LightColor{3, 3, 3, 0};
+			std::array<glm::vec4, MaxDirectionalLights> LightDirections{}, LightRadiance{};
+			glm::vec4 LightCount{0};
 			glm::vec4 Environment{0, 1, 0, 1};
 			glm::vec4 Specular{0};
 			std::array<glm::vec4, 9> Diffuse{};
 		};
 		static_assert(sizeof(DrawConstants) == 64);
 		static_assert(sizeof(MaterialConstants) == 224);
-		static_assert(sizeof(FrameConstants) == 288);
+		static_assert(sizeof(FrameConstants) == 400);
 		static_assert(std::is_standard_layout_v<MeshVertex>);
 	}
 
@@ -392,6 +392,30 @@ namespace Aster
 			throw std::runtime_error("Mesh upload did not complete");
 	}
 
+	void MeshPreview::SetDirectionalLights(std::span<const DirectionalLight> lights)
+	{
+		if (lights.size() > MaxDirectionalLights)
+			throw std::invalid_argument("At most four directional lights are supported");
+		std::array<glm::vec4, MaxDirectionalLights> directions{}, radiance{};
+		for (size_t index = 0; index < lights.size(); ++index)
+		{
+			const auto& light = lights[index];
+			for (int channel = 0; channel < 3; ++channel)
+				if (!std::isfinite(light.DirectionToLight[channel]) || !std::isfinite(light.Radiance[channel]) ||
+					light.Radiance[channel] < 0 || light.Radiance[channel] > 1000000)
+					throw std::invalid_argument("Directional light direction/radiance is invalid");
+			auto direction = glm::dvec3(light.DirectionToLight);
+			double length = glm::length(direction);
+			if (length == 0)
+				throw std::invalid_argument("Directional light direction must be nonzero");
+			directions[index] = glm::vec4(glm::vec3(direction / length), 0);
+			radiance[index] = glm::vec4(light.Radiance, 0);
+		}
+		m_LightDirections = directions;
+		m_LightRadiance = radiance;
+		m_LightCount = lights.size();
+	}
+
 	void MeshPreview::SetEnvironment(const EnvironmentMap* environment, float intensity, float rotation,
 									 const EnvironmentTextures* textures)
 	{
@@ -514,6 +538,9 @@ namespace Aster
 		for (int column = 0; column < 4; ++column)
 			frame.ViewProjection[column][1] *= -1;
 		frame.CameraPosition = glm::vec4(cameraPosition, 1);
+		frame.LightDirections = m_LightDirections;
+		frame.LightRadiance = m_LightRadiance;
+		frame.LightCount.x = static_cast<float>(m_LightCount);
 		frame.Environment = m_Environment;
 		frame.Specular = m_SpecularInfo;
 		frame.Diffuse = m_Diffuse;
