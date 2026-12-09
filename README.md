@@ -51,6 +51,9 @@ Open a renderable project with `--project Examples/Graphics.asterproject`; see
 `docs/Projects.md` for the manifest, save behavior and viewport controls. Select an
 entity in the hierarchy or viewport to use its translation gizmo; each drag is one
 undo step.
+Open `--project Examples/MaterialGallery.asterproject` to compare six metal and
+dielectric spheres at three roughness values under a bundled Poly Haven HDRI.
+See `Examples/Assets/README.md` for provenance and regeneration instructions.
 For live agent control, see `docs/LiveAgent.md` and `tools/EditorAgent.py`. The
 authenticated loopback endpoint is opt-in and uses the GUI's validated document
 operations and undo history.

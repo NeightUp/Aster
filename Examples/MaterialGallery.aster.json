@@ -1,0 +1,229 @@
+{
+  "format": "aster.scene",
+  "version": 1,
+  "entities": [
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000100",
+      "components": {
+        "Tag": {
+          "name": "Metal roughness 0.08"
+        },
+        "Transform": {
+          "position": [
+            -2.5,
+            1.25,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/MaterialGallery.glb",
+          "mesh": 0
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000101",
+      "components": {
+        "Tag": {
+          "name": "Metal roughness 0.35"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            1.25,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/MaterialGallery.glb",
+          "mesh": 1
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000102",
+      "components": {
+        "Tag": {
+          "name": "Metal roughness 0.85"
+        },
+        "Transform": {
+          "position": [
+            2.5,
+            1.25,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/MaterialGallery.glb",
+          "mesh": 2
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000103",
+      "components": {
+        "Tag": {
+          "name": "Dielectric roughness 0.08"
+        },
+        "Transform": {
+          "position": [
+            -2.5,
+            -1.25,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/MaterialGallery.glb",
+          "mesh": 3
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000104",
+      "components": {
+        "Tag": {
+          "name": "Dielectric roughness 0.35"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            -1.25,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/MaterialGallery.glb",
+          "mesh": 4
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000105",
+      "components": {
+        "Tag": {
+          "name": "Dielectric roughness 0.85"
+        },
+        "Transform": {
+          "position": [
+            2.5,
+            -1.25,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/MaterialGallery.glb",
+          "mesh": 5
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000106",
+      "components": {
+        "Tag": {
+          "name": "Floor"
+        },
+        "Transform": {
+          "position": [
+            0,
+            -2.3,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/MaterialGallery.glb",
+          "mesh": 6
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000200",
+      "components": {
+        "Tag": {
+          "name": "Poly Haven studio"
+        },
+        "Environment": {
+          "asset": "Assets/StudioSmall09_1k.hdr",
+          "intensity": 1,
+          "rotation": 0
+        }
+      }
+    }
+  ]
+}

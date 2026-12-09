@@ -1,0 +1,21 @@
+# Example asset provenance
+
+`Triangle.glb`, `Studio.hdr` and `MaterialGallery.glb` are Aster-authored fixtures.
+Regenerate them with `tools/GenerateAssetFixtures.py` and
+`tools/GenerateMaterialGallery.py`. The studio fixture is a constant HDR color;
+the gallery contains spheres and a floor with known PBR parameters.
+
+`StudioSmall09_1k.hdr` is **Studio Small 09** by **Sergej Majboroda**, from
+[Poly Haven](https://polyhaven.com/a/studio_small_09), provided under
+[CC0 1.0 Universal](https://polyhaven.com/license). The downloaded HDR is
+unchanged. It is included so the material gallery works without runtime network
+access. `tools/FetchExampleAssets.ps1` can restore the exact pinned file.
+
+- Source: https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_09_1k.hdr
+- Size: 1,615,248 bytes
+- SHA-256: `e7cfda5f4e98e623db12b8bfd0184e048488e4855d9c83e2751fb44a32e80c45`
+- Official metadata MD5: `d5d7eb9d26d341d6aa4d11c1a54fd97c`
+- Retrieved: 2026-12-08
+
+Retain this provenance with copied example projects. The third-party engine
+dependency notices are maintained separately in `third_party/`.

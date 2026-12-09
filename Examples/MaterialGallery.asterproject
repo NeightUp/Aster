@@ -1,0 +1,6 @@
+{
+  "format": "aster.project",
+  "version": 1,
+  "name": "Aster material gallery",
+  "startScene": "MaterialGallery.aster.json"
+}
