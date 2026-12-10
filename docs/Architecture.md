@@ -277,6 +277,12 @@ Undo removes the copy and redo restores its UUID; selection rebinds by UUID.
 Invalid sources, active gestures and combined-budget failures preserve document
 state. No asset files are copied or prefab links created.
 
+Hierarchy drawing uses a pure ImGui panel adapter without a GPU/platform backend.
+Uniform row clipping submits only visible entities, preserves offscreen UUID
+selection and respects gesture-disabled input. Names render literally, including
+ImGui hash markers, with UUID-scoped item identities. The adapter keeps no scene
+or snapshot references and reports submitted row counts for diagnostics/tests.
+
 ## Static asset import
 
 Pinned cgltf and stb_image adapters import static glTF/GLB triangle mesh data,

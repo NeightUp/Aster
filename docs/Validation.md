@@ -1,5 +1,30 @@
 # Validation record
 
+## Clipped hierarchy rows and literal names — 2026-12-10
+
+The Hierarchy now draws through a pure ImGui panel adapter, using uniform row
+clipping instead of processing the complete entity list each frame. It reads
+the owned visible-scene snapshot, retains no references and selects by UUID.
+Names use literal text with UUID-scoped selectable IDs, so ##/### markers do not
+hide portions of names or merge their interaction identities. Disabled input
+preserves selection; bounded root/count and frame/context checks work in Release.
+
+Initial Windows Debug CPU-only ImGui checks passed with 10,000 entities and a
+320-by-200 list window. Top, middle and bottom draws each submitted fewer than
+30 rows, with bounded draw geometry. Tests selected repeated-name, untagged,
+middle and final entities; retained offscreen selection; verified disabled input
+and reselecting the same UUID; and checked hash-marker glyph geometry, empty
+lists, malformed/oversized inputs and missing/ended context rejection. Windows
+Debug/Release configure/build and all 93 tests passed in each preset; the
+graphics-disabled build passed all 71 tests. Native inspection opened a separate
+10,000-entity fixture, displayed both complete ##-prefixed names, selected distinct
+UUIDs for them and paged the Hierarchy while preserving offscreen Inspector
+selection. The editor closed cleanly and the scene SHA-256 was unchanged.
+Review covered row geometry/clipping, literal text/UUID identity, selection,
+disabled input, frame/root guards and the platform-free panel boundary. C++
+formatting and git diff --check passed. Hosted checks for this increment remain
+pending; local Windows checks do not establish other physical GPU support.
+
 ## Cached authoring and visible-scene snapshots — 2026-12-10
 
 The shared document now prepares canonical text before publishing each scene
@@ -24,8 +49,9 @@ source destruction. Final Windows Debug/Release configure/build and all 92 tests
 passed in each preset; the graphics-disabled build passed all 70 tests. Review
 covered canonical scene/text publication, history exception ordering, key
 invalidation, borrowed/owned data lifetime, GUI refresh order and editor-only
-dependency propagation. C++ formatting and git diff --check passed. Hosted
-Linux/macOS and sanitizer results for this increment remain pending.
+dependency propagation. C++ formatting and git diff --check passed. Nine hosted
+jobs passed for a1deb55, including both sanitizer jobs, Linux/Windows graphics and
+macOS Release. macOS Debug/graphics were still queued at this observation.
 
 ## Entity duplication and bounded JSON parsing — 2026-12-10
 
@@ -60,9 +86,9 @@ Windows Debug/Release configure/build and all 91 tests passed in each preset;
 the graphics-disabled build passed all 69 tests. Review covered complete copies,
 UUID/handle ownership, history publication, busy guards, shared parsing errors,
 decoded key/depth validation and runtime/editor boundaries. C++ formatting,
-Python syntax and git diff --check passed. Eight hosted jobs passed for ab5d95e,
-including both sanitizer jobs and macOS Debug. Linux graphics and macOS
-Release/graphics were still running/queued at this observation.
+Python syntax and git diff --check passed. Ten hosted jobs passed for ab5d95e,
+including both sanitizer jobs, Linux/Windows graphics and macOS Debug/Release.
+macOS graphics was cancelled before execution; its requested retry is queued.
 
 ## Live-agent viewport navigation — 2026-12-10
 

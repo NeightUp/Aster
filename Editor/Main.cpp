@@ -11,6 +11,7 @@
 #include "Aster/Editor/ExportJob.h"
 #include "Aster/Editor/ExportPreview.h"
 #include "Aster/Editor/GuiRenderer.h"
+#include "Aster/Editor/HierarchyPanel.h"
 #include "Aster/Editor/PlaySession.h"
 #include "Aster/Editor/ProjectDocument.h"
 #include "Aster/Editor/SceneDocument.h"
@@ -623,19 +624,12 @@ int main(int argc, char** argv)
 				}
 			}
 			ImGui::End();
-			const auto& snapshot = visibleSnapshot.Refresh(document, play).Document;
+			const auto& display = visibleSnapshot.Refresh(document, play);
+			const auto& snapshot = display.Document;
 			place(0, 0.25f, 0.25f, 0.55f);
 			ImGui::Begin("Hierarchy");
 			ImGui::BeginDisabled(document.IsTransactionActive());
-			for (const auto& entity : snapshot["entities"])
-			{
-				const auto id = entity["id"].get<std::string>();
-				const auto& components = entity["components"];
-				std::string name =
-					components.contains("Tag") ? components["Tag"]["name"].get<std::string>() : "Untagged";
-				if (ImGui::Selectable((name + "##" + id).c_str(), selection == id))
-					selection = id;
-			}
+			Aster::DrawHierarchy(display, selection);
 			ImGui::EndDisabled();
 			ImGui::End();
 			place(0.7f, 0.25f, 0.3f, 0.55f);
