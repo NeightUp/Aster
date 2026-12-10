@@ -1,5 +1,23 @@
 # Validation record
 
+## Configured LaunchServices startup check — 2026-12-10
+
+The macOS exported-game smoke now also invokes the exact extracted application
+through [open](https://keith.github.io/xcode-man-pages/open.1.html), using a new
+instance and waiting for termination. Separate bounded logs must contain the
+runtime's loader or game/script completion markers; open's return code alone
+does not report the game's exit status. The preceding direct launch still checks
+its actual exit code. A timeout/failure cleans up only runtimes whose argument
+list begins with the exact unique extraction executable path, using anchored
+[pkill matching](https://keith.github.io/xcode-man-pages/pkill.1.html); no global
+process-name kill or security-setting change is used. These runner-created
+archives carry no download quarantine, so this does not establish Gatekeeper or
+publisher signing/notarization behavior. Windows Debug/Release export rechecks
+passed for both real games; these do not execute the macOS branch. Python syntax
+and git diff --check passed. Review covered exact application targeting, new-instance
+launching, separate completion/exit-status checks, bounded log reads, timeout
+cleanup scope and literal extended-regex quoting. Native results await the next push.
+
 ## Editor and agent bundle export options — 2026-12-10
 
 The shared export job accepts optional owned bundle identifier/version values,

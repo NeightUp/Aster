@@ -269,7 +269,11 @@ paths/file types, without parsing/signing the plist. The macOS loader/game check
 invoke the executable from the actual exported
 application under a Unicode extraction path and an unrelated working directory.
 Portable flat-host checks also assemble a development application-layout fixture.
-These direct launches do not establish Finder, Gatekeeper or signing behavior.
+On macOS the configured fixture additionally uses LaunchServices open with a new
+instance, waits and checks separate bounded completion logs. Direct launch retains
+its exit-code check because open does not propagate the application's exit status.
+The LaunchServices addition awaits hosted validation. These runner-created files
+have no download quarantine; Gatekeeper and publisher signing remain unverified.
 
 Extract the archive and launch AsterRuntime(.exe), or the macOS application
 executable at AsterGame.app/Contents/MacOS/AsterRuntime for command-line checks.

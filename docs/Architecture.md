@@ -458,7 +458,8 @@ macOS export dialog and revision-checked live export.start;
 old SDKs retain flat version-1 exports. Verification checks layout, bounded plist
 metadata and SDK-bound executable/library hashes. Portable opaque archive tests
 are separate from the configured actual macOS exported loader/game checks;
-native results are recorded only after observation. Finder/quarantine behavior,
+native results are recorded only after observation. A further LaunchServices
+open/log check is configured, with its native result pending. Download quarantine,
 signing and notarization remain distribution work.
 
 | Requirement | Delivered implementation | Validation / remaining limit |

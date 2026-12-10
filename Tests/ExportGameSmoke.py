@@ -82,6 +82,38 @@ def main():
         raise RuntimeError("Packaged startup did not run the game: " + result.stdout + result.stderr)
     if sys.platform == "darwin" and manifest["version"] != 2:
         raise RuntimeError("Installed macOS SDK did not export an application bundle")
+    if sys.platform == "darwin":
+        # Launch the exact extracted application through LaunchServices as well.
+        # open's exit code is not the game's exit code: require its own completion
+        # markers from separate logs, in addition to the direct launch above.
+        stdout_log, stderr_log = root / "application.stdout", root / "application.stderr"
+        stdout_log.touch(exist_ok=False)
+        stderr_log.touch(exist_ok=False)
+        application = executable.parents[2]
+        try:
+            run(["/usr/bin/open", "-W", "-n", "--stdout", str(stdout_log), "--stderr", str(stderr_log),
+                 "-a", str(application), "--args", *command[1:]],
+                cwd=unrelated, env=environment, timeout=45)
+        finally:
+            # open is a launcher, not the application parent. A timeout must also
+            # terminate the owned game; anchor its unique extraction path so no
+            # other runtime instance or user application can match this cleanup.
+            # Escape extended-regex metacharacters, leaving spaces literal.
+            pattern = "^" + "".join("\\" + c if c in r"\.^$|?*+()[]{}" else c for c in str(executable)) + "( |$)"
+            cleanup = subprocess.run(["/usr/bin/pkill", "-KILL", "-f", pattern],
+                                     capture_output=True, env=environment, timeout=10)
+            if cleanup.returncode not in (0, 1):
+                raise RuntimeError("Application cleanup failed: " + cleanup.stderr.decode("utf-8", errors="replace"))
+        def read_log(path):
+            with path.open("rb") as stream:
+                data = stream.read(4 * 1024 * 1024 + 1)
+            if len(data) > 4 * 1024 * 1024:
+                raise RuntimeError("Application launch log exceeds limit")
+            return data.decode("utf-8", errors="replace")
+        launched_stdout, launched_stderr = read_log(stdout_log), read_log(stderr_log)
+        marker = "Vulkan loader version " if args.loader_only else "Presented 8 frames"
+        if marker not in launched_stdout or "Aster: " in launched_stderr or (not args.loader_only and "Updated 1 script instances" not in launched_stdout):
+            raise RuntimeError("LaunchServices startup did not complete: " + launched_stdout + launched_stderr)
     if not args.container_image and manifest["version"] == 1:
         # Exercise the native layout adapter on flat-package hosts as well.
         # All hosts exercise resource bootstrap; macOS also loads Frameworks.
