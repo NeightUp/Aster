@@ -263,6 +263,15 @@ A read-only export planner validates explicit file manifests and scene assets th
 model. The GUI preflight dialog and live export.plan command expose that same
 validation with file lists and byte totals, preserving authoring state. Preview
 results are not filesystem snapshots; GUI archive creation remains pending.
+An editor-only tool-process adapter provides explicit argv, bounded combined
+output, cancellation/deadlines and owned child/job cleanup for packaging workers.
+It invokes no shell and requires an absolute executable path. It is not an agent
+command or a sandbox; process environment/CWD are inherited. Windows uses a
+creation-time job and handle list (Windows 10+); Unix uses spawn actions, a new
+process group, unreaped child identity and descriptor cleanup. GUI job wiring
+remains pending. See the [Windows process attributes](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute),
+[spawn](https://man7.org/linux/man-pages/man3/posix_spawn.3.html) and
+[wait](https://man7.org/linux/man-pages/man2/waitid.2.html) contracts.
 CLI ZIP export copies only listed files, revalidates staged assets, binds
 SDK/binary hashes and writes a checked integrity manifest. Packaged startup finds
 adjacent metadata/content without scene arguments or working-directory coupling.

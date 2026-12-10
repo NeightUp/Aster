@@ -1,5 +1,29 @@
 # Validation record
 
+## Bounded editor tool processes — 2026-12-09
+
+An editor-only process adapter now launches an absolute executable with owned
+arguments, without shell parsing or PATH search. It captures/drains combined
+stdout/stderr while retaining at most 64 KiB, supports stop tokens and deadlines,
+and cleans up the direct child and its process group/job. Windows uses an explicit
+inherited-handle list and creation-time kill-on-close job. The pinned MinGW headers
+provide the job-list enum but omit its convenience macro; the adapter uses the
+SDK's attribute-value expression. Unix uses spawn actions and an unreaped child
+identity through group cleanup, with unrelated descriptors closed at spawn.
+
+Windows Debug and Release configure/build and all 75 tests passed. New behavioral
+checks exercise empty/quoted/backslash/Unicode/metacharacter arguments, a 512 KiB
+output stream, nonzero exit, timeout, active/pre-start cancellation, invalid
+arguments/executables and termination of a descendant before it can write a marker.
+The Unix-only inherited-descriptor test and Unix implementation await CI.
+Full diff review, formatting and whitespace checks passed. Review covered handle
+and descriptor ownership, failed-spawn cleanup, PID reuse, pipe draining and
+argument bounds. This trusted-tool adapter is not a sandbox or agent execution
+endpoint; environment/CWD are inherited. GUI export job wiring remains pending.
+
+The Unicode font increment (01ed35c) completed the full CI workflow successfully,
+including Linux/macOS graphics, font integrity, sanitizers and clean Linux export.
+
 ## Editor and agent export preflight — 2026-12-09
 
 The editor dialog and authenticated export.plan command now expose the shared

@@ -102,6 +102,7 @@ set_target_properties(AsterSceneCheck PROPERTIES CXX_EXTENSIONS OFF)
 
 add_library(AsterEditorCore STATIC Editor/src/Aster/Editor/SceneDocument.cpp Editor/src/Aster/Editor/ProjectDocument.cpp Editor/src/Aster/Editor/ProjectCreation.cpp Editor/src/Aster/Editor/ScenePicking.cpp Editor/src/Aster/Editor/AgentController.cpp Editor/src/Aster/Editor/PlaySession.cpp Editor/src/Aster/Editor/ExportPlan.cpp)
 target_include_directories(AsterEditorCore PUBLIC Editor/src)
+target_sources(AsterEditorCore PRIVATE Editor/src/Aster/Editor/ToolProcess.cpp)
 target_link_libraries(AsterEditorCore PUBLIC Aster::Aster PRIVATE AsterBuildOptions nlohmann_json::nlohmann_json)
 set_target_properties(AsterEditorCore PROPERTIES CXX_EXTENSIONS OFF)
 add_executable(AsterSceneTool tools/SceneTool.cpp)
