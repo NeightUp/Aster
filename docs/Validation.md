@@ -1,5 +1,39 @@
 # Validation record
 
+## Persistent layout and visible docking recovery — 2026-12-09
+
+The user confirmed physical panel dragging worked, then reported that docking
+Hierarchy and Inspector hid both panels, including after restart. Inspection
+reproduced the saved dock tree underneath the full-width floating Scene controls.
+The dockspace now occupies only the middle workspace, with fixed Scene and
+Diagnostics bars. Keeping the old dockspace identity migrates existing trees.
+Desktop inspection using the original preferences showed both recovered panel
+headers. Reset workspace then restored visible Hierarchy, Viewport and Inspector
+tabs, and orderly shutdown saved that arrangement. It does not edit scene data.
+
+Versioned bounded preferences use native paths, explicit GUI-context ownership,
+atomic publication and external-edit detection. Invalid/conflicting preferences
+are preserved with a diagnostic. The docking parser rejects malformed IDs,
+parent cycles/order, incomplete splits, unsupported fields and coordinate bounds
+before passing a tree to ImGui. Tests cover save/reload, resized/reset workspace
+bounds, Unicode filenames, context misuse, external changes/deletion, malformed
+data/version/size limits, temporary cleanup and Unix symlink rejection. Smoke and
+live-agent runs bypass preferences. Runtime packages exclude EditorResources.
+
+An initial nested test-context helper used ImGui's restored current context
+instead of the context returned by CreateContext, causing heap corruption in
+the test. Explicit ownership fixed the helper; the roundtrip and context-misuse
+checks now pass. A test-only narrow filename conversion also failed for Chinese
+paths and was corrected to use PathToUTF8. Neither failure was treated as a pass.
+
+Windows Debug and Release configure/build and all 77 tests passed in each preset,
+including the GPU/editor/live-agent/export checks. Formatting and git diff --check
+passed. Full diff review covers persistence publication, context lifetime, pinned ImGui
+format validation, docking migration/reset, test isolation and runtime boundaries.
+Layout checks currently run in graphics builds without creating a window or GPU;
+the headless sanitizer preset does not yet include this preferences adapter.
+Cross-platform CI for this change remains pending.
+
 ## Background GUI and live-agent game export — 2026-12-09
 
 The export dialog and export.start/status/cancel commands share an editor-owned
@@ -32,7 +66,8 @@ Full diff review, formatting and whitespace checks passed. Review covered worker
 lifetime, owned cleanup, publication races, native paths, tool configuration,
 installer environment and runtime/editor isolation. A relink briefly collided
 with a still-running editor test; rebuilding after it exited succeeded. Final
-builds/tests were sequential. Cross-platform export-job CI remains pending;
+builds/tests were sequential. All ten cross-platform export-job CI jobs for
+1b4b7ed subsequently passed, including Linux/macOS graphics and Linux sanitizers;
 earlier preflight (24ad90d) and process-runner (d53a3c3) CI jobs all passed,
 including Unix descriptor/descendant checks and sanitizers. Synchronous preflight,
 development-tool availability, external file changes and abrupt-exit cleanup

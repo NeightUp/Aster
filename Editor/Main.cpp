@@ -4,6 +4,8 @@
 #include "Aster/Core/Path.h"
 #include "Aster/Editor/AgentController.h"
 #include "Aster/Editor/AgentServer.h"
+#include "Aster/Editor/EditorLayout.h"
+#include "Aster/Editor/EditorWorkspace.h"
 #include "Aster/Editor/ExportJob.h"
 #include "Aster/Editor/ExportPreview.h"
 #include "Aster/Editor/GuiRenderer.h"
@@ -49,7 +51,7 @@ namespace
 	class GuiSession
 	{
 	public:
-		explicit GuiSession(GLFWwindow* window)
+		GuiSession(GLFWwindow* window, bool rememberLayout)
 		{
 			IMGUI_CHECKVERSION();
 			ImGui::CreateContext();
@@ -77,6 +79,20 @@ namespace
 				if (!ImGui::GetIO().Fonts->AddFontFromMemoryTTF(m_FontData.data(), static_cast<int>(m_FontData.size()),
 																13.0f, &configuration))
 					throw std::runtime_error("Cannot load the bundled editor font");
+				if (rememberLayout)
+				{
+					try
+					{
+						auto layout = std::make_unique<Aster::EditorLayout>(Aster::GetExecutablePath().parent_path() /
+																			"EditorResources/EditorLayout.json");
+						layout->Load();
+						m_Layout = std::move(layout);
+					}
+					catch (const std::exception& error)
+					{
+						m_LayoutError = error.what();
+					}
+				}
 				if (!ImGui_ImplGlfw_InitForVulkan(window, true))
 					throw std::runtime_error("Editor platform initialization failed");
 			}
@@ -88,15 +104,45 @@ namespace
 		}
 		~GuiSession()
 		{
+			try
+			{
+				SaveLayout(true);
+				if (!m_LayoutError.empty())
+					std::cerr << "Layout preferences: " << m_LayoutError << '\n';
+			}
+			catch (...)
+			{
+			}
 			ImGui_ImplGlfw_Shutdown();
 			ImGui::DestroyContext();
 		}
 		GuiSession(const GuiSession&) = delete;
 		GuiSession& operator=(const GuiSession&) = delete;
+		void SaveLayout(bool force = false)
+		{
+			if (!m_Layout || (!force && !ImGui::GetIO().WantSaveIniSettings))
+				return;
+			try
+			{
+				m_Layout->Save();
+			}
+			catch (const std::exception& error)
+			{
+				m_LayoutError = error.what();
+				m_Layout.reset(); // Preserve conflicting/invalid preferences until restart.
+				ImGui::GetIO().WantSaveIniSettings = false;
+			}
+		}
+		const std::string& GetLayoutError() const
+		{
+			return m_LayoutError;
+		}
 
 	private:
 		// ImGui's dynamic glyph baking borrows these bytes until context shutdown.
 		std::vector<unsigned char> m_FontData;
+		std::unique_ptr<Aster::EditorLayout> m_Layout;
+		std::string m_LayoutError;
 	};
 }
 
@@ -107,6 +153,7 @@ int main(int argc, char** argv)
 		const auto arguments = Aster::GetApplicationArguments(argc, argv);
 		bool smoke = false, validation = false;
 		bool enableAgent = false;
+		bool rememberLayout = true;
 		uint16_t agentPort = 0;
 		std::string projectPath;
 		for (size_t index = 1; index < arguments.size(); ++index)
@@ -114,6 +161,8 @@ int main(int argc, char** argv)
 			std::string_view argument(arguments[index]);
 			if (argument == "--smoke")
 				smoke = true;
+			else if (argument == "--no-layout")
+				rememberLayout = false;
 			else if (argument == "--require-validation")
 				validation = true;
 			else if (argument == "--project" && index + 1 < arguments.size())
@@ -129,15 +178,15 @@ int main(int argc, char** argv)
 				enableAgent = true;
 			}
 			else
-				throw std::invalid_argument(
-					"Usage: AsterEditor [--smoke] [--require-validation] [--project manifest] [--agent-port port]");
+				throw std::invalid_argument("Usage: AsterEditor [--smoke] [--no-layout] [--require-validation] "
+											"[--project manifest] [--agent-port port]");
 		}
 		Aster::ProjectDocument project;
 		if (!projectPath.empty())
 			project.Open(Aster::PathFromUTF8(projectPath));
 		Aster::Window window({1280, 800, "Aster Editor"});
 		Aster::VulkanContext graphics(&window, {validation});
-		GuiSession session(window.GetNativeHandle());
+		GuiSession session(window.GetNativeHandle(), rememberLayout && !smoke);
 		Aster::GuiRenderer renderer(graphics.GetRHIDevice());
 		Aster::SceneViewport sceneViewport(graphics.GetRHIDevice(), renderer);
 		Aster::TransformGizmo gizmo;
@@ -245,6 +294,7 @@ int main(int argc, char** argv)
 		Aster::AudioSourceComponent audioDraft;
 		std::string audioDraftEntity, audioDraftSource;
 		std::string status = "Ready";
+		bool resetWorkspace = false;
 		std::string cameraDraftEntity, cameraDraftSource;
 		Aster::CameraComponent cameraDraft;
 		unsigned frame = 0;
@@ -328,18 +378,21 @@ int main(int argc, char** argv)
 					ImGui::CloseCurrentPopup();
 				ImGui::EndPopup();
 			}
-			ImGui::DockSpaceOverViewport();
+			Aster::DrawEditorWorkspace(resetWorkspace);
+			resetWorkspace = false;
 			const auto* viewport = ImGui::GetMainViewport();
-			auto place = [&](float x, float y, float width, float height)
+			auto place = [&](float x, float y, float width, float height, bool fixed = false)
 			{
 				ImGui::SetNextWindowPos(
 					{viewport->WorkPos.x + x * viewport->WorkSize.x, viewport->WorkPos.y + y * viewport->WorkSize.y},
-					ImGuiCond_FirstUseEver);
+					fixed ? ImGuiCond_Always : ImGuiCond_FirstUseEver);
 				ImGui::SetNextWindowSize({width * viewport->WorkSize.x, height * viewport->WorkSize.y},
-										 ImGuiCond_FirstUseEver);
+										 fixed ? ImGuiCond_Always : ImGuiCond_FirstUseEver);
 			};
-			place(0, 0, 1, 0.25f);
-			ImGui::Begin("Scene");
+			constexpr auto barFlags = ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings |
+									  ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
+			place(0, 0, 1, 0.25f, true);
+			ImGui::Begin("Scene", nullptr, barFlags);
 			for (const char* action : {"start", "pause", "resume", "step", "stop"})
 			{
 				const auto state = play.GetState();
@@ -498,6 +551,11 @@ int main(int argc, char** argv)
 			ImGui::Text("Entities: %zu", document.GetScene().GetEntities().size());
 			if (ImGui::Button("Add entity"))
 				addEntity();
+			ImGui::EndDisabled();
+			ImGui::SameLine();
+			ImGui::BeginDisabled(document.IsTransactionActive());
+			if (ImGui::Button("Reset workspace"))
+				resetWorkspace = true;
 			ImGui::EndDisabled();
 			ImGui::End();
 			auto snapshot = nlohmann::json::parse(play.GetScene() ? Aster::SceneSerializer::Serialize(*play.GetScene())
@@ -1004,12 +1062,14 @@ int main(int argc, char** argv)
 				}
 			}
 			ImGui::End();
-			place(0, 0.8f, 1, 0.2f);
-			ImGui::Begin("Diagnostics");
+			place(0, 0.8f, 1, 0.2f, true);
+			ImGui::Begin("Diagnostics", nullptr, barFlags);
 			ImGui::TextUnformatted(graphics.GetDeviceName().c_str());
 			if (agentServer)
 				ImGui::Text("Local agent port: %u", static_cast<unsigned int>(agentServer->GetPort()));
 			ImGui::TextUnformatted(status.c_str());
+			if (!session.GetLayoutError().empty())
+				ImGui::TextWrapped("Layout preferences: %s", session.GetLayoutError().c_str());
 			ImGui::End();
 			gizmo.EndFrame(document);
 			auto verification = smoke && frame == 0 ? renderer.PrepareReadback(true) : Aster::GuiReadbackTest{};
@@ -1020,6 +1080,7 @@ int main(int argc, char** argv)
 								 sceneViewport.Draw(commands);
 								 renderer.Draw(commands, framebuffer, *ImGui::GetDrawData());
 							 });
+			session.SaveLayout();
 			++frame;
 			if (smoke)
 			{

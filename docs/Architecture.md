@@ -164,8 +164,18 @@ transforms; alpha-mask texel holes are not sampled. Queries are bounded to three
 million triangles, with world bounds used for rejection and nearest-first pruning.
 Camera projection authoring and adding/removing Tag/Transform components share
 the inspector's validated history model. Physics dependencies reject removing
-Transform while a body/collider remains. Persistent layouts and broader authoring remain
-pending; this is not the finished editor.
+Transform while a body/collider remains. Window positions and docking persist in
+an adjacent, versioned EditorResources/EditorLayout.json preference file, separate
+from projects/history and shipping content. Native paths, bounded data, atomic
+publication and external-edit checks preserve existing preferences on failures.
+Invalid preferences disable layout persistence with a diagnostic; --no-layout
+uses defaults without touching the file. Smoke tests automatically bypass it.
+The dockspace is bounded between fixed Scene/Diagnostics bars, preserving the
+old host identity when migrating saved layouts. Reset workspace restores the
+Hierarchy/Viewport/Inspector split without changing project history. CPU tests
+cover restored/resized/reset panel bounds; Windows desktop inspection confirmed
+previously hidden docked headers reappear and the reset restores all three tabs.
+Broader authoring polish remains; this is not the finished editor.
 `AsterEditor --smoke` exercises rendering, document history and window resize.
 Its pinned OFL-licensed Noto Sans CJK font remains editor data in adjacent
 EditorResources, excluded from runtime installs. The editor owns the font bytes
@@ -326,7 +336,7 @@ content. See `docs/EngineValidation.md` for coverage and its limits.
 | Requirement | Delivered implementation | Validation / remaining limit |
 | --- | --- | --- |
 | C++/CMake core and scene data | C++20 static Aster, opaque entities and eleven component codecs | Debug/Release behavior suites; headless sanitizer CI |
-| Standalone editor and AI control | Hierarchy/inspector, viewport/picking/gizmos, history/project creation, isolated play, background export and authenticated owner-thread commands | Windows hardware and Linux/macOS graphics checks; layout and broader authoring polish remains |
+| Standalone editor and AI control | Hierarchy/inspector, viewport/picking/gizmos, persistent layout, history/project creation, isolated play, background export and authenticated owner-thread commands | Windows hardware and Linux/macOS graphics checks; broader authoring polish remains |
 | Requested renderer | Static glTF PBR, HDR/display transform, HDRI diffuse/specular IBL, filtered shadows and SSAO | Pixel/readback checks on Windows, Mesa Vulkan and macOS MoltenVK; no skinning/animation or alpha blending |
 | Physics | Jolt bodies/colliders, fixed steps, authoring and Lua body/velocity/impulse/kinematic/ray control | Headless behavior and runtime checks; contacts/joints/shape queries are additional work |
 | Gameplay | Lua lifecycle, entities/components, creation/destruction, prefabs and input | Integrated game exercises all 63 registered names, including entity equality; dedicated error/ownership tests |

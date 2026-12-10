@@ -46,7 +46,7 @@ def main():
     environment["ASTER_AGENT_TOKEN"] = token
     environment["DESTDIR"] = str(root / "Forbidden-install-redirect")
     environment["CMAKE_INSTALL_MODE"] = "ABS_SYMLINK"
-    command = [str(args.executable.resolve()), "--agent-port", "0", "--project", str(manifest)]
+    command = [str(args.executable.resolve()), "--no-layout", "--agent-port", "0", "--project", str(manifest)]
     if args.require_validation:
         command.append("--require-validation")
     process = subprocess.Popen(command, env=environment, stdin=subprocess.DEVNULL,

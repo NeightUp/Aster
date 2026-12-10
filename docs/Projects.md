@@ -19,6 +19,25 @@ the Scene panel to create a project. Enter a new directory whose parent already
 exists and a display name. Existing directories/files are never overwritten.
 If the current scene is modified, save it or explicitly select the discard option.
 
+Window positions and docking are remembered per development editor build in
+adjacent `EditorResources/EditorLayout.json`. The bounded, versioned preference
+file is independent of projects, scene history and exported games. It is saved
+after layout changes and on orderly shutdown using native paths and atomic
+publication. External edits/deletion are detected before replacement; this is
+not a concurrent-writer lock or a power-loss durability guarantee. Invalid data
+or save errors show a diagnostic and leave scene editing available, without
+overwriting the rejected/conflicting file. Layouts are specific to the pinned
+ImGui version. Run `AsterEditor --no-layout` for default placement without reading
+or writing preferences. --smoke bypasses preferences automatically, and automated
+live-agent tests use --no-layout for isolation.
+The private docking format is checked against the pinned ImGui field order,
+identifiers and split-tree structure, with at most 256 nodes and 32 levels.
+Hierarchy, Viewport and Inspector dock between the fixed Scene and Diagnostics
+bars, keeping their tabs clear of those controls. Existing docking trees retain
+their identities when loaded into this bounded area. Click **Reset workspace**
+in Scene to restore all three panels to the default arrangement. This changes
+layout preferences only and does not modify the project or scene history.
+
 Creation writes Game.asterproject, Main.aster.json and Game.asterexport. The scene
 starts with a camera at (0,0,5); the export recipe starts empty and includes the
 start scene automatically. Add assets and secondary scenes to the recipe as the
@@ -102,4 +121,4 @@ respects depth, camera clipping, culling and mirrored transforms. Alpha-mask
 texel holes are not sampled. Picking rejects queries that exceed three million
 triangle tests rather than returning a partial result.
 
-Layout persistence, an asset browser and export UI remain pending.
+An asset browser and broader authoring polish remain pending.

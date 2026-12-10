@@ -74,8 +74,8 @@ jobs:
         run: cmake --build build/graphics --config Debug --parallel 2
       - name: Agent transport
         run: ctest --test-dir build/graphics -C Debug --output-on-failure -R "^Editor.AgentTransport$"
-      - name: Editor font integrity
-        run: ctest --test-dir build/graphics -C Debug --output-on-failure -R "^Editor.FontAsset$"
+      - name: Editor resources and layout
+        run: ctest --test-dir build/graphics -C Debug --output-on-failure -R "^Editor.(FontAsset|Layout)$"
       - name: Windows runtime dependencies and export
         if: runner.os == 'Windows'
         shell: pwsh
