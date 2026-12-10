@@ -1,4 +1,5 @@
 #include "Aster/Editor/AgentController.h"
+#include <algorithm>
 #include <fstream>
 #include <iostream>
 #include <nlohmann/json.hpp>
@@ -57,6 +58,9 @@ int main(int argc, char** argv)
 			return response;
 		};
 		auto revision = [&] { return call("editor.status")["result"]["revision"].get<std::string>(); };
+		const Json exportRecipe = {
+			{"format", "aster.export"}, {"version", 1}, {"assets", Json::array()}, {"scenes", Json::array()}};
+		Check(call("export.plan", {{"recipe", exportRecipe}})["error"]["code"] == "operation_failed");
 		Check(call("scene.get")["result"]["scene"]["entities"].empty());
 		const auto initialRevision = revision();
 		Check(call("project.open", {{"expectedRevision", initialRevision},
@@ -65,6 +69,20 @@ int main(int argc, char** argv)
 		Check(call("editor.status")["result"]["project"]["startScene"] == "Scene.json");
 		Check(project.GetProjectFile() == std::filesystem::canonical(root / "Game.asterproject"));
 		Check(loadedRevision != initialRevision);
+		const auto methods = call("editor.status")["result"]["methods"];
+		Check(std::find(methods.begin(), methods.end(), Json("export.plan")) != methods.end());
+		const auto preview = call("export.plan", {{"recipe", exportRecipe}});
+		Check(preview["ok"] == true && preview["result"]["files"] == Json::array({"Scene.json"}) &&
+			  preview["result"]["scenes"] == Json::array({"Scene.json"}) && preview["result"]["name"] == "Agent test" &&
+			  preview["result"]["revision"] == loadedRevision);
+		Check(preview["result"]["payloadBytes"] == std::filesystem::file_size(root / "Scene.json"));
+		Check(revision() == loadedRevision && !project.IsModified() && !project.GetDocument().CanUndo());
+		Check(call("export.plan")["error"]["code"] == "invalid_params");
+		Check(call("export.plan", {{"recipe", "invalid"}})["error"]["code"] == "invalid_params");
+		Check(call("export.plan", {{"recipe", Json::object()}})["error"]["code"] == "invalid_params");
+		auto missingAsset = exportRecipe;
+		missingAsset["assets"].push_back("Missing.bin");
+		Check(call("export.plan", {{"recipe", missingAsset}})["ok"] == false && revision() == loadedRevision);
 		Check(call("editor.select", {{"expectedRevision", loadedRevision}, {"entity", id.ToString()}})["ok"] == true &&
 			  selection == id.ToString());
 		Check(call("viewport.frame", {{"expectedRevision", loadedRevision}})["ok"] == true && frames == 1);
@@ -72,6 +90,7 @@ int main(int argc, char** argv)
 		Check(call("scene.apply", {{"expectedRevision", loadedRevision},
 								   {"commands", Rename("Changed")}})["result"]["changed"] == true);
 		const auto changedRevision = revision();
+		Check(call("export.plan", {{"recipe", exportRecipe}})["error"]["code"] == "unsaved_changes");
 		Check(changedRevision != loadedRevision);
 		const auto changedScene = project.GetDocument().Save();
 		Check(call("scene.apply", {{"expectedRevision", loadedRevision},
@@ -92,6 +111,7 @@ int main(int argc, char** argv)
 		project.GetDocument().BeginTransaction();
 		Check(call("editor.status")["result"]["busy"] == true);
 		Check(call("scene.get")["result"]["busy"] == true);
+		Check(call("export.plan", {{"recipe", exportRecipe}})["error"]["code"] == "busy");
 		Check(call("scene.apply", {{"expectedRevision", revision()}, {"commands", Rename("Busy")}})["error"]["code"] ==
 			  "busy");
 		project.GetDocument().CancelTransaction();

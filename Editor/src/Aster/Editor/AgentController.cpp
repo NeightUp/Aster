@@ -1,6 +1,7 @@
 #include "Aster/Editor/AgentController.h"
 #include "Aster/Core/JsonDocument.h"
 #include "Aster/Core/Path.h"
+#include "Aster/Editor/ExportPlan.h"
 #include <algorithm>
 
 namespace Aster
@@ -67,8 +68,9 @@ namespace Aster
 							   {"file", PathToUTF8(m_Project.GetProjectFile())},
 							   {"root", PathToUTF8(m_Project.GetRoot())},
 							   {"startScene", m_Project.GetScenePath()}};
-				Json methods = Json::array({"editor.status", "scene.get", "scene.apply", "scene.undo", "scene.redo",
-											"editor.select", "project.open", "project.create", "project.save"});
+				Json methods =
+					Json::array({"editor.status", "scene.get", "scene.apply", "scene.undo", "scene.redo",
+								 "editor.select", "project.open", "project.create", "project.save", "export.plan"});
 				if (m_Actions.FrameViewport)
 					methods.push_back("viewport.frame");
 				if (m_Actions.ReloadAssets)
@@ -176,6 +178,25 @@ namespace Aster
 					throw CommandError("unavailable", "Editor shutdown is unavailable");
 				m_Actions.CloseEditor();
 				result = {{"closing", true}};
+			}
+			else if (method == "export.plan")
+			{
+				Fields(parameters, {"recipe"});
+				if (!parameters["recipe"].is_object())
+					throw CommandError("invalid_params", "recipe must be an aster.export object");
+				if (busy())
+					throw CommandError("busy", "Stop play and finish GUI gestures before export planning");
+				if (m_Project.IsModified())
+					throw CommandError("unsaved_changes", "Save the scene before export planning");
+				const auto plan = BuildExportPlan(m_Project, parameters["recipe"].dump());
+				result = {{"format", "aster.export.plan"},
+						  {"version", 1},
+						  {"name", plan.Name},
+						  {"startScene", plan.StartScene},
+						  {"files", plan.Files},
+						  {"scenes", plan.Scenes},
+						  {"payloadBytes", plan.PayloadBytes},
+						  {"revision", document.GetRevision().ToString()}};
 			}
 			else if (method == "project.save")
 			{

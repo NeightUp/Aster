@@ -74,7 +74,9 @@ int main(int argc, char** argv)
 		{
 			Aster::ProjectDocument project;
 			project.Open(Aster::PathFromUTF8(arguments[2]));
-			const auto plan = Aster::BuildExportPlan(project, ReadDocument(Aster::PathFromUTF8(arguments[3])));
+			// CLI recipe paths retain their process-relative meaning.
+			const auto plan =
+				Aster::BuildExportPlanFromFile(project, std::filesystem::absolute(Aster::PathFromUTF8(arguments[3])));
 			std::cout << Json{{"format", "aster.export.plan"},	  {"version", 1},		 {"name", plan.Name},
 							  {"startScene", plan.StartScene},	  {"files", plan.Files}, {"scenes", plan.Scenes},
 							  {"payloadBytes", plan.PayloadBytes}}

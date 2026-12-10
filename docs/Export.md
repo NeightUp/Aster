@@ -1,5 +1,15 @@
 # Game export
 
+The editor's **Export preview** opens a saved-project preflight dialog. Its recipe
+path defaults to the project manifest's name with the `.asterexport` extension;
+relative paths start at the project root. **Validate package** lists the selected
+files, scene documents and total content bytes, or reports validation errors.
+Save scene edits and stop play before previewing. Changing the recipe input,
+project or document revision clears the cached result. External file changes
+require another validation. This preview writes no archive; ZIP creation remains
+available through the export tools below. Live agents use the same planner via
+`export.plan` with a recipe object.
+
 The `AsterRuntime` CMake install component creates a runtime-only installation:
 
 ```sh

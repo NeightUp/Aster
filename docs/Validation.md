@@ -1,5 +1,25 @@
 # Validation record
 
+## Editor and agent export preflight — 2026-12-09
+
+The editor dialog and authenticated export.plan command now expose the shared
+saved-project planner. A bounded recipe-file adapter is also used by the CLI;
+GUI relative paths start at the project root, while CLI paths retain their
+process-relative meaning. Tests cover missing/empty/malformed/oversized recipes,
+embedded NUL rejection, file lists/byte totals, capability discovery, unchanged
+document/revision/history and rejection of unsaved changes and active gestures.
+The real editor transport also checks successful planning and busy rejection
+during play. Planning does not execute Lua or create an audio device.
+
+Windows Debug and Release configure/build and all 74 tests passed. Computer-use
+validation previewed EngineValidation: eight files, two scene documents and
+1,801,144 content bytes. Editing the recipe cleared the cached list; validation
+of a missing recipe showed a recoverable error. The unchanged project closed
+without a save prompt. Full diff review, formatting and whitespace checks passed.
+Review covered editor/runtime separation, bounded reads and result invalidation.
+Preflight is a point-in-time read, not a filesystem snapshot or ZIP publication.
+GUI archive creation and this increment's cross-platform CI remain pending.
+
 ## Unicode editor font — 2026-12-09
 
 The editor now bundles unmodified Noto Sans CJK SC Regular 2.004, pinned by

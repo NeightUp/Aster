@@ -79,6 +79,7 @@ Revisions are document identities, not authentication secrets or saved scene dat
 | `project.open` | `path`; optional `discardChanges` | Open a validated project; clear selection |
 | `project.create` | `path` (new directory), `name`; optional `discardChanges` | Create/open a validated starter project; clear selection |
 | `project.save` | None | Save the active scene with external-edit detection |
+| `export.plan` | `recipe`: version-1 `aster.export` object; no revision required | Read-only validated file/scene lists, content byte count and current revision |
 | `viewport.frame` | None | Refresh assets and frame scene bounds |
 | `assets.reload` | None | Clear the asset cache for reimport |
 | `editor.close` | Optional `discardChanges` | Close after responding |
@@ -104,6 +105,14 @@ stop play before opening/saving projects, changing selection through the agent,
 reloading assets or closing the editor. Play controls also reject active gestures.
 Simulation changes never enter authoring history. See `docs/PlayMode.md` for
 offline audio, input routing and lifecycle limitations.
+
+`export.plan` shares the CLI/GUI export planner. It requires an open saved project,
+returns `unsaved_changes` for modified scenes and `busy` during play/GUI gestures.
+It validates asset files without running Lua or opening an audio device, and
+preserves selection, document revision and undo history. The result is a
+point-in-time preview, not an archive or a filesystem snapshot. Packaging still
+revalidates staged content; see `docs/Export.md`. Large projects can exceed the
+transport's execution deadline; a read-only preview can safely be retried.
 
 ## Bounds and timeout handling
 

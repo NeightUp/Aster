@@ -26,6 +26,22 @@ namespace Aster
 			return result;
 		}
 	}
+	ExportPlan BuildExportPlanFromFile(const ProjectDocument& project, const std::filesystem::path& recipe)
+	{
+		if (!project.IsOpen() || recipe.empty() ||
+			recipe.native().find('\0') != std::filesystem::path::string_type::npos)
+			throw std::invalid_argument("Export preview requires an open project and recipe path");
+		const auto path = recipe.is_absolute() ? recipe : project.GetRoot() / recipe;
+		const auto size = std::filesystem::file_size(path);
+		if (size > 1024 * 1024)
+			throw std::invalid_argument("Export recipe exceeds 1 MiB");
+		std::ifstream input(path, std::ios::binary);
+		std::string text(static_cast<size_t>(size), '\0');
+		if (!input || !input.read(text.data(), static_cast<std::streamsize>(size)) ||
+			input.peek() != std::char_traits<char>::eof())
+			throw std::runtime_error("Export recipe changed or could not be read");
+		return BuildExportPlan(project, text);
+	}
 	ExportPlan BuildExportPlan(const ProjectDocument& project, std::string_view recipe)
 	{
 		if (!project.IsOpen() || project.IsModified() || project.GetDocument().IsTransactionActive())

@@ -260,7 +260,10 @@ retained notices and static MinGW compiler runtimes.
 MSVC builds also select a consistent static CRT across engine/dependency targets;
 MSVC import inspection and packaging passed CI for `b684fb8`.
 A read-only export planner validates explicit file manifests and scene assets through the shared project
-model. CLI ZIP export copies only listed files, revalidates staged assets, binds
+model. The GUI preflight dialog and live export.plan command expose that same
+validation with file lists and byte totals, preserving authoring state. Preview
+results are not filesystem snapshots; GUI archive creation remains pending.
+CLI ZIP export copies only listed files, revalidates staged assets, binds
 SDK/binary hashes and writes a checked integrity manifest. Packaged startup finds
 adjacent metadata/content without scene arguments or working-directory coupling.
 macOS graphics builds fetch pinned MoltenVK into .tools, use the same adjacent

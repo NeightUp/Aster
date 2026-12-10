@@ -4,6 +4,7 @@
 #include "Aster/Core/Path.h"
 #include "Aster/Editor/AgentController.h"
 #include "Aster/Editor/AgentServer.h"
+#include "Aster/Editor/ExportPreview.h"
 #include "Aster/Editor/GuiRenderer.h"
 #include "Aster/Editor/PlaySession.h"
 #include "Aster/Editor/ProjectDocument.h"
@@ -139,6 +140,7 @@ int main(int argc, char** argv)
 		Aster::GuiRenderer renderer(graphics.GetRHIDevice());
 		Aster::SceneViewport sceneViewport(graphics.GetRHIDevice(), renderer);
 		Aster::TransformGizmo gizmo;
+		Aster::ExportPreview exportPreview;
 		std::string renderedSnapshot;
 		std::string viewportError;
 		std::filesystem::path renderedRoot;
@@ -462,6 +464,8 @@ int main(int argc, char** argv)
 				}
 			}
 			ImGui::EndDisabled();
+			ImGui::SameLine();
+			exportPreview.Draw(project);
 			ImGui::BeginDisabled(!document.CanUndo());
 			if (ImGui::Button("Undo"))
 				document.Undo();

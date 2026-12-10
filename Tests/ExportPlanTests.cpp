@@ -76,6 +76,20 @@ int main(int argc, char** argv)
 			  plan.Scenes.size() == 2 && plan.PayloadBytes > 1000);
 		Check(project.GetDocument().Save() == sceneBytes && project.GetDocument().GetRevision() == revision &&
 			  !project.IsModified() && !project.GetDocument().CanUndo());
+		Write(root / "Game.asterexport", recipe.dump());
+		const auto filePlan = Aster::BuildExportPlanFromFile(project, "Game.asterexport");
+		Check(filePlan.Files == plan.Files && filePlan.Scenes == plan.Scenes &&
+			  filePlan.PayloadBytes == plan.PayloadBytes);
+		Check(Aster::BuildExportPlanFromFile(project, root / "Game.asterexport").Files == plan.Files);
+		Reject([&] { Aster::BuildExportPlanFromFile(project, {}); });
+		Reject([&] { Aster::BuildExportPlanFromFile(project, std::string("Game.asterexport") + '\0' + "ignored"); });
+		Reject([&] { Aster::BuildExportPlanFromFile(project, "Missing.asterexport"); });
+		Write(root / "Invalid.asterexport", "{}");
+		Reject([&] { Aster::BuildExportPlanFromFile(project, "Invalid.asterexport"); });
+		Write(root / "Oversized.asterexport", std::string(1024 * 1024 + 1, ' '));
+		Reject([&] { Aster::BuildExportPlanFromFile(project, "Oversized.asterexport"); });
+		Check(project.GetDocument().Save() == sceneBytes && project.GetDocument().GetRevision() == revision &&
+			  !project.IsModified() && !project.GetDocument().CanUndo());
 		for (const char* text :
 			 {"{}", "[]",
 			  "{\"format\":\"aster.export\",\"format\":\"aster.export\",\"version\":1,\"assets\":[],\"scenes\":[]}"})
@@ -109,6 +123,7 @@ int main(int argc, char** argv)
 		Write(root / "Main.aster.json", sceneBytes);
 		project.GetDocument().BeginTransaction();
 		Reject([&] { Aster::BuildExportPlan(project, recipe.dump()); });
+		Reject([&] { Aster::BuildExportPlanFromFile(project, "Game.asterexport"); });
 		project.GetDocument().CancelTransaction();
 		Check(project.GetDocument().Apply(Json{
 			{"format", "aster.commands"},
@@ -120,6 +135,7 @@ int main(int argc, char** argv)
 		Check(project.GetDocument().Undo() && !project.IsModified());
 		Aster::ProjectDocument unopened;
 		Reject([&] { Aster::BuildExportPlan(unopened, recipe.dump()); });
+		Reject([&] { Aster::BuildExportPlanFromFile(unopened, root / "Game.asterexport"); });
 		Check(Aster::BuildExportPlan(project, recipe.dump()).Files == plan.Files);
 		std::filesystem::create_directory(root / "Scenes");
 		Write(root / "Scenes" / "Main.aster.json", sceneBytes);

@@ -83,6 +83,13 @@ def main():
         if Path(status["project"]["root"]).resolve() != root or "editor.close" not in status["methods"]:
             raise RuntimeError("Incomplete editor project/capability status")
         initial_revision = original["revision"]
+        export_recipe = {"format": "aster.export", "version": 1, "scenes": [],
+                         "assets": ["Triangle.glb", "Studio.hdr", "Tone.wav", "Behavior.lua"]}
+        export_preview = call("export.plan", {"recipe": export_recipe})
+        if (export_preview["revision"] != initial_revision or
+                set(export_preview["files"]) != {"Scene.json", *export_recipe["assets"]} or
+                call("scene.get") != original):
+            raise RuntimeError("Export preflight changed the document or omitted content")
         if original["scene"]["entities"][0]["id"] != entity_id:
             raise RuntimeError("Wrong editor scene")
         call("editor.select", {"expectedRevision": initial_revision, "entity": entity_id})
@@ -105,6 +112,7 @@ def main():
                 "exposure": 1, "shadows": False,
                 "ambientOcclusion": {"enabled": False, "radius": 1, "bias": 0.05, "strength": 2}}}]}
         call("scene.apply", {"expectedRevision": initial_revision, "commands": commands})
+        call("export.plan", {"recipe": export_recipe}, "unsaved_changes")
         call("scene.apply", {"expectedRevision": initial_revision, "commands": commands}, "stale_revision")
         call("editor.close", {"expectedRevision": revision()}, "unsaved_changes")
         call("scene.undo", {"expectedRevision": revision()})
@@ -166,6 +174,7 @@ def main():
             raise RuntimeError("Play did not start")
         call("scene.apply", {"expectedRevision": authored_revision, "commands": commands}, "busy")
         call("project.save", {"expectedRevision": authored_revision}, "busy")
+        call("export.plan", {"recipe": export_recipe}, "busy")
         call("editor.close", {"expectedRevision": authored_revision}, "busy")
         paused = control("pause")
         stepped = control("step")
