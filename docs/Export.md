@@ -118,7 +118,8 @@ The same hashes are checked again by archive verification.
 
 The default macOS deployment target is 12.0; an explicitly older target is
 rejected when bundling. ASTER_BUNDLE_MOLTENVK=OFF retains system-loader development
-behavior; macOS ZIP export requires the bundled library. Vulkan-Hpp/NVRHI and GLFW share the adjacent library provider, so
+behavior; macOS ZIP export requires the bundled library. Vulkan-Hpp/NVRHI and GLFW share the selected library provider (adjacent in a
+flat SDK, Frameworks in an application), so
 packaged startup does not depend on a system SDK or working directory.
 Retained dependency revisions/licenses are listed in third_party/README.md.
 
@@ -198,9 +199,37 @@ streaming. The SDK's binary hash must match the runtime being copied. Filesystem
 changes outside each copy interval are not a project-wide atomic snapshot.
 Keep source files stable during export.
 
-The archive contains AsterRuntime(.exe), Content, retained notices,
-AsterRuntimeInfo.json, AsterGame.json and AsterManifest.json. The manifest records
-file byte counts, SHA-256 hashes and executable permissions. Publication is atomic
+Windows/Linux archives and legacy macOS SDK exports use the flat version-1
+package: AsterRuntime(.exe), Content, retained notices, AsterRuntimeInfo.json,
+AsterGame.json and AsterManifest.json. New macOS SDKs advertise appBundleVersion 1
+and export version-2 application archives:
+
+```text
+AsterManifest.json
+AsterGame.app/Contents/
+  Info.plist
+  MacOS/AsterRuntime
+  Frameworks/libMoltenVK.dylib
+  Resources/
+    AsterGame.json
+    AsterRuntimeInfo.json
+    Content/...
+    notices/...
+```
+
+The outer manifest remains next to the application and records the full relative
+runtime path. The unsigned Info.plist follows Apple's [application bundle layout](https://developer.apple.com/library/archive/documentation/CoreFoundation/Conceptual/CFBundles/BundleTypes/BundleTypes.html).
+It carries the executable, Unicode display name, application type, high-resolution
+flag, identifier/version and the SDK's configured minimum macOS version when
+present. The default identifier is org.example.aster.game- followed by a stable
+24-character project-name hash, with version 1.0.0. For a release, supply your own
+identity/version through create --bundle-id com.example.MyGame --bundle-version
+1.2.3. Identifiers require dot-separated ASCII letters/digits/hyphens with an
+initial letter; versions use three numeric components (1-9999, 0-99, 0-99).
+Bundle options are rejected for SDKs without this capability. The editor uses
+the defaults. These options do not sign or notarize the game.
+
+The manifest records file byte counts, SHA-256 hashes and executable permissions. Publication is atomic
 without replacing an existing destination: Windows rename or same-filesystem
 POSIX hard-link publication. Filesystems without the needed operation report an
 error. Reserved staging is cleaned on success/failure. Archive entries are regular
@@ -211,8 +240,12 @@ Archive limits are 16384 entries, 1 GiB uncompressed data and a 4 MiB manifest;
 the asset plan's stricter limits still apply.
 
 Verify checks archive paths, recorded sizes/hashes/permissions and SDK/binary
-consistency. Game behavior, signing and native dependency installation require
-separate validation. Python and the editor are development tools and are not
+consistency. Version-2 verification also requires canonical XML plist data
+bounded to 64 KiB, checks its fields against game/SDK metadata, and rejects files
+outside the application roles. This intentionally excludes plist modifications and signing-specific files;
+a future signing workflow must define its own final-package verification.
+Hashes establish internal integrity, not publisher authenticity. Game behavior,
+signing and native dependency installation require separate validation. Python and the editor are development tools and are not
 included in or required by the exported game.
 Successful create/verify calls emit a version-1 aster.export.result JSON object
 on stdout; operation errors emit the same envelope with ok=false and an error
@@ -226,16 +259,20 @@ The runtime also recognizes a physical executable beneath
 sibling Resources/Frameworks directories: Resources holds AsterGame.json/Content,
 and the macOS provider requires libMoltenVK.dylib inside Frameworks. Missing or
 escaping bundle directories/libraries are rejected. The layout adapter checks
-paths/file types, without parsing/signing the plist. A macOS loader/game fixture
-is configured to exercise this route from an unrelated working directory.
-ZIP export still creates the flat format below; application-bundle archive
-assembly and signing are not delivered by this adapter alone.
+paths/file types, without parsing/signing the plist. The macOS loader/game checks
+invoke the executable from the actual exported
+application under a Unicode extraction path and an unrelated working directory.
+Portable flat-host checks also assemble a development application-layout fixture.
+These direct launches do not establish Finder, Gatekeeper or signing behavior.
 
-Extract the archive and launch AsterRuntime(.exe). AsterGame.json uses exactly
+Extract the archive and launch AsterRuntime(.exe), or the macOS application
+executable at AsterGame.app/Contents/MacOS/AsterRuntime for command-line checks.
+AsterGame.json uses exactly
 format `aster.game`, integer version 1, a nonempty name of at most 256 UTF-8
 bytes without control characters, and startScene. Metadata is bounded to 64 KiB.
 The executable locates itself through native Windows/Linux/macOS APIs, reads
-adjacent metadata and resolves the start scene inside adjacent Content. Asset
+metadata from its selected package root and resolves the start scene inside
+that root's Content directory. Asset
 paths remain relative to Content even when the scene is nested in a subfolder.
 Startup is independent of the process working directory. Package markers with
 missing/invalid startup metadata cause an error.

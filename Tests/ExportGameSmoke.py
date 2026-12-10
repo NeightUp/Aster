@@ -80,8 +80,10 @@ def main():
             raise RuntimeError("Packaged loader check did not complete: " + result.stdout + result.stderr)
     elif "Presented 8 frames" not in result.stdout or "Updated 1 script instances" not in result.stdout:
         raise RuntimeError("Packaged startup did not run the game: " + result.stdout + result.stderr)
-    if not args.container_image:
-        # Exercise the native layout adapter before bundle ZIP assembly is added.
+    if sys.platform == "darwin" and manifest["version"] != 2:
+        raise RuntimeError("Installed macOS SDK did not export an application bundle")
+    if not args.container_image and manifest["version"] == 1:
+        # Exercise the native layout adapter on flat-package hosts as well.
         # All hosts exercise resource bootstrap; macOS also loads Frameworks.
         # This is a local fixture, not a signed/LaunchServices distribution.
         contents = root / "Runtime-layout-\u00e9-\u4e2d\u6587.app" / "Contents"

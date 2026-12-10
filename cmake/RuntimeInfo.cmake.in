@@ -19,4 +19,10 @@ set(aster_runtime_info [==[
 }
 ]==])
 string(JSON aster_runtime_info SET "${aster_runtime_info}" runtimeSHA256 "\"${aster_runtime_hash}\"")
+if("@CMAKE_SYSTEM_NAME@" STREQUAL "Darwin")
+    string(JSON aster_runtime_info SET "${aster_runtime_info}" appBundleVersion 1)
+    if(NOT "@CMAKE_OSX_DEPLOYMENT_TARGET@" STREQUAL "")
+        string(JSON aster_runtime_info SET "${aster_runtime_info}" minimumMacOSVersion "\"@CMAKE_OSX_DEPLOYMENT_TARGET@\"")
+    endif()
+endif()
 file(WRITE "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/AsterRuntimeInfo.json" "${aster_runtime_info}\n")

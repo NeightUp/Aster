@@ -451,9 +451,14 @@ requires Info.plist and confines sibling Resources/Frameworks directories beneat
 Contents. Packaged startup reads game metadata/content from Resources, and the
 macOS Vulkan provider requires the confined Frameworks library rather than
 falling back to a system provider for a broken application. Flat SDK/package
-startup is preserved. Portable filesystem checks are separate from the configured
-macOS native loader/game fixture. ZIP bundle assembly, plist configuration and
-signing remain distribution work; the exporter still creates flat archives.
+startup is preserved. New macOS SDKs advertise appBundleVersion 1 and export
+version-2 ZIPs with MacOS/Resources/Frameworks roles and a canonical unsigned
+Info.plist. Identifiers/versions are configurable through the exporter CLI;
+old SDKs retain flat version-1 exports. Verification checks layout, bounded plist
+metadata and SDK-bound executable/library hashes. Portable opaque archive tests
+are separate from the configured actual macOS exported loader/game checks;
+native results are recorded only after observation. Finder/quarantine behavior,
+signing and notarization remain distribution work.
 
 | Requirement | Delivered implementation | Validation / remaining limit |
 | --- | --- | --- |

@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import os
+import plistlib
 from pathlib import Path, PurePosixPath
 import re
 import shutil
@@ -16,6 +17,7 @@ import zipfile
 
 MAX_BYTES = 1024 * 1024 * 1024
 MAX_FILES = 16384
+BUNDLE_CONTENTS = "AsterGame.app/Contents/"
 
 
 def path_key(name):
@@ -85,6 +87,12 @@ def runtime_metadata(data, runtime):
         raise ValueError("Game export requires static MinGW compiler runtimes")
     if info.get("toolchain") == "MSVC" and info.get("staticMSVCRuntime") is not True:
         raise ValueError("Game export requires static MSVC compiler runtimes")
+    if "appBundleVersion" in info and (type(info["appBundleVersion"]) is not int or info["appBundleVersion"] != 1 or info.get("platform") != "Darwin"):
+        raise ValueError("Unsupported runtime application layout")
+    if "minimumMacOSVersion" in info:
+        minimum = info["minimumMacOSVersion"]
+        if info.get("appBundleVersion") != 1 or not isinstance(minimum, str) or not re.fullmatch(r"[1-9][0-9]{0,2}(?:\.(?:0|[1-9][0-9]?)){0,2}", minimum) or int(minimum.split(".")[0]) < 12:
+            raise ValueError("Invalid minimum macOS version")
     libraries = info.get("nativeLibraries", [])
     if not isinstance(libraries, list) or len(libraries) > 32:
         raise ValueError("Invalid native library manifest")
@@ -99,6 +107,26 @@ def runtime_metadata(data, runtime):
     if info.get("platform") == "Darwin" and not any(library["path"] == "libMoltenVK.dylib" for library in libraries):
         raise ValueError("macOS game export requires the bundled MoltenVK runtime")
     return info
+
+
+def application_plist(info, name, runtime, bundle_id=None, bundle_version=None):
+    """Canonical unsigned bundle metadata; intentionally excludes signing fields."""
+    if bundle_id is None:
+        bundle_id = "org.example.aster.game-" + hashlib.sha256(name.encode("utf-8")).hexdigest()[:24]
+    if bundle_version is None:
+        bundle_version = "1.0.0"
+    if not isinstance(bundle_id, str) or len(bundle_id) > 255 or not re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*(?:\.[A-Za-z0-9][A-Za-z0-9-]*)+", bundle_id):
+        raise ValueError("Bundle identifier must use reverse-DNS ASCII letters, digits and hyphens")
+    if not isinstance(bundle_version, str) or not re.fullmatch(r"[1-9][0-9]{0,3}\.(?:0|[1-9][0-9]?)\.(?:0|[1-9][0-9]?)", bundle_version):
+        raise ValueError("Bundle version must have three numeric components: 1-9999.0-99.0-99")
+    result = {"CFBundleExecutable": runtime, "CFBundlePackageType": "APPL",
+              "CFBundleInfoDictionaryVersion": "6.0", "CFBundleName": name,
+              "CFBundleDisplayName": name, "CFBundleIdentifier": bundle_id,
+              "CFBundleVersion": bundle_version, "CFBundleShortVersionString": bundle_version,
+              "NSHighResolutionCapable": True}
+    if "minimumMacOSVersion" in info:
+        result["LSMinimumSystemVersion"] = info["minimumMacOSVersion"]
+    return plistlib.dumps(result, fmt=plistlib.FMT_XML, sort_keys=True)
 
 
 def verify_package(archive):
@@ -119,10 +147,15 @@ def verify_package(archive):
         if ((manifest_entry.external_attr >> 16) & 0o7777) != 0o644:
             raise ValueError("Invalid package manifest permissions")
         manifest = read_json(package.read(manifest_entry))
-        if not isinstance(manifest, dict) or set(manifest) != {"format", "version", "runtime", "files"} or manifest["format"] != "aster.package" or type(manifest["version"]) is not int or manifest["version"] != 1 or not isinstance(manifest["files"], list):
+        if not isinstance(manifest, dict) or set(manifest) != {"format", "version", "runtime", "files"} or manifest["format"] != "aster.package" or type(manifest["version"]) is not int or manifest["version"] not in (1, 2) or not isinstance(manifest["files"], list):
             raise ValueError("Invalid package manifest")
         runtime = manifest["runtime"]
-        relative_path(runtime)
+        runtime_path = relative_path(runtime)
+        application = manifest["version"] == 2
+        resources = BUNDLE_CONTENTS + "Resources/" if application else ""
+        frameworks = BUNDLE_CONTENTS + "Frameworks/" if application else ""
+        if (application and runtime != BUNDLE_CONTENTS + "MacOS/" + runtime_path.name) or (not application and len(runtime_path.parts) != 1):
+            raise ValueError("Runtime path does not match package layout")
         expected = {"AsterManifest.json"}
         hashes = {}
         for record in manifest["files"]:
@@ -143,20 +176,41 @@ def verify_package(archive):
             if digest.hexdigest() != record["sha256"]:
                 raise ValueError("Package hash mismatch: " + name)
             hashes[name] = record["sha256"]
-        if expected != {entry.filename for entry in entries} or runtime not in expected or "AsterGame.json" not in expected or "AsterRuntimeInfo.json" not in expected:
+        if expected != {entry.filename for entry in entries} or runtime not in expected or resources + "AsterGame.json" not in expected or resources + "AsterRuntimeInfo.json" not in expected:
             raise ValueError("Package contents do not match manifest")
-        if package.getinfo("AsterRuntimeInfo.json").file_size > 65536:
+        if package.getinfo(resources + "AsterRuntimeInfo.json").file_size > 65536:
             raise ValueError("Runtime SDK metadata exceeds limit")
-        info = runtime_metadata(package.read("AsterRuntimeInfo.json"), runtime)
+        info = runtime_metadata(package.read(resources + "AsterRuntimeInfo.json"), runtime_path.name)
         if info["runtimeSHA256"] != hashes[runtime]:
             raise ValueError("Packaged runtime does not match SDK metadata")
         for library in info.get("nativeLibraries", []):
-            if hashes.get(library["path"]) != library["sha256"]:
+            if hashes.get(frameworks + library["path"]) != library["sha256"]:
                 raise ValueError("Packaged native library does not match SDK metadata")
+        if application:
+            if info.get("appBundleVersion") != 1:
+                raise ValueError("Runtime SDK does not support application bundles")
+            plist_path = BUNDLE_CONTENTS + "Info.plist"
+            if package.getinfo(plist_path).file_size > 65536:
+                raise ValueError("Application plist exceeds limit")
+            data = package.read(plist_path)
+            plist = plistlib.loads(data)
+            if not isinstance(plist, dict) or not isinstance(plist.get("CFBundleIdentifier"), str) or not isinstance(plist.get("CFBundleVersion"), str):
+                raise ValueError("Invalid application plist")
+            game_entry = package.getinfo(resources + "AsterGame.json")
+            if game_entry.file_size > 65536:
+                raise ValueError("Game metadata exceeds limit")
+            game = read_json(package.read(game_entry))
+            if data != application_plist(info, game["name"], runtime_path.name, plist["CFBundleIdentifier"], plist["CFBundleVersion"]):
+                raise ValueError("Application plist does not match canonical package metadata")
+            allowed = {runtime, plist_path, resources + "AsterGame.json", resources + "AsterRuntimeInfo.json"}
+            allowed.update(frameworks + library["path"] for library in info.get("nativeLibraries", []))
+            for name in hashes:
+                if name not in allowed and not name.startswith((resources + "Content/", resources + "notices/")):
+                    raise ValueError("Unexpected file outside application layout")
         return manifest
 
 
-def export_game(tool, runtime_install, project, recipe, output):
+def export_game(tool, runtime_install, project, recipe, output, bundle_id=None, bundle_version=None):
     tool, runtime_install, project, recipe = (Path(path).resolve(strict=True) for path in (tool, runtime_install, project, recipe))
     output = Path(output).absolute()
     parent = output.parent.resolve(strict=True)
@@ -176,6 +230,13 @@ def export_game(tool, runtime_install, project, recipe, output):
         raise ValueError("Invalid runtime SDK metadata path or size")
     info_bytes = info_path.read_bytes()
     runtime_info = runtime_metadata(info_bytes, binaries[0].name)
+    application = runtime_info.get("appBundleVersion") == 1
+    if not application and (bundle_id is not None or bundle_version is not None):
+        raise ValueError("Bundle options require an application-capable macOS SDK")
+    resources = BUNDLE_CONTENTS + "Resources/" if application else ""
+    frameworks = BUNDLE_CONTENTS + "Frameworks/" if application else ""
+    runtime = (BUNDLE_CONTENTS + "MacOS/" if application else "") + binaries[0].name
+    plist = application_plist(runtime_info, plan["name"], binaries[0].name, bundle_id, bundle_version) if application else None
     stage = Path(tempfile.mkdtemp(prefix=".aster-export-", dir=parent))
     records = []
     used = set()
@@ -223,32 +284,34 @@ def export_game(tool, runtime_install, project, recipe, output):
 
     try:
         for name in plan["files"]:
-            register("Content/" + name, source=source_root / relative_path(name), allowed_root=source_root)
-        runtime = binaries[0].name
+            register(resources + "Content/" + name, source=source_root / relative_path(name), allowed_root=source_root)
         register(runtime, source=binaries[0], allowed_root=runtime_install, executable=True)
         if records[-1]["sha256"] != runtime_info["runtimeSHA256"]:
             raise ValueError("Runtime binary does not match SDK metadata")
         for library in runtime_info.get("nativeLibraries", []):
-            register(library["path"], source=bin_root / relative_path(library["path"]), allowed_root=runtime_install)
+            register(frameworks + library["path"], source=bin_root / relative_path(library["path"]), allowed_root=runtime_install)
             if records[-1]["sha256"] != library["sha256"]:
                 raise ValueError("Native library does not match SDK metadata")
-        register("AsterRuntimeInfo.json", data=info_bytes)
+        register(resources + "AsterRuntimeInfo.json", data=info_bytes)
         notice_root = (runtime_install / "notices").resolve(strict=True)
         if not notice_root.is_dir() or not notice_root.is_relative_to(runtime_install):
             raise ValueError("Runtime installation has no notices")
         for source in sorted(notice_root.rglob("*")):
             if source.is_file():
-                register("notices/" + source.relative_to(notice_root).as_posix(), source=source, allowed_root=runtime_install)
-        register("AsterGame.json", data=(json.dumps({"format": "aster.game", "version": 1, "name": plan["name"], "startScene": plan["startScene"]}, indent=2) + "\n").encode("utf-8"))
-        validation_project = stage / "Content" / (".validate-" + uuid.uuid4().hex + ".asterproject")
+                register(resources + "notices/" + source.relative_to(notice_root).as_posix(), source=source, allowed_root=runtime_install)
+        register(resources + "AsterGame.json", data=(json.dumps({"format": "aster.game", "version": 1, "name": plan["name"], "startScene": plan["startScene"]}, indent=2) + "\n").encode("utf-8"))
+        if application:
+            register(BUNDLE_CONTENTS + "Info.plist", data=plist)
+        payload = stage / relative_path(resources.rstrip("/")) if resources else stage
+        validation_project = payload / "Content" / (".validate-" + uuid.uuid4().hex + ".asterproject")
         with validation_project.open("x", encoding="utf-8") as stream:
             json.dump({"format": "aster.project", "version": 1, "name": plan["name"], "startScene": plan["startScene"]}, stream)
         staged = engine_plan(tool, validation_project, recipe)
         if staged != plan:
             raise RuntimeError("Staged package plan differs from the source plan")
-        if engine_request(tool, ["check-game", stage]).get("ok") is not True:
+        if engine_request(tool, ["check-game", payload]).get("ok") is not True:
             raise ValueError("Packaged game metadata validation failed")
-        manifest = {"format": "aster.package", "version": 1, "runtime": runtime, "files": sorted(records, key=lambda record: record["path"])}
+        manifest = {"format": "aster.package", "version": 2 if application else 1, "runtime": runtime, "files": sorted(records, key=lambda record: record["path"])}
         manifest_bytes = (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
         archive = stage / "package.zip"
         with zipfile.ZipFile(archive, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as package:
@@ -284,6 +347,8 @@ def main():
     create = sub.add_parser("create")
     for option in ("scene-tool", "runtime-install", "project", "recipe", "output"):
         create.add_argument("--" + option, required=True, type=Path)
+    create.add_argument("--bundle-id")
+    create.add_argument("--bundle-version")
     verify = sub.add_parser("verify")
     verify.add_argument("archive", type=Path)
     args = parser.parse_args()
@@ -292,7 +357,7 @@ def main():
         if args.command == "verify":
             manifest = verify_package(args.archive)
         else:
-            manifest = export_game(args.scene_tool, args.runtime_install, args.project, args.recipe, args.output)
+            manifest = export_game(args.scene_tool, args.runtime_install, args.project, args.recipe, args.output, args.bundle_id, args.bundle_version)
         packet.update(ok=True, runtime=manifest["runtime"], fileCount=len(manifest["files"]))
         print(json.dumps(packet))
         return 0

@@ -1,5 +1,32 @@
 # Validation record
 
+## macOS application ZIP assembly — 2026-12-10
+
+New Darwin SDK metadata advertises application layout version 1 and its configured
+minimum deployment target. The exporter selects a version-2 archive with the
+executable in MacOS, MoltenVK in Frameworks and validated content/metadata/notices
+in Resources. A bounded canonical XML Info.plist includes the game display name,
+executable, identifier/version, high-resolution flag and SDK minimum OS. CLI
+options set the identifier/version; legacy SDKs and other platforms retain flat
+archives and reject bundle-only options. Unsigned output has no claimed publisher
+authenticity; signing/notarization and Finder/Gatekeeper validation remain work.
+
+Initial portable application tests passed using opaque executable/library fixtures
+that are never run. They check Unicode/XML characters, exact layout and modes,
+CLI options, deterministic output, invalid options/capabilities/minimum OS,
+canonical plist/duplicate/binary/oversized rejection, renamed/outside-role files,
+runtime/library SDK binding despite recomputed outer hashes, layout downgrade,
+legacy compatibility, staged glTF dependency rejection and cleanup. Windows
+Debug/Release configure/build and all 95 tests passed in each preset; the
+graphics-disabled build passed all 73 tests. The expanded application test was
+rechecked in each build after adding external-asset coverage. Review covered
+layout version compatibility, metadata/canonical plist bounds and types, SDK hash
+binding, staging confinement, no-overwrite publication and editor default export
+integration. Python syntax, C++ formatting and git diff --check passed. Native
+macOS application execution awaits hosted checks for this increment. Existing real export checks now
+require version 2 on macOS and launch the archive's actual executable directly
+from a Unicode extraction path and unrelated CWD.
+
 ## Confined application runtime layout — 2026-12-10
 
 The headless runtime-path adapter accepts absolute physical executable paths,
