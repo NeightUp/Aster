@@ -289,6 +289,10 @@ def main():
         started = control("start")
         if started["state"] != "running":
             raise RuntimeError("Play did not start")
+        if started["audioOutput"] != "offline":
+            raise RuntimeError("Agent play opened audible output without opting in")
+        call("play.start", {"expectedRevision": authored_revision,
+             "expectedPlayRevision": started["playRevision"], "audible": "true"}, "invalid_params")
         if call("viewport.capture", {"maxEdge": 16})["format"] != "aster.viewport.image":
             raise RuntimeError("Viewport capture was unavailable during play")
         if call("viewport.camera", {"expectedRevision": authored_revision, "mode": "scene"})["mode"] != "scene":
@@ -326,6 +330,8 @@ def main():
             raise RuntimeError("Play did not resume")
         if control("stop")["state"] != "stopped":
             raise RuntimeError("Play did not stop")
+        if call("play.status")["audioOutput"] != "none":
+            raise RuntimeError("Stopped play retained its audio mode")
         if call("play.get")["scene"] is not None or call("scene.get")["scene"] != authored:
             raise RuntimeError("Stopping play failed to restore authoring view")
         created_root = root / "Created-\u00e9"

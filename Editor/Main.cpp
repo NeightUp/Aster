@@ -210,6 +210,13 @@ int main(int argc, char** argv)
 		auto& document = project.GetDocument();
 		Aster::InputState playInput;
 		Aster::PlaySession play;
+		bool audiblePlay = false;
+		auto startPlay = [&](bool audible)
+		{
+			play.Start(document, project.IsOpen() ? project.GetRoot() : std::filesystem::current_path(), &playInput,
+					   audible ? Aster::AudioOutput::Device : Aster::AudioOutput::Offline);
+			audiblePlay = audible;
+		};
 		std::array<char, 4096> projectInput{};
 		std::array<char, 4096> newProjectDirectory{};
 		std::array<char, 257> newProjectName{};
@@ -223,8 +230,7 @@ int main(int argc, char** argv)
 		auto playAction = [&](std::string_view action)
 		{
 			if (action == "start")
-				play.Start(document, project.IsOpen() ? project.GetRoot() : std::filesystem::current_path(),
-						   &playInput);
+				startPlay(audiblePlay);
 			else if (action == "pause")
 				play.SetPaused(true);
 			else if (action == "resume")
@@ -241,7 +247,11 @@ int main(int argc, char** argv)
 			nlohmann::json result = {{"state", name},
 									 {"ticks", play.GetTickCount()},
 									 {"revision", document.GetRevision().ToString()},
-									 {"playRevision", play.GetRevision().ToString()}};
+									 {"playRevision", play.GetRevision().ToString()},
+									 {"audioOutput", state == Aster::PlayState::Stopped ? "none"
+													 : play.GetAudioOutput() == Aster::AudioOutput::Device
+														 ? "device"
+														 : "offline"}};
 			if (action == "get")
 				result["scene"] = play.GetScene()
 									  ? nlohmann::json::parse(Aster::SceneSerializer::Serialize(*play.GetScene()))
@@ -277,6 +287,11 @@ int main(int argc, char** argv)
 			 [&](const Aster::InputState& input)
 			 {
 				 play.Step(input);
+				 return playAction("status");
+			 },
+			 [&](bool audible)
+			 {
+				 startPlay(audible);
 				 return playAction("status");
 			 }},
 			exportJob.get());
@@ -441,8 +456,13 @@ int main(int argc, char** argv)
 				ImGui::EndDisabled();
 				ImGui::SameLine();
 			}
-			ImGui::NewLine();
-			ImGui::Text("Play ticks: %llu (offline audio)", static_cast<unsigned long long>(play.GetTickCount()));
+			ImGui::BeginDisabled(document.IsTransactionActive() || play.GetState() != Aster::PlayState::Stopped ||
+								 exporting);
+			ImGui::Checkbox("Audible play", &audiblePlay);
+			ImGui::EndDisabled();
+			ImGui::Text("Play ticks: %llu | %s", static_cast<unsigned long long>(play.GetTickCount()),
+						play.GetAudioOutput() == Aster::AudioOutput::Device ? "Device audio preview"
+																			: "Silent preview");
 			ImGui::BeginDisabled(document.IsTransactionActive() || play.GetState() != Aster::PlayState::Stopped ||
 								 exporting);
 			ImGui::TextUnformatted("Aster scene document");

@@ -98,7 +98,7 @@ See `docs/Physics.md`.
 World-space angular velocity and dynamic angular impulses use the same live-body
 ownership checks, finite bounds and Lua synchronization. Rotated inertia affects
 impulse response; kinematic velocity commands override target auto-stop.
-Editor play/pause/single-step uses an isolated scene clone with offline audio,
+Editor play/pause/single-step uses an isolated scene clone with default offline audio,
 shared GUI/agent controls and protected authoring history; see `docs/PlayMode.md`.
 The viewport can select its preserved editor orbit camera or the first authored
 scene camera through GUI/live commands. Camera values refresh from the visible
@@ -128,6 +128,11 @@ authoring and Lua play/stop/pause/resume controls are integrated. Runtime follow
 the camera listener and offers silent offline mixing for automated integration
 checks. Windows default-device playback/shutdown passed with the user's audible
 confirmation; other device/platform checks and streaming remain pending.
+Editor play now offers explicit audible preview, with default silent GUI/agent
+starts. Master pause preserves voice state/playheads, applies before lazy device
+creation and suspends device output during paused steps. Stop pauses before
+cleanup and faults release output. Software checks cover the controls; physical
+editor preview audibility is tracked separately in Validation.md.
 
 ## Scene persistence
 

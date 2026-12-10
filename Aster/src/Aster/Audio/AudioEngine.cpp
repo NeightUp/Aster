@@ -61,12 +61,13 @@ namespace Aster
 					ma_audio_buffer_uninit(&Buffer);
 			}
 		};
-		explicit Impl(AudioOutput output) : Output(output), ID(Identity())
+		explicit Impl(AudioOutput output, bool startPaused) : Output(output), OutputPaused(startPaused), ID(Identity())
 		{
 			if (output != AudioOutput::Offline && output != AudioOutput::Device)
 				throw std::invalid_argument("Unknown audio output mode");
 			auto config = ma_engine_config_init();
 			config.noDevice = output == AudioOutput::Offline;
+			config.noAutoStart = startPaused;
 			config.channels = AudioClip::Channels;
 			config.sampleRate = AudioClip::SampleRate;
 			Require(ma_engine_init(&config, &Engine));
@@ -148,14 +149,27 @@ namespace Aster
 					++position;
 		}
 		AudioOutput Output;
+		bool OutputPaused;
 		uint64_t ID, NextVoice = 1;
 		ma_engine Engine{};
 		std::map<uint64_t, std::unique_ptr<Voice>> Voices;
 	};
-	AudioEngine::AudioEngine(AudioOutput output) : m_Impl(std::make_unique<Impl>(output))
+	AudioEngine::AudioEngine(AudioOutput output, bool startPaused) : m_Impl(std::make_unique<Impl>(output, startPaused))
 	{
 	}
 	AudioEngine::~AudioEngine() = default;
+	void AudioEngine::SetOutputPaused(bool paused)
+	{
+		if (m_Impl->OutputPaused == paused)
+			return;
+		if (m_Impl->Output == AudioOutput::Device)
+			Require(paused ? ma_engine_stop(&m_Impl->Engine) : ma_engine_start(&m_Impl->Engine));
+		m_Impl->OutputPaused = paused;
+	}
+	bool AudioEngine::IsOutputPaused() const
+	{
+		return m_Impl->OutputPaused;
+	}
 	AudioVoice AudioEngine::Play(std::shared_ptr<const AudioClip> clip, AudioPlayback playback)
 	{
 		AudioVoice voice;
@@ -234,6 +248,8 @@ namespace Aster
 		if (stereo.empty())
 			return;
 		std::fill(stereo.begin(), stereo.end(), 0.0f);
+		if (m_Impl->OutputPaused)
+			return;
 		Require(
 			ma_engine_read_pcm_frames(&m_Impl->Engine, stereo.data(), stereo.size() / AudioClip::Channels, nullptr));
 	}

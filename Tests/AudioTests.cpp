@@ -105,6 +105,36 @@ int main(int argc, char** argv)
 		Check(engine.GetVoiceCount() == 256);
 		Reject([&] { engine.Play(clip); });
 		Reject([&] { engine.Play(nullptr); });
+		{
+			std::vector<float> pattern(4800 * 2);
+			for (size_t index = 0; index < pattern.size(); ++index)
+				pattern[index] = static_cast<float>((index / 2) % 97) / 200;
+			auto sequence = Aster::AudioClip::FromPCM(pattern);
+			Aster::AudioEngine reference, paused(Aster::AudioOutput::Offline, true);
+			const auto referenceVoice = reference.Play(sequence, {.Loop = true});
+			const auto pausedVoice = paused.Play(sequence, {.Loop = true});
+			Check(!reference.IsOutputPaused() && paused.IsOutputPaused() && paused.IsPlaying(pausedVoice));
+			std::vector<float> expected(1024), actual(1024, 1);
+			for (int round = 0; round < 3; ++round)
+			{
+				paused.SetOutputPaused(true);
+				paused.SetOutputPaused(true);
+				paused.Render(actual);
+				Check(Energy(actual, 0) == 0 && paused.IsPlaying(pausedVoice));
+				paused.SetOutputPaused(false);
+				paused.SetOutputPaused(false);
+				reference.Render(expected);
+				paused.Render(actual);
+				for (size_t index = 0; index < expected.size(); ++index)
+					Check(std::abs(expected[index] - actual[index]) < 1e-6f);
+			}
+			paused.Pause(pausedVoice);
+			paused.SetOutputPaused(true);
+			paused.SetOutputPaused(false);
+			Check(!paused.IsPlaying(pausedVoice) && reference.IsPlaying(referenceVoice));
+			paused.Render(actual);
+			Check(Energy(actual, 0) == 0);
+		}
 		std::cout
 			<< "Device-free audio decode/resampling, mixing, loops, pause, spatialization and voice ownership passed\n";
 	}

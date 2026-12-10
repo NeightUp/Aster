@@ -32,7 +32,7 @@ namespace Aster
 	class AudioEngine
 	{
 	public:
-		explicit AudioEngine(AudioOutput output = AudioOutput::Offline);
+		explicit AudioEngine(AudioOutput output = AudioOutput::Offline, bool startPaused = false);
 		~AudioEngine();
 		AudioEngine(const AudioEngine&) = delete;
 		AudioEngine& operator=(const AudioEngine&) = delete;
@@ -45,6 +45,11 @@ namespace Aster
 		void SetVolume(AudioVoice voice, float volume);
 		void SetPosition(AudioVoice voice, glm::vec3 position);
 		void SetListener(glm::vec3 position, glm::vec3 forward, glm::vec3 up);
+		// Master transport pause preserves individual voice state and playheads.
+		// Device mode stops/starts the mixing device; offline Render emits silence
+		// without advancing while paused. Calls stay on the control thread.
+		void SetOutputPaused(bool paused);
+		bool IsOutputPaused() const;
 		void CollectFinished();
 		size_t GetVoiceCount() const;
 		void Render(std::span<float> stereo); // Offline only, at most one second/call.

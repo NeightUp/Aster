@@ -460,7 +460,14 @@ namespace Aster
 					Fields(parameters, {});
 				else
 				{
-					Fields(parameters, {"expectedRevision", "expectedPlayRevision"});
+					if (method == "play.start")
+					{
+						Fields(parameters, {"expectedRevision", "expectedPlayRevision"}, {"audible"});
+						if (parameters.contains("audible") && !parameters.at("audible").is_boolean())
+							throw CommandError("invalid_params", "Audible play must be boolean");
+					}
+					else
+						Fields(parameters, {"expectedRevision", "expectedPlayRevision"});
 					ready(true);
 					if (!m_Actions.PlayAction)
 						throw CommandError("unavailable", "Play controls are unavailable");
@@ -473,7 +480,14 @@ namespace Aster
 				}
 				if (!m_Actions.PlayAction)
 					throw CommandError("unavailable", "Play controls are unavailable");
-				result = Json::parse(m_Actions.PlayAction(std::string_view(method).substr(5)));
+				if (method == "play.start" && m_Actions.StartPlayWithAudio)
+					result = Json::parse(m_Actions.StartPlayWithAudio(parameters.value("audible", false)));
+				else
+				{
+					if (method == "play.start" && parameters.value("audible", false))
+						throw CommandError("unavailable", "Audible play preview is unavailable");
+					result = Json::parse(m_Actions.PlayAction(std::string_view(method).substr(5)));
+				}
 			}
 			else
 				throw CommandError("unknown_method", "Unsupported editor method");

@@ -1,8 +1,9 @@
 # Isolated editor play mode
 
 Play clones the current validated SceneDocument, preserving persistent UUIDs while
-creating independent process-local entity handles. Lua, physics and offline audio
-run on the editor thread against that clone. The authoring document, revision,
+creating independent process-local entity handles. Lua, physics and audio control
+run on the editor thread against that clone. Audio defaults to device-free mixing;
+Audible play explicitly selects the default output device. The authoring document, revision,
 undo/redo history and saved scene remain unchanged. Stop discards the clone.
 There is no apply-play-changes operation.
 
@@ -10,9 +11,24 @@ The Scene panel provides Play, Pause, Resume, Step and Stop. Pause clears pendin
 clock debt; Step advances exactly one 1/60-second tick while paused. Resume does
 not catch up time spent paused. Running catch-up retains the clock's eight-tick
 limit and dropped-time reporting. Scripts run before physics, then audio sources
-synchronize and mix 800 stereo frames. The first authored camera supplies the
-audio listener; without one it stays at the origin. No audio device is opened.
-Audible editor preview remains pending.
+synchronize and, in silent mode, mix/discard 800 stereo frames. The first authored
+camera supplies the audio listener; without one it stays at the origin.
+
+Enable **Audible play** while stopped, then choose Play to preview through the
+default device. The choice is session state, not a scene/project edit, and cannot
+change during a play session. Device creation remains lazy until a source appears;
+unavailable hardware faults play with an error instead of silently falling back.
+Device audio advances on the backend mixing thread in real time, as in runtime.
+Pause stops its master output without rewriting individual source states or
+advancing playheads. Step while paused updates simulation/source commands but
+keeps device output paused; Resume continues it. Silent single-step still mixes
+exactly one tick. Stop pauses output before OnDestroy and releases the device
+even if cleanup callbacks fail. A device-mode simulation fault releases output
+immediately; subsequent audio cleanup commands can reject that faulted audio
+world, while Stop still attempts all script cleanup and discards the clone.
+
+Automated tests remain silent. Device preview and pause/resume/stop audibility
+require a physical hearing check; see Validation.md for observed results.
 
 Hierarchy, inspector and viewport show the simulation clone. Authoring edits,
 project open/save, undo/redo and gizmos are disabled during play; navigation and
@@ -38,7 +54,9 @@ normal explicit Stop cleanup attempt. Destruction without Stop releases resource
 without running Lua callbacks.
 
 `PlaySession` lives in headless AsterEditorCore. SceneDocument is needed only when
-starting; optional input must outlive the session. GetScene pointers expire on
+starting; optional input must outlive the session. Start accepts an AudioOutput
+mode after that input argument, defaulting to Offline. GetAudioOutput reports the
+selected mode (Offline when stopped). GetScene pointers expire on
 Stop/destruction. Calls are single-threaded. The API also exposes a control
 revision, changing on start/pause/resume/single-step/stop/fault. Automatic running
 ticks leave that revision stable so a pause request does not race the clock.

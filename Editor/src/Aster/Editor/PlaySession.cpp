@@ -5,6 +5,7 @@
 #include "Aster/Scene/Prefab.h"
 #include "Aster/Scripting/ScriptWorld.h"
 #include <array>
+#include <exception>
 #include <limits>
 
 namespace Aster
@@ -12,9 +13,10 @@ namespace Aster
 	class PlaySession::Impl
 	{
 	public:
-		Impl(std::unique_ptr<Scene> scene, const std::filesystem::path& root, InputState* input)
-			: m_Scene(std::move(scene)), m_Root(std::filesystem::canonical(root)), m_Input(input), m_Physics(*m_Scene),
-			  m_Audio(*m_Scene, m_Root),
+		Impl(std::unique_ptr<Scene> scene, const std::filesystem::path& root, InputState* input,
+			 AudioOutput audioOutput)
+			: m_Scene(std::move(scene)), m_Root(std::filesystem::canonical(root)), m_Input(input),
+			  m_AudioOutput(audioOutput), m_Physics(*m_Scene), m_Audio(*m_Scene, m_Root, audioOutput),
 			  m_Scripts(
 				  *m_Scene, [this](std::string_view asset) { return LoadScriptSource(m_Root, asset); }, &m_Physics,
 				  [this](std::string_view asset) { return LoadPrefab(m_Root, asset); }, &m_Audio, input)
@@ -51,8 +53,11 @@ namespace Aster
 					m_Audio.SetListener(listener.Position, rotation * glm::vec3(0, 0, -1),
 										rotation * glm::vec3(0, 1, 0));
 				}
-				std::array<float, 1600> samples{};
-				m_Audio.Render(samples);
+				if (m_AudioOutput == AudioOutput::Offline)
+				{
+					std::array<float, 1600> samples{};
+					m_Audio.Render(samples);
+				}
 				if (m_Input)
 					m_Input->EndTick();
 				++m_Ticks;
@@ -60,12 +65,15 @@ namespace Aster
 			catch (...)
 			{
 				m_Faulted = true;
+				if (m_AudioOutput == AudioOutput::Device)
+					m_Audio.SilenceOnFault();
 				throw;
 			}
 		}
 		std::unique_ptr<Scene> m_Scene;
 		std::filesystem::path m_Root;
 		InputState* m_Input;
+		AudioOutput m_AudioOutput;
 		PhysicsWorld m_Physics;
 		AudioWorld m_Audio;
 		ScriptWorld m_Scripts;
@@ -76,11 +84,12 @@ namespace Aster
 	};
 	PlaySession::PlaySession() = default;
 	PlaySession::~PlaySession() = default;
-	void PlaySession::Start(const SceneDocument& document, const std::filesystem::path& root, InputState* input)
+	void PlaySession::Start(const SceneDocument& document, const std::filesystem::path& root, InputState* input,
+							AudioOutput audioOutput)
 	{
 		if (m_Impl || document.IsTransactionActive())
 			throw std::logic_error("Finish the active gesture/play session before starting play");
-		auto next = std::make_unique<Impl>(SceneSerializer::Deserialize(document.Save()), root, input);
+		auto next = std::make_unique<Impl>(SceneSerializer::Deserialize(document.Save()), root, input, audioOutput);
 		const auto revision = UUID::Generate();
 		if (input)
 			input->EndTick();
@@ -96,7 +105,32 @@ namespace Aster
 		m_Revision = revision;
 		if (previous->m_Input)
 			previous->m_Input->EndTick();
-		previous->m_Scripts.Stop();
+		std::exception_ptr failure;
+		if (previous->m_AudioOutput == AudioOutput::Device && !previous->m_Faulted)
+		{
+			try
+			{
+				// OnDestroy cannot start audible output during shutdown, including
+				// sources first created by an OnDestroy callback.
+				previous->m_Audio.SetOutputPaused(true);
+			}
+			catch (...)
+			{
+				failure = std::current_exception();
+				previous->m_Audio.SilenceOnFault();
+			}
+		}
+		try
+		{
+			previous->m_Scripts.Stop();
+		}
+		catch (...)
+		{
+			if (!failure)
+				failure = std::current_exception();
+		}
+		if (failure)
+			std::rethrow_exception(failure);
 	}
 	void PlaySession::SetPaused(bool paused)
 	{
@@ -106,6 +140,8 @@ namespace Aster
 		if (m_Impl->m_Paused != paused)
 		{
 			const auto revision = UUID::Generate();
+			if (m_Impl->m_AudioOutput == AudioOutput::Device)
+				m_Impl->m_Audio.SetOutputPaused(paused);
 			m_Impl->m_Paused = paused;
 			m_Impl->m_Clock = {};
 			if (m_Impl->m_Input)
@@ -181,5 +217,9 @@ namespace Aster
 	uint64_t PlaySession::GetTickCount() const
 	{
 		return m_Impl ? m_Impl->m_Ticks : 0;
+	}
+	AudioOutput PlaySession::GetAudioOutput() const
+	{
+		return m_Impl ? m_Impl->m_AudioOutput : AudioOutput::Offline;
 	}
 }

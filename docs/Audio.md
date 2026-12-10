@@ -25,6 +25,13 @@ Pause/Resume preserve the cursor; Stop removes the voice. Commands reject stale,
 foreign or default voices, while IsPlaying returns false for them. Finished
 oneshots remain queryable until CollectFinished or the next Play collects them.
 Offline Render takes interleaved stereo output, at most one second per call.
+SetOutputPaused controls the whole output without changing individual voices.
+Device output stops/starts its mixing device; offline Render writes silence
+without advancing the sound graph. IsPlaying still reports the logical voice
+state, so a master pause does not turn an individually playing voice into an
+individually paused voice. Construction can start paused, preventing a device
+from briefly running before its first pause request. IsOutputPaused reports this
+master state. A failed device transition reports an error before changing it.
 Control methods are single-threaded; miniaudio owns any internal device thread,
 which never accesses scene data. Destroying an engine removes sounds before
 their data sources/clips and then closes the device.
@@ -43,7 +50,8 @@ mixes PCM. Fixtures are Aster-authored 440 Hz tones, reproducible with
 spatial enabled and auto-play enabled. A scene allows 256 sources. Optional entity
 transforms provide source position; rotation/scale do not aim or size a source.
 The component uses shared scene validation, inspector/agent history and persistence,
-and is preserved by prefab spawning. The editor authors audio without playing it.
+and is preserved by prefab spawning. The editor authors audio without playing it;
+isolated play can explicitly opt into device preview as described in PlayMode.md.
 
 `AudioWorld` binds a scene that must outlive it and a fixed project root. It loads
 at most 16 clips / 256 MiB, sharing canonical files. Synchronize preflights all
@@ -52,6 +60,10 @@ a later load failure. Invalid inputs can be repaired and retried. Allocation or
 backend errors during synchronization mutations fault the world; recreate it after
 repair. Recreating the world also reloads changed files. The device is lazy, so
 scenes without sources open no hardware. Default output remains Offline.
+The world caches SetOutputPaused even before an engine exists, and applies it
+when lazily constructing that engine. SilenceOnFault releases voices/device
+without throwing and rejects further audio commands; recreate the world to
+recover. Scene data and cached clips remain owned until normal destruction.
 
 New sources start according to autoPlay; disabled auto-play creates a paused
 voice. Position and volume edits preserve the cursor. Asset, loop, spatial,

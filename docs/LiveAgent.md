@@ -141,6 +141,16 @@ reloading assets or closing the editor. Play controls also reject active gesture
 Simulation changes never enter authoring history. See `docs/PlayMode.md` for
 offline audio, input routing and lifecycle limitations.
 
+`play.start` also accepts optional boolean `audible`, default false. Agent starts
+always request silent/offline output unless explicitly opting in, independently
+of the GUI's previous choice. True selects the default device lazily when a source
+appears; a host without the audio-start adapter returns `unavailable`. Other play
+methods reject this parameter. All normal revision/busy guards still apply.
+Play status/results include `audioOutput`: `none` when stopped, otherwise the
+selected `offline` or `device` mode. This is configuration, not proof of audible
+output or a currently open device. Pause/Resume/Stop use the same master output
+controls as the GUI; paused input steps keep device audio suspended.
+
 `play.input_step` is advertised only with its play-input adapter. It requires
 both current `expectedRevision` and `expectedPlayRevision`, rejects GUI gestures
 and exports, and returns `busy` unless play is paused. A successful tick changes

@@ -1,5 +1,34 @@
 # Validation record
 
+## Opt-in audible editor play — 2026-12-10
+
+Play can explicitly select device output while retaining silent/offline defaults.
+The GUI offers Audible play only while stopped; agent starts require explicit
+audible=true and otherwise force offline mode independently of GUI preference.
+Status reports output configuration, not inferred hardware audibility. Device
+creation is lazy; a prior master pause applies at construction without briefly
+starting output. Pause preserves per-voice state, paused steps keep device audio
+suspended, Stop pauses before cleanup, and simulation faults release output.
+
+Focused offline audio/world, play-session and agent-configuration checks passed.
+Differential PCM checks verify that master pause does not advance the sound graph,
+and that individually paused voices remain paused after master resume. Tests cover
+lazy pause, fault release/rejection, invalid modes, silent agent defaults, explicit
+opt-in, unsupported adapters and revision/gesture guards. Device-mode session
+transitions without sources exercise routing/fault cleanup without opening hardware.
+Initial Debug configure/build and all 89 tests passed. A final Stop-ordering review
+added output pause before OnDestroy while preserving all cleanup attempts/errors.
+Final Windows Debug/Release configure/build and all 89 tests passed in each preset;
+the graphics-disabled build passed all 67 tests. The core validation scene now
+exercises master pause/silence/resume and was rebuilt/rechecked in both presets.
+The quiet manual fixture passed native silent-runtime smoke with peak 0.0075.
+Native editor inspection verified the new control is visible and unchecked by
+default; the quiet validation project is prepared for a physical hearing check.
+Review covered master/voice state separation, lazy output, callback/thread
+ownership, stop/fault cleanup, silent defaults, parameter preconditions and
+module boundaries. Formatting, Python syntax and git diff --check passed.
+Physical editor hearing validation and hosted checks remain pending.
+
 ## Transactional prefab authoring — 2026-12-10
 
 The open project can insert rooted scene-format prefabs through the shared
@@ -24,8 +53,9 @@ closed cleanly. Final empty-prefab/active-play command checks were added to the
 focused agent checks and passed in both Debug and Release. Final diff review
 covered root confinement, disposable preparation, atomic history, UUID selection,
 component budgets, UI busy guards, empty/error behavior and module boundaries.
-C++ formatting, Python syntax and git diff --check passed. Hosted checks remain
-pending.
+C++ formatting, Python syntax and git diff --check passed. Ten hosted checks
+passed for 4063d93; macOS graphics was cancelled before execution and a retry
+was requested. This is not yet a full hosted matrix pass.
 
 ## Deterministic live-agent gameplay input — 2026-12-10
 
@@ -52,7 +82,9 @@ input reaching Lua, exactly one tick, stale replay rejection and physical-input
 stepping afterward. Final review covered schema bounds, precondition ordering,
 snapshot/physical-input lifetime, fault restoration, callback capabilities and
 authoring preservation. C++ formatting, Python syntax and git diff --check passed.
-Hosted checks remain pending.
+Eight hosted jobs passed for 58c253f; the three macOS jobs were cancelled before
+execution, with no job logs. Their retry was requested and is running. No full
+matrix pass is claimed yet.
 
 ## Bounded live-agent viewport capture — 2026-12-10
 

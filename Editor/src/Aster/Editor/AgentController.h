@@ -22,6 +22,8 @@ namespace Aster
 		std::function<std::string(uint32_t)> CaptureViewport = {};
 		// One paused gameplay tick from owned input values, never desktop events.
 		std::function<std::string(const InputState&)> StepPlayInput = {};
+		// Explicit device opt-in for agent starts; false always requests offline.
+		std::function<std::string(bool)> StartPlayWithAudio = {};
 	};
 
 	// Main-thread command dispatcher. Transports must marshal requests onto the
@@ -39,6 +41,8 @@ namespace Aster
 				throw std::invalid_argument("Play action and busy-state callbacks must be supplied together");
 			if (m_Actions.StepPlayInput && !m_Actions.PlayAction)
 				throw std::invalid_argument("Input steps require the play status adapter");
+			if (m_Actions.StartPlayWithAudio && !m_Actions.PlayAction)
+				throw std::invalid_argument("Audio play starts require the play status adapter");
 		}
 		std::string Execute(std::string_view request);
 

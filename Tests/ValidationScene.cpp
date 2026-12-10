@@ -71,6 +71,14 @@ int main()
 		pcm.fill(0.25f);
 		Aster::AudioEngine audio;
 		auto voice = audio.Play(Aster::AudioClip::FromPCM(pcm), {.Volume = 1, .Loop = true});
+		audio.SetOutputPaused(true);
+		audio.Render(pcm);
+		if (!audio.IsOutputPaused() || !audio.IsPlaying(voice))
+			throw std::runtime_error("Master audio pause changed logical voice state");
+		for (float sample : pcm)
+			if (sample != 0)
+				throw std::runtime_error("Master audio pause did not emit silence");
+		audio.SetOutputPaused(false);
 		audio.Render(pcm);
 		if (!audio.IsPlaying(voice) || std::abs(pcm.back() - 0.25f) > 0.001f)
 			throw std::runtime_error("Offline audio mixing failed: first=" + std::to_string(pcm.front()) +

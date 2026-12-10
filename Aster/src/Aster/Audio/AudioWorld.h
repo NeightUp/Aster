@@ -21,6 +21,12 @@ namespace Aster
 		void Resume(Entity entity);
 		bool IsPlaying(Entity entity) const;
 		void SetListener(glm::vec3 position, glm::vec3 forward, glm::vec3 up);
+		// Applies to a lazily created engine too, without starting a paused device.
+		void SetOutputPaused(bool paused);
+		bool IsOutputPaused() const;
+		// Irrecoverable host failure: release all voices/device immediately and
+		// reject later audio commands. Recreate the world to recover. Never throws.
+		void SilenceOnFault() noexcept;
 		void Render(std::span<float> stereo); // Offline output only.
 		size_t GetVoiceCount() const;
 		size_t GetClipCount() const;

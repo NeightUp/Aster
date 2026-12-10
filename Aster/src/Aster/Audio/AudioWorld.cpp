@@ -71,7 +71,7 @@ namespace Aster
 			// successfully loaded files, just as the shared graphics asset cache does.
 			if (!m_Engine && !definitions.empty())
 			{
-				auto engine = std::make_unique<AudioEngine>(m_Output);
+				auto engine = std::make_unique<AudioEngine>(m_Output, m_OutputPaused);
 				engine->SetListener(m_ListenerPosition, m_ListenerForward, m_ListenerUp);
 				m_Engine = std::move(engine);
 			}
@@ -149,6 +149,7 @@ namespace Aster
 		std::map<UUID, Entry> m_Entries;
 		size_t m_ClipBytes = 0;
 		bool m_Faulted = false;
+		bool m_OutputPaused = false;
 		glm::vec3 m_ListenerPosition{0}, m_ListenerForward{0, 0, -1}, m_ListenerUp{0, 1, 0};
 	};
 	AudioWorld::AudioWorld(Scene& scene, std::filesystem::path root, AudioOutput output)
@@ -156,6 +157,23 @@ namespace Aster
 	{
 	}
 	AudioWorld::~AudioWorld() = default;
+	void AudioWorld::SetOutputPaused(bool paused)
+	{
+		m_Impl->Check();
+		if (m_Impl->m_Engine)
+			m_Impl->m_Engine->SetOutputPaused(paused);
+		m_Impl->m_OutputPaused = paused;
+	}
+	bool AudioWorld::IsOutputPaused() const
+	{
+		return m_Impl->m_OutputPaused;
+	}
+	void AudioWorld::SilenceOnFault() noexcept
+	{
+		m_Impl->m_Faulted = true;
+		m_Impl->m_OutputPaused = true;
+		m_Impl->m_Engine.reset();
+	}
 	void AudioWorld::Synchronize()
 	{
 		m_Impl->Synchronize();

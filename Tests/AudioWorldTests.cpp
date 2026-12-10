@@ -41,6 +41,8 @@ int main(int argc, char** argv)
 		Check(argc == 2);
 		Aster::Scene scene;
 		Aster::AudioWorld audio(scene, argv[1]);
+		audio.SetOutputPaused(true);
+		Check(audio.IsOutputPaused());
 		std::vector<float> output(4096, 1);
 		audio.Render(output);
 		Check(Energy(output) == 0 && audio.GetClipCount() == 0);
@@ -53,6 +55,10 @@ int main(int argc, char** argv)
 		audio.Render(output);
 		Check(Energy(output) == 0);
 		audio.Play(entity);
+		audio.Render(output);
+		Check(audio.IsPlaying(entity) && Energy(output) == 0);
+		audio.SetOutputPaused(false);
+		Check(!audio.IsOutputPaused());
 		audio.Render(output);
 		Check(audio.IsPlaying(entity) && Energy(output) > 0.07 && Energy(output) < 0.09);
 		audio.Pause(entity);
@@ -148,6 +154,21 @@ end, OnDestroy = function(self) self:StopAudio() end})";
 			}
 			Check(rejected && !invalid.HasComponent<Aster::TransformComponent>(source));
 		}
+		audio.Play(replacement);
+		Check(audio.GetVoiceCount() == 1);
+		audio.SilenceOnFault();
+		audio.SilenceOnFault();
+		Check(audio.GetVoiceCount() == 0 && audio.IsOutputPaused());
+		bool rejectedFault = false;
+		try
+		{
+			audio.SetOutputPaused(false);
+		}
+		catch (const std::logic_error&)
+		{
+			rejectedFault = true;
+		}
+		Check(rejectedFault);
 		std::cout << "Audio scene authoring, cache, ownership, persistence and Lua playback controls passed\n";
 	}
 	catch (const std::exception& error)
