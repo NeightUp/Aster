@@ -7,12 +7,13 @@
 namespace Aster
 {
 
-	SceneDocument::SceneDocument() : m_Scene(std::make_unique<Scene>())
+	SceneDocument::SceneDocument()
+		: m_Scene(std::make_unique<Scene>()), m_Snapshot(SceneSerializer::Serialize(*m_Scene))
 	{
 	}
 	std::string SceneDocument::Save() const
 	{
-		return SceneSerializer::Serialize(*m_Scene);
+		return m_Snapshot;
 	}
 
 	void SceneDocument::Load(std::string_view document)
@@ -20,8 +21,10 @@ namespace Aster
 		if (IsTransactionActive())
 			throw std::logic_error("Finish the active scene transaction before loading");
 		auto next = SceneSerializer::Deserialize(document);
+		auto snapshot = SceneSerializer::Serialize(*next);
 		const auto revision = UUID::Generate();
 		m_Scene = std::move(next);
+		m_Snapshot = std::move(snapshot);
 		m_Revision = revision;
 		m_Undo.clear();
 		m_Redo.clear();
@@ -41,7 +44,8 @@ namespace Aster
 			auto previous = Save();
 			auto patched = Json::parse(previous).patch(packet.at("patch"));
 			auto next = SceneSerializer::Deserialize(patched.dump());
-			if (SceneSerializer::Serialize(*next) == previous)
+			auto snapshot = SceneSerializer::Serialize(*next);
+			if (snapshot == previous)
 				return false;
 			const auto revision = UUID::Generate();
 			if (!IsTransactionActive())
@@ -50,6 +54,7 @@ namespace Aster
 				m_Redo.clear();
 			}
 			m_Scene = std::move(next);
+			m_Snapshot = std::move(snapshot);
 			m_Revision = revision;
 			TrimHistory();
 			return true;
@@ -68,7 +73,7 @@ namespace Aster
 			throw std::invalid_argument("Cannot duplicate an entity outside the document");
 		if (m_Scene->GetEntityCount() >= SceneSerializer::MaxEntities)
 			throw std::invalid_argument("Duplicate would exceed scene entity limit");
-		auto snapshot = nlohmann::json::parse(Save());
+		auto snapshot = nlohmann::json::parse(m_Snapshot);
 		const auto sourceID = source.ToString();
 		const auto& entities = snapshot.at("entities");
 		const auto record = std::find_if(entities.begin(), entities.end(),
@@ -100,6 +105,7 @@ namespace Aster
 		auto next = SceneSerializer::Deserialize(m_Undo.back());
 		const auto revision = UUID::Generate();
 		m_Redo.push_back(Save());
+		m_Snapshot = std::move(m_Undo.back());
 		m_Undo.pop_back();
 		m_Scene = std::move(next);
 		m_Revision = revision;
@@ -116,6 +122,7 @@ namespace Aster
 		auto next = SceneSerializer::Deserialize(m_Redo.back());
 		const auto revision = UUID::Generate();
 		m_Undo.push_back(Save());
+		m_Snapshot = std::move(m_Redo.back());
 		m_Redo.pop_back();
 		m_Scene = std::move(next);
 		m_Revision = revision;
@@ -134,7 +141,7 @@ namespace Aster
 	{
 		if (!IsTransactionActive())
 			return false;
-		const bool changed = Save() != *m_TransactionStart;
+		const bool changed = m_Snapshot != *m_TransactionStart;
 		if (changed)
 		{
 			m_Undo.push_back(*m_TransactionStart);
@@ -152,6 +159,7 @@ namespace Aster
 		auto restored = SceneSerializer::Deserialize(*m_TransactionStart);
 		const auto revision = UUID::Generate();
 		m_Scene = std::move(restored);
+		m_Snapshot = std::move(*m_TransactionStart);
 		m_Revision = revision;
 		m_TransactionStart.reset();
 		return true;

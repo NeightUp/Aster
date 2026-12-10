@@ -6,6 +6,7 @@
 #include "Aster/Editor/AgentServer.h"
 #include "Aster/Editor/AssetBrowser.h"
 #include "Aster/Editor/EditorLayout.h"
+#include "Aster/Editor/EditorSceneSnapshot.h"
 #include "Aster/Editor/EditorWorkspace.h"
 #include "Aster/Editor/ExportJob.h"
 #include "Aster/Editor/ExportPreview.h"
@@ -210,6 +211,7 @@ int main(int argc, char** argv)
 		auto& document = project.GetDocument();
 		Aster::InputState playInput;
 		Aster::PlaySession play;
+		Aster::EditorSceneSnapshot visibleSnapshot;
 		bool audiblePlay = false;
 		auto startPlay = [&](bool audible)
 		{
@@ -621,8 +623,7 @@ int main(int argc, char** argv)
 				}
 			}
 			ImGui::End();
-			auto snapshot = nlohmann::json::parse(play.GetScene() ? Aster::SceneSerializer::Serialize(*play.GetScene())
-																  : document.Save());
+			const auto& snapshot = visibleSnapshot.Refresh(document, play).Document;
 			place(0, 0.25f, 0.25f, 0.55f);
 			ImGui::Begin("Hierarchy");
 			ImGui::BeginDisabled(document.IsTransactionActive());
@@ -1034,7 +1035,7 @@ int main(int argc, char** argv)
 			place(0.25f, 0.25f, 0.45f, 0.55f);
 			ImGui::Begin("Viewport");
 			const auto& visibleScene = play.GetScene() ? *play.GetScene() : document.GetScene();
-			const auto currentSnapshot = Aster::SceneSerializer::Serialize(visibleScene);
+			const auto& currentSnapshot = visibleSnapshot.Refresh(document, play).Text;
 			const auto currentRoot = project.IsOpen() ? project.GetRoot() : std::filesystem::current_path();
 			ImGui::BeginDisabled(gizmo.IsActive());
 			if (ImGui::Button("Reload assets"))

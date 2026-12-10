@@ -1,5 +1,32 @@
 # Validation record
 
+## Cached authoring and visible-scene snapshots — 2026-12-10
+
+The shared document now prepares canonical text before publishing each scene
+replacement and exposes a borrowed owner-thread snapshot for read-only callers.
+History/gesture operations retain matching scene/text; project modified checks
+avoid serialization. Loading compact input whose canonical form exceeds 16 MiB
+now rejects before publication, rather than leaving a document that fails on Save.
+
+The editor's owned text/JSON display cache keys both document and play revisions,
+tick count and play/edit mode. Running ticks intentionally do not alter the
+play-control revision; faults may change scene data without advancing ticks.
+Hierarchy/Inspector and viewport share the cache, with a second refresh after GUI
+edits. No scene handles/pointers or borrowed component references are retained.
+
+Initial focused Windows Debug snapshot, document/history, project persistence,
+maximum-count duplication and native live-editor checks passed. Dedicated checks
+cover canonical input/output, owned Save versus borrowed text, no-op/rejected edits,
+undo/redo, gesture preview/rollback/commit, duplication, move ownership, canonical
+size rejection with redo preservation, running ticks, paused stability/step,
+partial scene changes on script faults, Stop restoration and cache data surviving
+source destruction. Final Windows Debug/Release configure/build and all 92 tests
+passed in each preset; the graphics-disabled build passed all 70 tests. Review
+covered canonical scene/text publication, history exception ordering, key
+invalidation, borrowed/owned data lifetime, GUI refresh order and editor-only
+dependency propagation. C++ formatting and git diff --check passed. Hosted
+Linux/macOS and sanitizer results for this increment remain pending.
+
 ## Entity duplication and bounded JSON parsing — 2026-12-10
 
 Inspector and agent duplication call SceneDocument::DuplicateEntity, which copies
@@ -33,8 +60,9 @@ Windows Debug/Release configure/build and all 91 tests passed in each preset;
 the graphics-disabled build passed all 69 tests. Review covered complete copies,
 UUID/handle ownership, history publication, busy guards, shared parsing errors,
 decoded key/depth validation and runtime/editor boundaries. C++ formatting,
-Python syntax and git diff --check passed. Linux/macOS and sanitizer checks for
-this increment remain pending hosted CI.
+Python syntax and git diff --check passed. Eight hosted jobs passed for ab5d95e,
+including both sanitizer jobs and macOS Debug. Linux graphics and macOS
+Release/graphics were still running/queued at this observation.
 
 ## Live-agent viewport navigation — 2026-12-10
 
@@ -54,9 +82,8 @@ Windows Debug/Release configure/build and all 89 tests passed in each preset;
 the graphics-disabled build passed all 67 tests. Full diff review covered numeric
 validation, camera preparation/publication, callback lifetime, busy guards and
 runtime/editor separation. C++ formatting, Python syntax and git diff --check
-passed. Ten hosted checks passed for dbc7ffd, including all graphics and both
-sanitizer jobs. macOS Release was cancelled before execution; its requested
-retry is running. No full matrix pass is claimed yet.
+passed. After retrying macOS Release, all eleven hosted checks passed for dbc7ffd,
+including all graphics and both sanitizer jobs.
 
 ## Opt-in audible editor play — 2026-12-10
 
@@ -89,7 +116,8 @@ module boundaries. Formatting, Python syntax and git diff --check passed.
 This confirms the local Windows default-device editor preview; other physical
 devices/platforms remain unverified. Ten hosted jobs passed for d8da9d4,
 including all graphics and both sanitizer jobs. macOS Release was cancelled
-before execution; its requested retry is queued. No full matrix pass is claimed.
+before execution, including on its retry. The later dbc7ffd full matrix passed
+with the audio implementation included; d8da9d4 itself has no full matrix pass.
 
 ## Transactional prefab authoring — 2026-12-10
 

@@ -129,7 +129,7 @@ namespace Aster
 
 	bool ProjectDocument::IsModified() const
 	{
-		return m_Document.Save() != m_SavedSnapshot;
+		return m_Document.GetSnapshot() != m_SavedSnapshot;
 	}
 
 	std::filesystem::path ProjectDocument::ResolveAsset(std::string_view path) const

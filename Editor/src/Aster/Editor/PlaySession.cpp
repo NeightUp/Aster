@@ -89,7 +89,8 @@ namespace Aster
 	{
 		if (m_Impl || document.IsTransactionActive())
 			throw std::logic_error("Finish the active gesture/play session before starting play");
-		auto next = std::make_unique<Impl>(SceneSerializer::Deserialize(document.Save()), root, input, audioOutput);
+		auto next =
+			std::make_unique<Impl>(SceneSerializer::Deserialize(document.GetSnapshot()), root, input, audioOutput);
 		const auto revision = UUID::Generate();
 		if (input)
 			input->EndTick();

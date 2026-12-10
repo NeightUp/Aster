@@ -136,6 +136,23 @@ confirmed Windows default-device editor playback, pause, resume and stop.
 
 ## Scene persistence
 
+SceneDocument publishes canonical bounded text alongside each validated scene.
+Save returns an owned copy; GetSnapshot borrows text until document mutation,
+move or destruction. Read-only scene access prevents independent cache mutation.
+Load validates canonical size before publication, including compact input whose
+pretty persisted form would exceed the byte limit. History and gesture rollback
+publish scene/text together. Project modified checks compare cached text.
+
+EditorSceneSnapshot owns visible-scene text and parsed JSON, keyed by document
+revision, play-control revision, tick count and play/edit mode. Hierarchy,
+Inspector and viewport reuse it while idle or paused, and refresh after GUI edits,
+gestures, running ticks, steps and faults that mutate a clone before advancing its
+tick count. A second refresh after Inspector edits keeps viewport updates current
+within that frame. The cache keeps no scene/component pointers; borrowed data
+expires at its next effective refresh. Active simulation and large edits still
+perform synchronous serialization/validation. Frame pipelining remains separate
+performance work.
+
 Bounded JSON inputs first use the upstream public SAX interface to reject
 duplicate decoded keys, excessive nesting and malformed text, then use its
 ordinary DOM parser. This avoids the pinned filtering callback parser's repeated

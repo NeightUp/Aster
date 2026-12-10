@@ -18,6 +18,12 @@ namespace Aster
 			return *m_Scene;
 		}
 		std::string Save() const;
+		// Borrowed canonical text, without serializing/copying on reads. Expires
+		// on document mutation, move or destruction. All access is owner-thread only.
+		std::string_view GetSnapshot() const
+		{
+			return m_Snapshot;
+		}
 		UUID GetRevision() const
 		{
 			return m_Revision;
@@ -51,6 +57,7 @@ namespace Aster
 	private:
 		void TrimHistory();
 		std::unique_ptr<Scene> m_Scene;
+		std::string m_Snapshot;
 		std::vector<std::string> m_Undo;
 		std::vector<std::string> m_Redo;
 		std::optional<std::string> m_TransactionStart;
