@@ -144,6 +144,11 @@ jobs:
       - name: macOS exported game presentation
         if: runner.os == 'macOS'
         run: python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/export-gpu-smoke-output --config Debug
+      - name: macOS BlockFall runtime and export
+        if: runner.os == 'macOS'
+        run: |
+          ./build/graphics/AsterRuntime --smoke --silent-audio --scene Examples/BlockFall.aster.json
+          python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/BlockFall.asterproject Examples/BlockFall.asterexport build/export-blockfall-smoke-output --config Debug
       - name: Linux validated presentation and resize
         if: runner.os == 'Linux'
         run: xvfb-run -a ./build/graphics/AsterRuntime --smoke --model Tests/Fixtures/Triangle.glb --require-validation
@@ -183,6 +188,11 @@ jobs:
       - name: Linux validated installed runtime
         if: runner.os == 'Linux'
         run: xvfb-run -a python3 Tests/RuntimeInstallSmoke.py "$(command -v cmake)" build/graphics Examples/Input.aster.json build/runtime-install-test-output --config Debug --require-validation
+      - name: Linux validated BlockFall runtime and export
+        if: runner.os == 'Linux'
+        run: |
+          xvfb-run -a ./build/graphics/AsterRuntime --smoke --silent-audio --scene Examples/BlockFall.aster.json --require-validation
+          xvfb-run -a python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/BlockFall.asterproject Examples/BlockFall.asterexport build/export-blockfall-smoke-output --config Debug --require-validation
       - name: Linux validated exported game
         if: runner.os == 'Linux'
         run: xvfb-run -a python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/export-game-smoke-output --config Debug --require-validation

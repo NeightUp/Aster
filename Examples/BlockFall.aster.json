@@ -1,0 +1,769 @@
+{
+  "format": "aster.scene",
+  "version": 1,
+  "entities": [
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001000",
+      "components": {
+        "Tag": {
+          "name": "BlockFall seed=1907"
+        },
+        "Transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Script": {
+          "asset": "Scripts/BlockFall.lua"
+        },
+        "AudioSource": {
+          "asset": "Assets/Tone.wav",
+          "volume": 0.035,
+          "loop": false,
+          "spatial": false,
+          "autoPlay": false
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001001",
+      "components": {
+        "Tag": {
+          "name": "Game camera"
+        },
+        "Transform": {
+          "position": [
+            2,
+            0.5,
+            32
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Camera": {
+          "verticalFov": 0.82,
+          "near": 0.1,
+          "far": 100
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001002",
+      "components": {
+        "Tag": {
+          "name": "Rendering"
+        },
+        "Transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0.95125124,
+            -0.16773126,
+            0.254887,
+            0.04494346
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "DirectionalLight": {
+          "color": [
+            1,
+            1,
+            1
+          ],
+          "intensity": 4
+        },
+        "RenderSettings": {
+          "exposure": 0,
+          "shadows": false,
+          "ambientOcclusion": {
+            "enabled": false,
+            "radius": 0.5,
+            "bias": 0.02,
+            "strength": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001003",
+      "components": {
+        "Tag": {
+          "name": "Board"
+        },
+        "Transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/BlockFall.gltf",
+          "mesh": 8
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001004",
+      "components": {
+        "Tag": {
+          "name": "Frame"
+        },
+        "Transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/BlockFall.gltf",
+          "mesh": 9
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001005",
+      "components": {
+        "Tag": {
+          "name": "Title"
+        },
+        "Transform": {
+          "position": [
+            -3.15,
+            11,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1.5,
+            1.5,
+            1.5
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/BlockFall.gltf",
+          "mesh": 20
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001020",
+      "components": {
+        "Tag": {
+          "name": "SCORE"
+        },
+        "Transform": {
+          "position": [
+            7,
+            8.5,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.9,
+            0.9,
+            0.9
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/BlockFall.gltf",
+          "mesh": 21
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001021",
+      "components": {
+        "Tag": {
+          "name": "LINES"
+        },
+        "Transform": {
+          "position": [
+            7,
+            5.5,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.9,
+            0.9,
+            0.9
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/BlockFall.gltf",
+          "mesh": 22
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001022",
+      "components": {
+        "Tag": {
+          "name": "NEXT"
+        },
+        "Transform": {
+          "position": [
+            7,
+            2,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.9,
+            0.9,
+            0.9
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/BlockFall.gltf",
+          "mesh": 23
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001023",
+      "components": {
+        "Tag": {
+          "name": "ARROWS MOVE"
+        },
+        "Transform": {
+          "position": [
+            7,
+            -4,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.9,
+            0.9,
+            0.9
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/BlockFall.gltf",
+          "mesh": 26
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001024",
+      "components": {
+        "Tag": {
+          "name": "UP ROTATE"
+        },
+        "Transform": {
+          "position": [
+            7,
+            -5,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.9,
+            0.9,
+            0.9
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/BlockFall.gltf",
+          "mesh": 27
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001025",
+      "components": {
+        "Tag": {
+          "name": "SPACE DROP"
+        },
+        "Transform": {
+          "position": [
+            7,
+            -6,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.9,
+            0.9,
+            0.9
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/BlockFall.gltf",
+          "mesh": 28
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001026",
+      "components": {
+        "Tag": {
+          "name": "P PAUSE"
+        },
+        "Transform": {
+          "position": [
+            7,
+            -7,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.9,
+            0.9,
+            0.9
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/BlockFall.gltf",
+          "mesh": 29
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001027",
+      "components": {
+        "Tag": {
+          "name": "R RESTART"
+        },
+        "Transform": {
+          "position": [
+            7,
+            -8,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.9,
+            0.9,
+            0.9
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/BlockFall.gltf",
+          "mesh": 30
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001100",
+      "components": {
+        "Tag": {
+          "name": "Counter digit"
+        },
+        "Transform": {
+          "position": [
+            7.0,
+            7.1,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/BlockFall.gltf",
+          "mesh": 10
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001101",
+      "components": {
+        "Tag": {
+          "name": "Counter digit"
+        },
+        "Transform": {
+          "position": [
+            7.55,
+            7.1,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/BlockFall.gltf",
+          "mesh": 10
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001102",
+      "components": {
+        "Tag": {
+          "name": "Counter digit"
+        },
+        "Transform": {
+          "position": [
+            8.1,
+            7.1,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/BlockFall.gltf",
+          "mesh": 10
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001103",
+      "components": {
+        "Tag": {
+          "name": "Counter digit"
+        },
+        "Transform": {
+          "position": [
+            8.65,
+            7.1,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/BlockFall.gltf",
+          "mesh": 10
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001104",
+      "components": {
+        "Tag": {
+          "name": "Counter digit"
+        },
+        "Transform": {
+          "position": [
+            9.2,
+            7.1,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/BlockFall.gltf",
+          "mesh": 10
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001105",
+      "components": {
+        "Tag": {
+          "name": "Counter digit"
+        },
+        "Transform": {
+          "position": [
+            9.75,
+            7.1,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/BlockFall.gltf",
+          "mesh": 10
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001110",
+      "components": {
+        "Tag": {
+          "name": "Counter digit"
+        },
+        "Transform": {
+          "position": [
+            7.0,
+            4.1,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/BlockFall.gltf",
+          "mesh": 10
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001111",
+      "components": {
+        "Tag": {
+          "name": "Counter digit"
+        },
+        "Transform": {
+          "position": [
+            7.55,
+            4.1,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/BlockFall.gltf",
+          "mesh": 10
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001112",
+      "components": {
+        "Tag": {
+          "name": "Counter digit"
+        },
+        "Transform": {
+          "position": [
+            8.1,
+            4.1,
+            0
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/BlockFall.gltf",
+          "mesh": 10
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001120",
+      "components": {
+        "Tag": {
+          "name": "Game status"
+        },
+        "Transform": {
+          "position": [
+            -3,
+            0,
+            2
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1.4,
+            1.4,
+            1.4
+          ]
+        }
+      }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000001121",
+      "components": {
+        "Tag": {
+          "name": "Status backdrop"
+        },
+        "Transform": {
+          "position": [
+            0,
+            0,
+            1.9
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        }
+      }
+    }
+  ]
+}

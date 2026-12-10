@@ -1,0 +1,11 @@
+{
+  "format": "aster.export",
+  "version": 1,
+  "scenes": [],
+  "assets": [
+    "Assets/BlockFall.gltf",
+    "Assets/Tone.wav",
+    "Scripts/BlockFall.lua",
+    "Assets/README.md"
+  ]
+}

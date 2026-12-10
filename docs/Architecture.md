@@ -359,6 +359,12 @@ components and exercises the public Lua gameplay API. Headless tests use the
 shared project and isolated play models, while GPU/export checks launch the same
 content. See `docs/EngineValidation.md` for coverage and its limits.
 
+The separate BlockFall project exercises a playable falling-block game through
+public scene/Lua/input/rendering/audio and export APIs. Its generated Aster-owned
+geometry includes counters and controls; seeded gameplay and authored starting
+cells support reproducible behavioral checks. No game-specific component is
+added to the engine. See `docs/BlockFall.md` for rules and example limits.
+
 ## Original specification acceptance map
 
 | Requirement | Delivered implementation | Validation / remaining limit |
@@ -372,7 +378,7 @@ content. See `docs/EngineValidation.md` for coverage and its limits.
 | Distributable game | Runtime-only SDK, explicit validated assets, native-library hashes and standalone ZIP startup | Windows export/import audit, macOS loader/GPU startup and clean Ubuntu runtime startup pass; signing is not automated |
 
 These results do not mark the full production specification complete. The earlier
-unreproduced transport crash remains tracked; actual
+transport crash and intermittent Windows editor shutdown failure remain tracked; actual
 device breadth, distribution/signing and deployment limits are explicit above.
 
 ## Sources and decisions

@@ -1,5 +1,42 @@
 # Validation record
 
+## BlockFall end-to-end authoring example — 2026-12-10
+
+A playable falling-block project uses public scene/Lua/input/rendering/audio and
+export APIs, with no game-specific engine component. Aster-owned generated glTF
+contains colored cubes, alpha-blended landing ghosts, a grid, geometric text,
+score/line digits and status panels. Seeded bags and authored starting cells
+support reproducible real-script gameplay checks through the shared PlaySession.
+
+Focused Debug behavior/runtime/export checks passed. Gameplay checks cover
+movement and walls, rotations, soft/hard drop, seven-bag uniqueness, pause/focus,
+game-over/restart, one-through-four-row clears and visible score/line digits,
+invalid starting levels, real imports/preflight and unchanged authoring state.
+Initial test integration needed explicit JSON/component headers and the correct
+MeshIndex field; those compile errors were corrected before the checks passed.
+
+Native GTX 1660 SUPER inspection verified the board, palette, ghost, counters,
+preview and pause panel. Thin grid lines, centered text, lighting and redundant
+stationary scene writes were improved after inspection. A short native D tap
+exposed gameplay's reliance on held state: press/release between fixed ticks had
+been ignored. The script now consumes press edges; the exact case has a headless
+regression and passed native movement, hard-drop/score and restart checks.
+All three inspected runtime sessions closed cleanly with offline audio.
+Windows Debug/Release configure/build and all 83 tests passed in each preset,
+including the game and exported-game runtime checks. Final seed-grammar and
+Unicode test-argument changes were rebuilt/rechecked in both configurations.
+Generated geometry/scene/project/export files reproduced byte-for-byte; decoded
+buffer lengths, all 25 authored entities and 32 generated meshes were reviewed.
+Full diff review covered grid/rules, bounded entity ownership, short input edges,
+HUD updates, validation/fault cleanup, seeded restart, asset provenance,
+package manifests, CMake and platform checks. Formatting, generator syntax and
+git diff --check passed. Hosted checks for BlockFall remain pending.
+
+All eleven CI jobs passed for each preceding physics/shutdown commit: f1f4210,
+0024ab6 and 07a304a, including all three graphics jobs and both sanitizers.
+These passing runs do not establish a cause or fix for either tracked
+intermittent shutdown/transport failure.
+
 ## Concurrent transport shutdown coverage — 2026-12-10
 
 The transport test now holds all four workers with queued owner-thread commands,

@@ -17,6 +17,11 @@ Its Aster-owned Transparency.gltf contains two overlapping unlit alpha-blended
 cards, regenerated with tools/GenerateTransparency.py, and is included in exports.
 Its gameplay script and `tools/GenerateEngineValidation.py` are Aster-authored.
 
+BlockFall.gltf, its cube palette, grid, panels and hand-authored geometric 3x5
+lettering are Aster-owned. Regenerate its geometry and scene/project/export files
+with tools/GenerateBlockFall.py. The game also uses the Aster-owned Tone.wav;
+its export has no HDRI, font file or other external asset dependency.
+
 `StudioSmall09_1k.hdr` is **Studio Small 09** by **Sergej Majboroda**, from
 [Poly Haven](https://polyhaven.com/a/studio_small_09), provided under
 [CC0 1.0 Universal](https://polyhaven.com/license). The downloaded HDR is
