@@ -1,5 +1,25 @@
 # Validation record
 
+## Thread-sanitizer build integration correction — 2026-12-10
+
+The first hosted thread-sanitizer job failed compilation in the physics adapter:
+GCC diagnosed Jolt's fence-based RefTarget::Release as unsupported by TSan under
+warnings-as-errors. The adapter had not selected Jolt's TSAN-specific acq_rel
+reference-count path. The custom Debug preset now exports JPH_TSAN_ENABLED and
+upstream's ReleaseTSAN allocator choices consistently through the Jolt target.
+Warnings remain errors; the dependency pin and source are unchanged. The focused
+transport/export tests do not establish concurrent physics support. The corrected
+instrumented build/run is still pending hosted CI.
+Local preprocessing confirmed the explicit empty macro selects the acq_rel path.
+Windows Debug/Release configure/build and all 80 tests passed in each preset with
+TSan disabled. Full diff review and git diff --check passed. The MSVC header
+correction passed all Windows build/graphics jobs for f6c20e2.
+
+Windows' filtered application crash record for the intermittent editor shutdown
+reports exception c0000008 (STATUS_INVALID_HANDLE), faulting in ntdll.dll. The
+matching archived report contains metadata but no dump/caller stack. This narrows
+the failure category without identifying the responsible handle or module.
+
 ## Intermittent live-editor shutdown investigation — 2026-12-10
 
 A subsequent Windows Release suite completed the live-agent operations/export,

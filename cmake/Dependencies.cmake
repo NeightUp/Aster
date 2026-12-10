@@ -64,6 +64,12 @@ foreach(aster_jolt_feature IN ITEMS USE_SSE4_1 USE_SSE4_2 USE_AVX USE_AVX2 USE_A
     set(${aster_jolt_feature} OFF CACHE BOOL "" FORCE)
 endforeach()
 aster_dependency(jolt https://github.com/jrouwe/JoltPhysics.git cf16769bb0ede9c45d57d06068ff0689e9702f5c SOURCE_SUBDIR Build)
+if(ASTER_ENABLE_THREAD_SANITIZER)
+    # Our preset is Debug, not upstream's ReleaseTSAN configuration. Select the
+    # same allocator mode and TSAN-safe acq_rel reference counting in every
+    # consumer, including the adapter where GCC diagnosed standalone fences.
+    target_compile_definitions(Jolt PUBLIC JPH_TSAN_ENABLED= JPH_DISABLE_TEMP_ALLOCATOR JPH_DISABLE_CUSTOM_ALLOCATOR)
+endif()
 
 aster_dependency(lua https://github.com/lua/lua.git 7579fc9d7ed90240487251dfb69168f8e64e9294)
 # Compile the official C/C++ common-subset sources as C++ so Lua errors unwind
