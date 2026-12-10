@@ -5,6 +5,7 @@ even with `ASTER_BUILD_GRAPHICS=OFF` and requires no display or graphics driver.
 
 ```sh
 AsterSceneTool new
+AsterSceneTool create-project path/to/NewGame "My Game"
 AsterSceneTool validate Examples/Validation.aster.json
 AsterSceneTool inspect Examples/Validation.aster.json
 AsterSceneTool normalize Examples/Validation.aster.json
@@ -16,6 +17,12 @@ AsterSceneTool export-plan Examples/Input.asterproject Examples/Input.asterexpor
 and `inspect` emit a version-1 `aster.result` object with `ok: true`, entity count,
 and, for inspection, entity UUIDs/names/component types. Errors emit `aster.result`
 with `ok: false` and an error string on stderr and exit status 1. Success exits 0.
+Inspection includes every serialized component type and preserves entity creation order;
+the order of names within each component list is not an API guarantee. Untagged
+entities omit name. Inspection validates scene data without opening referenced
+meshes, scripts or audio assets.
+`create-project` writes only a new directory, then opens it through the shared
+project/document model; see `docs/Projects.md` for protection and cleanup rules.
 `export-plan` validates an explicit asset recipe through the shared project model
 and emits a version-1 aster.export.plan object; see `docs/Export.md` for limits.
 The tool reads bounded files and never modifies an input file. Review emitted

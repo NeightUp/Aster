@@ -1,9 +1,7 @@
 #include "Aster/Editor/ExportPlan.h"
+#include "Aster/Editor/ProjectDocument.h"
 #include "Aster/Editor/SceneDocument.h"
 #include "Aster/Runtime/GamePackage.h"
-#include "Aster/Scene/CameraComponent.h"
-#include "Aster/Scene/MeshRendererComponent.h"
-#include "Aster/Scene/TransformComponent.h"
 
 #include <nlohmann/json.hpp>
 
@@ -112,21 +110,19 @@ int main(int argc, char** argv)
 			{"format", "aster.result"}, {"version", 1}, {"ok", true}, {"entityCount", scene.GetEntityCount()}};
 		if (command == "inspect")
 		{
+			const auto snapshot = Json::parse(document.Save());
 			result["entities"] = Json::array();
-			for (auto entity : scene.GetEntities())
+			for (const auto& entity : snapshot.at("entities"))
 			{
-				Json record = {{"id", scene.GetUUID(entity).ToString()}, {"components", Json::array()}};
-				if (scene.HasComponent<Aster::TagComponent>(entity))
+				const auto& components = entity.at("components");
+				Json record = {{"id", entity.at("id")}, {"components", Json::array()}};
+				for (const auto& [name, value] : components.items())
 				{
-					record["name"] = scene.GetComponent<Aster::TagComponent>(entity).Tag;
-					record["components"].push_back("Tag");
+					(void)value;
+					record["components"].push_back(name);
 				}
-				if (scene.HasComponent<Aster::TransformComponent>(entity))
-					record["components"].push_back("Transform");
-				if (scene.HasComponent<Aster::CameraComponent>(entity))
-					record["components"].push_back("Camera");
-				if (scene.HasComponent<Aster::MeshRendererComponent>(entity))
-					record["components"].push_back("MeshRenderer");
+				if (components.contains("Tag"))
+					record["name"] = components.at("Tag").at("name");
 				result["entities"].push_back(std::move(record));
 			}
 		}

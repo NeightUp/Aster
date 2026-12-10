@@ -78,6 +78,8 @@ add_test(NAME Editor.AgentCommands COMMAND AsterAgentControllerTests ${PROJECT_B
 set_tests_properties(Editor.AgentCommands PROPERTIES TIMEOUT 30)
 add_test(NAME Tool.ValidateScene COMMAND AsterSceneTool validate ${PROJECT_SOURCE_DIR}/Examples/Validation.aster.json)
 add_test(NAME Tool.InspectScene COMMAND AsterSceneTool inspect ${PROJECT_SOURCE_DIR}/Examples/Validation.aster.json)
+add_test(NAME Tool.CompleteInspection COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/Tests/SceneToolTests.py $<TARGET_FILE:AsterSceneTool> ${PROJECT_SOURCE_DIR}/Examples/EngineValidation.aster.json ${PROJECT_BINARY_DIR}/scene-tool-test-output)
+set_tests_properties(Tool.CompleteInspection PROPERTIES TIMEOUT 45)
 add_test(NAME Tool.ApplyCommands COMMAND AsterSceneTool apply ${PROJECT_SOURCE_DIR}/Examples/Validation.aster.json ${PROJECT_SOURCE_DIR}/Examples/RenameCamera.commands.json)
 add_test(NAME Tool.RejectMissingInput COMMAND AsterSceneTool validate ${PROJECT_SOURCE_DIR}/Examples/DoesNotExist.aster.json)
 set_tests_properties(Tool.RejectMissingInput PROPERTIES WILL_FAIL TRUE)

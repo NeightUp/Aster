@@ -1,5 +1,18 @@
 # Validation record
 
+## Complete headless component inspection — 2026-12-09
+
+The new Tool.CompleteInspection regression failed against the previous scene
+tool because inspection omitted serialized physics, scripting, audio and lighting
+components. Inspection now derives names from the shared validated document
+snapshot. Checks cover all eleven component types, entity UUID/order/name,
+optional tags, input preservation and inspection with missing referenced audio
+without opening a device or loading assets.
+
+Windows Debug and Release configure/build and all 72 tests passed. Formatting,
+complete diff review and whitespace checks passed. The preceding project-creation
+increment's Unix cleanup and cross-platform CI results remain pending.
+
 ## Validated project creation and direct editor launch — 2026-12-09
 
 ProjectDocument now creates a new directory containing a validated starter

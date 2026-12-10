@@ -126,6 +126,8 @@ because edits replace the scene and invalidate runtime handles.
 `AsterSceneTool` validates, inspects, normalizes and applies command files without
 graphics. It writes machine-readable results or complete scene JSON to stdout and
 never changes input files. See `docs/AgentCommands.md`.
+Inspection reports all serialized component names rather than a partial manual
+list; it preserves entity ordering and does not load referenced assets.
 
 An opt-in authenticated loopback HTTP agent endpoint controls the running editor:
 scene reads/edits/history, UUID selection, project open/save, asset reload, framing
