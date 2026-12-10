@@ -42,8 +42,11 @@ Application arguments and GUI project paths use UTF-8. On Windows, runtime,
 editor and scene tool read the native Unicode command line before converting
 arguments, so names outside the system ANSI code page are preserved. Filesystem
 paths use explicit UTF-8/native conversion. CLI JSON output is UTF-8.
-The default editor font has limited glyph coverage; unsupported characters can
-display fallback glyphs while their stored text and paths remain intact.
+The editor bundles pinned Noto Sans CJK SC Regular for Latin/CJK text and loads
+glyphs on demand. Its bytes remain owned until the ImGui context shuts down.
+Scripts or emoji outside that font's coverage can still display fallback glyphs
+while stored UTF-8 text and paths remain intact. The font and its license are
+in adjacent EditorResources; rebuilding AsterEditor restores missing resources.
 
 Project and scene loading validate isolated data before replacing the session.
 Malformed manifests, unknown/duplicate fields, unsupported versions, oversized

@@ -33,8 +33,38 @@ namespace Aster
 		m_Textures.erase(texture.GetTexID());
 	}
 
-	void GuiRenderer::VerifyReadback()
+	GuiReadbackTest GuiRenderer::PrepareReadback(bool verifyUnicodeFont)
 	{
+		if (!ImGui::GetCurrentContext() || !ImGui::GetFont() || !ImGui::GetFontBaked())
+			throw std::logic_error("GUI text verification requires an active ImGui font/frame");
+		if (verifyUnicodeFont)
+			for (ImWchar codePoint : std::array<ImWchar, 2>{0x4E2D, 0x6587})
+			{
+				if (!ImGui::GetFont()->IsGlyphInFont(codePoint) ||
+					!ImGui::GetFontBaked()->FindGlyphNoFallback(codePoint))
+					throw std::runtime_error("Editor font is missing required CJK glyphs");
+			}
+		GuiReadbackTest test{std::make_unique<ImDrawList>(ImGui::GetDrawListSharedData()), verifyUnicodeFont};
+		auto& list = *test.Commands;
+		list._ResetForNewFrame();
+		list.PushTexture(ImGui::GetIO().Fonts->TexRef);
+		list.PushClipRect({16, 12}, {48, 20});
+		list.AddRectFilled({8, 8}, {56, 24}, IM_COL32(255, 0, 0, 128));
+		list.PopClipRect();
+		if (verifyUnicodeFont)
+		{
+			list.PushClipRect({0, 32}, {64, 64});
+			list.AddText({2, 34}, IM_COL32_WHITE, "\xE4\xB8\xAD\xE6\x96\x87");
+			list.PopClipRect();
+		}
+		list.PopTexture();
+		return test;
+	}
+
+	void GuiRenderer::VerifyReadback(const GuiReadbackTest& test)
+	{
+		if (!ImGui::GetCurrentContext() || !test.Commands)
+			throw std::invalid_argument("GUI verification requires prepared geometry and its owning context");
 		nvrhi::TextureDesc desc;
 		desc.setWidth(64)
 			.setHeight(64)
@@ -47,19 +77,12 @@ namespace Aster
 		auto commands = m_Device->createCommandList();
 		if (!texture || !staging || !framebuffer || !commands)
 			throw std::runtime_error("GUI verification allocation failed");
-		ImDrawList list(ImGui::GetDrawListSharedData());
-		list._ResetForNewFrame();
-		list.PushTexture(ImGui::GetIO().Fonts->TexRef);
-		list.PushClipRect({16, 12}, {48, 20});
-		list.AddRectFilled({8, 8}, {56, 24}, IM_COL32(255, 0, 0, 128));
-		list.PopClipRect();
-		list.PopTexture();
 		ImDrawData data;
 		data.Valid = true;
 		data.DisplaySize = {64, 64};
 		data.FramebufferScale = {1, 1};
 		data.Textures = &ImGui::GetPlatformIO().Textures;
-		data.AddDrawList(&list);
+		data.AddDrawList(test.Commands.get());
 		CommandRecording recording(m_Device, commands);
 		commands->clearTextureFloat(texture, nvrhi::AllSubresources, nvrhi::Color(0, 0, 0, 1));
 		Draw(commands, framebuffer, data);
@@ -73,16 +96,24 @@ namespace Aster
 		if (!pixels)
 			throw std::runtime_error("GUI verification mapping failed");
 		bool correct = pitch >= 64 * 4;
+		size_t textPixels = 0;
 		for (size_t y = 0; correct && y < 64; ++y)
 			for (size_t x = 0; correct && x < 64; ++x)
 			{
 				const auto* pixel = pixels + y * pitch + x * 4;
+				if (test.UnicodeFont && y >= 32)
+				{
+					correct = pixel[0] == pixel[1] && pixel[1] == pixel[2] && pixel[3] == 255;
+					if (pixel[0])
+						++textPixels;
+					continue;
+				}
 				const int expected = x >= 16 && x < 48 && y >= 12 && y < 20 ? 128 : 0;
 				correct = std::abs(static_cast<int>(pixel[0]) - expected) <= 1 && pixel[1] == 0 && pixel[2] == 0 &&
 						  pixel[3] == 255;
 			}
 		m_Device->unmapStagingTexture(staging);
-		if (!correct)
+		if (!correct || (test.UnicodeFont && textPixels < 10))
 			throw std::runtime_error("GUI clipping/texture/blending readback failed");
 	}
 

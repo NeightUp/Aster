@@ -32,6 +32,8 @@ def main():
     expected = {executable} | {root / "bin" / library["path"] for library in info.get("nativeLibraries", [])}
     if not executable.is_file() or set((root / "bin").iterdir()) != expected:
         raise RuntimeError("Runtime installation missing or contains unexpected executables")
+    if (root / "EditorResources").exists() or (root / "bin" / "EditorResources").exists():
+        raise RuntimeError("Runtime installation contains editor font resources")
     for notice in ("GLFW.txt", "Jolt.txt", "Lua.txt", "miniaudio.txt", "LLVM.txt", "MinGW-w64-runtime.txt"):
         if not (root / "notices" / "licenses" / notice).is_file():
             raise RuntimeError("Missing runtime notice: " + notice)

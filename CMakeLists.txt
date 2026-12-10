@@ -120,6 +120,7 @@ endif()
 if(ASTER_BUILD_GRAPHICS)
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
     include(cmake/MacRuntime.cmake)
+    include(cmake/EditorFont.cmake)
     add_library(AsterGraphics STATIC
         Aster/src/Aster/Platform/Window.cpp
         Aster/src/Aster/Renderer/SceneRenderer.cpp
@@ -172,6 +173,7 @@ if(ASTER_BUILD_GRAPHICS)
     target_include_directories(AsterEditorUI PRIVATE "${PROJECT_BINARY_DIR}/generated")
     add_executable(AsterEditor Editor/Main.cpp)
     aster_attach_mac_runtime(AsterEditor)
+    aster_attach_editor_font(AsterEditor)
     set_target_properties(AsterEditor PROPERTIES CXX_EXTENSIONS OFF)
     target_link_libraries(AsterEditor PRIVATE AsterEditorUI AsterEditorAgent AsterBuildOptions nlohmann_json::nlohmann_json)
     if(MINGW AND ASTER_STATIC_MINGW_RUNTIME)

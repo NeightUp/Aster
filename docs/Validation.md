@@ -1,5 +1,28 @@
 # Validation record
 
+## Unicode editor font — 2026-12-09
+
+The editor now bundles unmodified Noto Sans CJK SC Regular 2.004, pinned by
+upstream revision, exact size and SHA-256, with its OFL notice. Download/cache
+tests cover offline reuse, repair, truncated/oversized rejection and temporary
+file cleanup. Rebuilding the editor restored a deliberately corrupted generated
+font copy to the pinned hash. Runtime installation checks exclude editor data.
+
+The GPU smoke verifies actual CJK glyph availability and rendered text pixels,
+alongside clipping and blending. Initial new QA code incorrectly queried the
+font after the frame ended; a guard isolated that failure. The corrected check
+prepares geometry during the active frame and verifies it after normal Render
+and texture upload, using the published platform texture list. Font bytes remain
+owned through context destruction, and ImGui consumers share 32-bit character ABI.
+
+Windows Debug and Release configure/build and all 74 tests passed. Computer-use
+validation displayed Chinese path characters and opened the matching project.
+Formatting and whitespace checks passed; full diff review covered font ownership,
+exception cleanup, dependency/license pins, ABI propagation and runtime isolation.
+Other scripts/emoji can still use fallback glyphs. Cross-platform results for this
+font increment remain pending. The preceding Unicode argument and headless
+inspection increments (72f8270 and 1c8ce83) both completed CI successfully.
+
 ## Unicode application arguments and project paths — 2026-12-09
 
 A Windows CLI check reproduced silent replacement of a Chinese project name

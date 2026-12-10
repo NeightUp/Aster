@@ -1,5 +1,6 @@
 #include "Aster/Audio/AudioSourceComponent.h"
 #include "Aster/Core/CommandLine.h"
+#include "Aster/Core/ExecutablePath.h"
 #include "Aster/Core/Path.h"
 #include "Aster/Editor/AgentController.h"
 #include "Aster/Editor/AgentServer.h"
@@ -19,11 +20,13 @@
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <imgui_impl_glfw.h>
 #include <iostream>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <string_view>
+#include <vector>
 
 namespace
 {
@@ -48,13 +51,37 @@ namespace
 		{
 			IMGUI_CHECKVERSION();
 			ImGui::CreateContext();
-			ImGui::GetIO().IniFilename = nullptr;
-			ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_NavEnableKeyboard;
-			ImGui::StyleColorsDark();
-			if (!ImGui_ImplGlfw_InitForVulkan(window, true))
+			try
+			{
+				ImGui::GetIO().IniFilename = nullptr;
+				ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_NavEnableKeyboard;
+				ImGui::StyleColorsDark();
+				const auto path =
+					Aster::GetExecutablePath().parent_path() / "EditorResources/NotoSansCJKsc-Regular.otf";
+				if (!std::filesystem::is_regular_file(path))
+					throw std::runtime_error("Editor font is missing; rebuild the AsterEditor target");
+				std::ifstream input(path, std::ios::binary | std::ios::ate);
+				const auto size = input.tellg();
+				if (size <= 0 || size > 32 * 1024 * 1024)
+					throw std::runtime_error("Editor font exceeds its size limit or cannot be read");
+				m_FontData.resize(static_cast<size_t>(size));
+				input.seekg(0);
+				if (!input.read(reinterpret_cast<char*>(m_FontData.data()),
+								static_cast<std::streamsize>(m_FontData.size())) ||
+					input.peek() != std::char_traits<char>::eof())
+					throw std::runtime_error("Cannot read a stable editor font");
+				ImFontConfig configuration;
+				configuration.FontDataOwnedByAtlas = false;
+				if (!ImGui::GetIO().Fonts->AddFontFromMemoryTTF(m_FontData.data(), static_cast<int>(m_FontData.size()),
+																13.0f, &configuration))
+					throw std::runtime_error("Cannot load the bundled editor font");
+				if (!ImGui_ImplGlfw_InitForVulkan(window, true))
+					throw std::runtime_error("Editor platform initialization failed");
+			}
+			catch (...)
 			{
 				ImGui::DestroyContext();
-				throw std::runtime_error("Editor platform initialization failed");
+				throw;
 			}
 		}
 		~GuiSession()
@@ -64,6 +91,10 @@ namespace
 		}
 		GuiSession(const GuiSession&) = delete;
 		GuiSession& operator=(const GuiSession&) = delete;
+
+	private:
+		// ImGui's dynamic glyph baking borrows these bytes until context shutdown.
+		std::vector<unsigned char> m_FontData;
 	};
 }
 
@@ -956,6 +987,7 @@ int main(int argc, char** argv)
 			ImGui::TextUnformatted(status.c_str());
 			ImGui::End();
 			gizmo.EndFrame(document);
+			auto verification = smoke && frame == 0 ? renderer.PrepareReadback(true) : Aster::GuiReadbackTest{};
 			ImGui::Render();
 			graphics.Present({0.035f, 0.04f, 0.055f, 1},
 							 [&](auto* commands, auto* framebuffer)
@@ -969,7 +1001,7 @@ int main(int argc, char** argv)
 				if (!viewportError.empty())
 					throw std::runtime_error(viewportError);
 				if (frame == 1)
-					renderer.VerifyReadback();
+					renderer.VerifyReadback(verification);
 				if (frame == 1)
 					addEntity();
 				if (frame == 2 && (!document.CanUndo() || !document.Undo() || !document.Redo()))

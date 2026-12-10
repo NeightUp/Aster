@@ -13,6 +13,7 @@ These additional notices do not make editor libraries dependencies of a game.
 
 | Dependency | Version / revision | License selected | Notice |
 | --- | --- | --- | --- |
+| Noto Sans CJK SC Regular (editor font only) | 2.004 / `523d033d6cb47f4a80c58a35753646f5c3608a78` | SIL Open Font License 1.1 | `licenses/NotoSansCJK.txt` |
 | MoltenVK (bundled macOS runtime only) | 1.4.2 / `db66022459ffb663aa2b50f6b018bc2e124f5edf` | Apache-2.0 | `licenses/MoltenVK.txt` |
 | MoltenVK SPIRV-Cross | `6c09849fe88c48eaed08413aa022aaa136a3a057` | Apache-2.0 | `licenses/Apache-2.0.txt` |
 | MoltenVK cereal | `a56bad8bbb770ee266e930c95d37fff2a5be7fea` | BSD-3-Clause | `licenses/cereal.txt` |
@@ -35,11 +36,23 @@ These additional notices do not make editor libraries dependencies of a game.
 | NVRHI | `648f745142a929a1a61c91799a3be1f6969bbcf8` | MIT | `licenses/NVRHI.txt` |
 | Vulkan-Headers and bundled Vulkan-Hpp | 1.4.352 / `015e25c3c91b70eb1a754d36fb14c4ba6ad9b0b9` | Apache-2.0 or MIT, per-file SPDX | `licenses/Vulkan-Headers.md`, `licenses/Apache-2.0.txt`, `licenses/Khronos-MIT.txt` |
 
-These permissive dependencies permit redistribution; preserve upstream copyright
-and license notices. No proprietary NVIDIA SDKs or DirectX backend are enabled.
+These licenses permit the bundled uses; preserve upstream copyright and license
+notices, including the OFL conditions for the unmodified editor font. No
+proprietary NVIDIA SDKs or DirectX backend are enabled.
 The optional portable development tools are not runtime dependencies and are not
 redistributed with the engine. Driver and validation-layer requirements remain
 platform-specific and must be checked during packaging.
+
+The editor font is the unmodified NotoSansCJKsc-Regular.otf from the Sans2.004
+revision above, Copyright (c) 2014-2021 Adobe. Its upstream Git blob is
+dc15562470b4f842321894787a0d066879ccff8b, size 16,437,364 bytes; the verified
+SHA-256 is 2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b.
+The OFL permits bundling with software while retaining the font's notice/license;
+it prohibits selling the font by itself and limits reserved names for modified
+versions. Aster does not modify the font. The source asset stays in .tools and
+is copied with its notice into the editor's EditorResources directory. It is
+excluded from the runtime SDK and game archives; the full SDK notice collection
+may retain its editor-only notice. No system font installation is performed.
 
 MoltenVK is Copyright (c) 2015-2026 The Brenwill Workshop Ltd.
 The optional macOS bundle uses the official public-API MoltenVK-macos.tar release,

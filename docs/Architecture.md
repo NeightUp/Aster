@@ -167,6 +167,11 @@ the inspector's validated history model. Physics dependencies reject removing
 Transform while a body/collider remains. Persistent layouts and broader authoring remain
 pending; this is not the finished editor.
 `AsterEditor --smoke` exercises rendering, document history and window resize.
+Its pinned OFL-licensed Noto Sans CJK font remains editor data in adjacent
+EditorResources, excluded from runtime installs. The editor owns the font bytes
+until ImGui context destruction; glyphs are baked on demand through the existing
+texture-update backend. Shared ImGui targets use 32-bit character storage.
+The smoke also checks CJK glyph availability and GPU text pixels.
 
 ## Static asset import
 

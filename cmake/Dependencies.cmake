@@ -135,7 +135,7 @@ if(ASTER_BUILD_GRAPHICS)
         "${PROJECT_SOURCE_DIR}/.cache/upstream/imgui/imgui_widgets.cpp"
         "${PROJECT_SOURCE_DIR}/.cache/upstream/imgui/backends/imgui_impl_glfw.cpp")
     target_include_directories(AsterImGui SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/.cache/upstream/imgui" "${PROJECT_SOURCE_DIR}/.cache/upstream/imgui/backends")
-    target_compile_definitions(AsterImGui PRIVATE GLFW_INCLUDE_NONE)
+    target_compile_definitions(AsterImGui PRIVATE GLFW_INCLUDE_NONE PUBLIC IMGUI_USE_WCHAR32)
     set(IMGUIZMO_BUILD_EXAMPLE OFF CACHE BOOL "" FORCE)
     aster_dependency(imguizmo https://github.com/CedricGuillemet/ImGuizmo.git 5b473bc30438dc128520b90b688745bca85c4a91)
     target_link_libraries(imguizmo PUBLIC AsterImGui)
