@@ -163,6 +163,26 @@ def main():
         original = call("scene.get")
         if call("viewport.status")["mode"] != "editor":
             raise RuntimeError("Editor did not start with its orbit camera")
+        call("entity.duplicate", {"expectedRevision": revision(), "entity": entity_id}, "invalid_params")
+        if call("scene.get") != original:
+            raise RuntimeError("Rejected singleton duplication changed the document")
+        duplicate_source = original["scene"]["entities"][1]
+        duplicate = call("entity.duplicate", {"expectedRevision": revision(), "entity": duplicate_source["id"]})
+        duplicate_scene = call("scene.get")["scene"]
+        if (len(duplicate_scene["entities"]) != len(original["scene"]["entities"]) + 1
+                or duplicate["entity"] == duplicate_source["id"]
+                or duplicate_scene["entities"][-1]["id"] != duplicate["entity"]
+                or duplicate_scene["entities"][-1]["components"] != duplicate_source["components"]
+                or call("editor.status")["selection"] != duplicate["entity"]):
+            raise RuntimeError("Live entity duplication did not preserve components or select its new UUID")
+        call("scene.undo", {"expectedRevision": revision()})
+        if call("scene.get")["scene"] != original["scene"]:
+            raise RuntimeError("Entity duplication was not one undoable change")
+        call("scene.redo", {"expectedRevision": revision()})
+        if call("scene.get")["scene"] != duplicate_scene or call("editor.status")["selection"] != duplicate["entity"]:
+            raise RuntimeError("Duplicate redo changed identity or selection")
+        call("scene.undo", {"expectedRevision": revision()})
+        original = call("scene.get")
         camera = call("viewport.camera", {"expectedRevision": revision(), "mode": "scene"})
         if camera["mode"] != "scene" or camera["active"] != "scene":
             raise RuntimeError("Authored camera preview was not selected")
@@ -319,6 +339,7 @@ def main():
         call("scene.apply", {"expectedRevision": authored_revision, "commands": commands}, "busy")
         call("project.save", {"expectedRevision": authored_revision}, "busy")
         call("prefab.instantiate", {"expectedRevision": authored_revision, "asset": "Prefab.json"}, "busy")
+        call("entity.duplicate", {"expectedRevision": authored_revision, "entity": entity_id}, "busy")
         call("export.plan", {"recipe": export_recipe}, "busy")
         call("editor.close", {"expectedRevision": authored_revision}, "busy")
         paused = control("pause")

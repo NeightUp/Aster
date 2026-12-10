@@ -95,6 +95,7 @@ Revisions are document identities, not authentication secrets or saved scene dat
 | `scene.apply` | `commands` | Apply a version-1 `aster.commands` object atomically; return changed/revision |
 | `scene.undo`, `scene.redo` | None | Shared GUI history; return changed/revision |
 | `editor.select` | `entity`: UUID string or null | Select an existing entity or clear selection |
+| `entity.duplicate` | `entity`: existing UUID string | Append a copy with a fresh UUID as one history entry; select and return its `entity` UUID and current revision |
 | `project.open` | `path`; optional `discardChanges` | Open a validated project; clear selection |
 | `project.create` | `path` (new directory), `name`; optional `discardChanges` | Create/open a validated starter project; clear selection |
 | `project.save` | None | Save the active scene with external-edit detection |
@@ -189,6 +190,18 @@ press. The borrowed physical input service is restored even if gameplay faults;
 the supplied snapshot is neither retained nor consumed. Ordinary GUI stepping
 and running play continue to use physical input. Capture the viewport after
 stepping to inspect the resulting game image.
+
+Entity duplication uses the shared SceneDocument operation and requires the
+current authoring revision. It rejects play, exports and GUI gestures. The source
+must be an existing UUID; malformed values return `invalid_params`, missing
+entities return `not_found`. The copy keeps the source name, transforms, asset
+references and all serialized components, with a fresh UUID in creation order.
+It is an independent copy, without prefab links or remapping of UUID strings
+inside scripts. Combined budgets still apply: copying an environment or render
+settings singleton is rejected, without silently removing its components.
+Failure preserves scene/revision/history/selection. Success is one undoable edit;
+redo restores the same copy UUID and selection rebinds by that UUID. No asset
+files are written; save the scene explicitly to persist the edit.
 
 Viewport camera selection is ephemeral view state, available only when the
 editor supplies its camera adapter. Mutations require expectedRevision and reject

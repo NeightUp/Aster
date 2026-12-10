@@ -24,6 +24,10 @@ namespace Aster
 		}
 		void Load(std::string_view document);
 		bool Apply(std::string_view commands);
+		// Append a serialized copy with a fresh UUID as one history entry. Requires
+		// an existing UUID and no active gesture. Validates combined scene budgets;
+		// rejection preserves document/history/revision. Success replaces handles.
+		UUID DuplicateEntity(UUID source);
 		bool Undo();
 		bool Redo();
 		// Validated Apply calls inside a gesture update the preview but create one

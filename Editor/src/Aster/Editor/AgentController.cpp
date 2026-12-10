@@ -165,7 +165,7 @@ namespace Aster
 							   {"startScene", m_Project.GetScenePath()}};
 				Json methods = Json::array({"editor.status", "scene.get", "scene.apply", "scene.undo", "scene.redo",
 											"editor.select", "project.open", "project.create", "project.save",
-											"export.plan", "assets.list", "prefab.instantiate"});
+											"export.plan", "assets.list", "prefab.instantiate", "entity.duplicate"});
 				if (m_Actions.FrameViewport)
 					methods.push_back("viewport.frame");
 				if (m_Actions.CaptureViewport)
@@ -252,6 +252,17 @@ namespace Aster
 				ready();
 				const bool changed = method == "scene.undo" ? document.Undo() : document.Redo();
 				result = {{"changed", changed}, {"revision", document.GetRevision().ToString()}};
+			}
+			else if (method == "entity.duplicate")
+			{
+				Fields(parameters, {"expectedRevision", "entity"});
+				ready();
+				const auto entityID = UUID::Parse(parameters.at("entity").get<std::string>());
+				if (!document.GetScene().IsAlive(document.GetScene().FindEntity(entityID)))
+					throw CommandError("not_found", "Entity is not in the active scene");
+				const auto created = document.DuplicateEntity(entityID);
+				m_Selection = created.ToString();
+				result = {{"entity", m_Selection}, {"revision", document.GetRevision().ToString()}};
 			}
 			else if (method == "editor.select")
 			{

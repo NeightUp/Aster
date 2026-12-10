@@ -218,6 +218,41 @@ int main(int argc, char** argv)
 			Check(project.GetDocument().Save() == before && revision() == unchangedRevision &&
 				  project.GetDocument().CanRedo());
 		}
+		{
+			const auto before = project.GetDocument().Save();
+			const auto sourceID =
+				project.GetDocument().GetScene().GetUUID(project.GetDocument().GetScene().GetEntities()[0]).ToString();
+			const auto beforeRevision = revision();
+			const auto copied = call("entity.duplicate", {{"expectedRevision", beforeRevision}, {"entity", sourceID}});
+			Check(copied["ok"] == true && copied["result"]["entity"] != sourceID &&
+				  selection == copied["result"]["entity"].get<std::string>());
+			const auto after = project.GetDocument().Save();
+			const auto copiedID = copied["result"]["entity"].get<std::string>();
+			Check(call("entity.duplicate", {{"expectedRevision", revision()}})["error"]["code"] == "invalid_params");
+			Check(call("entity.duplicate", {{"expectedRevision", revision()},
+											{"entity", sourceID},
+											{"offset", {1, 0, 0}}})["error"]["code"] == "invalid_params");
+			Check(call("entity.duplicate", {{"expectedRevision", beforeRevision},
+											{"entity", sourceID}})["error"]["code"] == "stale_revision");
+			for (const auto& invalid : Json::array({nullptr, false, 1, "not-a-uuid"}))
+				Check(call("entity.duplicate", {{"expectedRevision", revision()},
+												{"entity", invalid}})["error"]["code"] == "invalid_params");
+			Check(call("entity.duplicate", {{"expectedRevision", revision()},
+											{"entity", Aster::UUID::Generate().ToString()}})["error"]["code"] ==
+				  "not_found");
+			project.GetDocument().BeginTransaction();
+			Check(call("entity.duplicate", {{"expectedRevision", revision()}, {"entity", sourceID}})["error"]["code"] ==
+				  "busy");
+			Check(!project.GetDocument().CommitTransaction());
+			Check(project.GetDocument().Save() == after && selection == copiedID);
+			Check(call("scene.undo", {{"expectedRevision", revision()}})["ok"] == true &&
+				  project.GetDocument().Save() == before);
+			Check(call("editor.status")["result"]["selection"].is_null());
+			Check(call("scene.redo", {{"expectedRevision", revision()}})["ok"] == true &&
+				  project.GetDocument().Save() == after);
+			Check(call("editor.status")["result"]["selection"] == copiedID);
+			Check(call("scene.undo", {{"expectedRevision", revision()}})["ok"] == true);
+		}
 		Check(call("viewport.status")["error"]["code"] == "unavailable");
 		Check(call("viewport.capture")["error"]["code"] == "unavailable");
 		Check(call("viewport.navigate", {{"expectedRevision", revision()}})["error"]["code"] == "unavailable");

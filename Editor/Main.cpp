@@ -1009,6 +1009,19 @@ int main(int argc, char** argv)
 						apply(
 							nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/AudioSource"}}}));
 				}
+				if (ImGui::Button("Duplicate entity"))
+				{
+					try
+					{
+						selection = document.DuplicateEntity(Aster::UUID::Parse(selection)).ToString();
+						status = "Entity duplicated";
+					}
+					catch (const std::exception& error)
+					{
+						status = error.what();
+					}
+				}
+				ImGui::SameLine();
 				if (ImGui::Button("Delete entity"))
 				{
 					apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix}}}));

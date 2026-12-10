@@ -1,5 +1,6 @@
 #include "Aster/Scene/SceneSerializer.h"
 #include "Aster/Audio/AudioSourceComponent.h"
+#include "Aster/Core/JsonDocument.h"
 #include "Aster/Physics/PhysicsScene.h"
 #include "Aster/Scene/CameraComponent.h"
 #include "Aster/Scene/DirectionalLightComponent.h"
@@ -14,7 +15,6 @@
 #include <cmath>
 #include <initializer_list>
 #include <limits>
-#include <unordered_set>
 
 namespace Aster
 {
@@ -189,20 +189,7 @@ namespace Aster
 			throw std::invalid_argument("Scene document exceeds size limit");
 		try
 		{
-			std::vector<std::unordered_set<std::string>> keys;
-			auto callback = [&keys](int depth, Json::parse_event_t event, Json& value)
-			{
-				if (depth > 64)
-					throw std::invalid_argument("Scene document exceeds nesting limit");
-				if (event == Json::parse_event_t::object_start)
-					keys.emplace_back();
-				else if (event == Json::parse_event_t::object_end)
-					keys.pop_back();
-				else if (event == Json::parse_event_t::key && !keys.back().insert(value.get<std::string>()).second)
-					throw std::invalid_argument("Scene document contains duplicate object keys");
-				return true;
-			};
-			auto root = Json::parse(document.begin(), document.end(), callback);
+			auto root = Detail::ParseJsonDocument(document, MaxDocumentBytes);
 			Fields(root, {"format", "version", "entities"});
 			if (root.at("format") != "aster.scene" || !root.at("version").is_number_integer() ||
 				root.at("version") != 1)

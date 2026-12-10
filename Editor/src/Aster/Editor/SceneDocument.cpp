@@ -1,6 +1,7 @@
 #include "Aster/Editor/SceneDocument.h"
 #include "Aster/Core/JsonDocument.h"
 
+#include <algorithm>
 #include <numeric>
 
 namespace Aster
@@ -57,6 +58,37 @@ namespace Aster
 		{
 			throw std::invalid_argument(std::string("Invalid scene command: ") + error.what());
 		}
+	}
+
+	UUID SceneDocument::DuplicateEntity(UUID source)
+	{
+		if (IsTransactionActive())
+			throw std::logic_error("Finish the active scene transaction before duplicating");
+		if (!m_Scene->IsAlive(m_Scene->FindEntity(source)))
+			throw std::invalid_argument("Cannot duplicate an entity outside the document");
+		if (m_Scene->GetEntityCount() >= SceneSerializer::MaxEntities)
+			throw std::invalid_argument("Duplicate would exceed scene entity limit");
+		auto snapshot = nlohmann::json::parse(Save());
+		const auto sourceID = source.ToString();
+		const auto& entities = snapshot.at("entities");
+		const auto record = std::find_if(entities.begin(), entities.end(),
+										 [&](const auto& entity) { return entity.at("id") == sourceID; });
+		if (record == entities.end())
+			throw std::logic_error("Serialized source entity is missing");
+		auto copy = *record;
+		for (int attempt = 0; attempt < 128; ++attempt)
+		{
+			const auto id = UUID::Generate();
+			if (m_Scene->IsAlive(m_Scene->FindEntity(id)))
+				continue;
+			copy["id"] = id.ToString();
+			Apply(nlohmann::json{{"format", "aster.commands"},
+								 {"version", 1},
+								 {"patch", {{{"op", "add"}, {"path", "/entities/-"}, {"value", std::move(copy)}}}}}
+					  .dump());
+			return id;
+		}
+		throw std::runtime_error("Cannot allocate a unique duplicate UUID");
 	}
 
 	bool SceneDocument::Undo()

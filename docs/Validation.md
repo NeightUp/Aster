@@ -1,5 +1,41 @@
 # Validation record
 
+## Entity duplication and bounded JSON parsing — 2026-12-10
+
+Inspector and agent duplication call SceneDocument::DuplicateEntity, which copies
+the serialized entity with a fresh UUID and publishes through one validated
+Apply/history operation. All components/absence and asset paths remain intact;
+global singleton/component limits reject the entire copy. Undo/redo and selection
+use UUIDs, without retaining handles across document replacement.
+
+Initial focused Windows Debug tests passed for nine-component copies, absent
+components, fresh identities, undo/redo/branching, missing sources, gestures,
+global conflicts, schema/revisions, play/export guards and live-editor selection.
+The first test build exposed a string/JSON comparison in a new assertion; it was
+corrected to extract the string explicitly. Native UI inspection duplicated the
+throwaway tag-only entity, verified entity counts and selection after undo/redo,
+saved the fixture and closed cleanly. Automated wheel/drag input did not scroll
+the Inspector; clicking its scrollbar track did.
+
+The added 100,000-entity boundary fixture timed out after 90 seconds while loading.
+Stage output and a workspace-local LLDB attach identified the pinned nlohmann
+callback DOM parser's end_object loop scanning the complete growing parent array
+after each object. The owned probe was detached and stopped after diagnosis.
+Shared input validation now uses the [public SAX interface](https://json.nlohmann.me/features/parsing/sax_interface/)
+before ordinary DOM construction, preserving byte/depth/duplicate-key checks
+without that filtering scan. Scene deserialization uses the same helper.
+Dedicated checks cover primitives, malformed/trailing/comment/invalid-UTF-8 input,
+escaped duplicate keys, sibling key reuse, exact depth boundaries and large arrays.
+The corrected Windows Debug maximum-count duplication test passed in 7.11 seconds
+with its original 90-second limit; the dedicated 20,000-object JSON test passed
+in 0.48 seconds. Focused persistence/history/agent checks also passed. Final
+Windows Debug/Release configure/build and all 91 tests passed in each preset;
+the graphics-disabled build passed all 69 tests. Review covered complete copies,
+UUID/handle ownership, history publication, busy guards, shared parsing errors,
+decoded key/depth validation and runtime/editor boundaries. C++ formatting,
+Python syntax and git diff --check passed. Linux/macOS and sanitizer checks for
+this increment remain pending hosted CI.
+
 ## Live-agent viewport navigation — 2026-12-10
 
 The owner-thread live endpoint exposes the existing GUI orbit/pan/zoom controls
@@ -18,8 +54,9 @@ Windows Debug/Release configure/build and all 89 tests passed in each preset;
 the graphics-disabled build passed all 67 tests. Full diff review covered numeric
 validation, camera preparation/publication, callback lifetime, busy guards and
 runtime/editor separation. C++ formatting, Python syntax and git diff --check
-passed. Hosted checks for this increment have not run yet; local Windows checks
-do not establish Linux/macOS or sanitizer results for the new code.
+passed. Ten hosted checks passed for dbc7ffd, including all graphics and both
+sanitizer jobs. macOS Release was cancelled before execution; its requested
+retry is running. No full matrix pass is claimed yet.
 
 ## Opt-in audible editor play — 2026-12-10
 
@@ -50,9 +87,9 @@ Review covered master/voice state separation, lazy output, callback/thread
 ownership, stop/fault cleanup, silent defaults, parameter preconditions and
 module boundaries. Formatting, Python syntax and git diff --check passed.
 This confirms the local Windows default-device editor preview; other physical
-devices/platforms remain unverified. Nine hosted jobs passed for d8da9d4,
-including both sanitizer jobs and macOS graphics; Linux graphics and macOS
-Release were still running/queued at this observation.
+devices/platforms remain unverified. Ten hosted jobs passed for d8da9d4,
+including all graphics and both sanitizer jobs. macOS Release was cancelled
+before execution; its requested retry is queued. No full matrix pass is claimed.
 
 ## Transactional prefab authoring — 2026-12-10
 

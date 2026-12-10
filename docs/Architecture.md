@@ -136,6 +136,12 @@ confirmed Windows default-device editor playback, pause, resume and stop.
 
 ## Scene persistence
 
+Bounded JSON inputs first use the upstream public SAX interface to reject
+duplicate decoded keys, excessive nesting and malformed text, then use its
+ordinary DOM parser. This avoids the pinned filtering callback parser's repeated
+scans of growing parent arrays. Scene, command, project and package readers use
+the shared validation; file-size and component limits are unchanged.
+
 Entities have immutable persistent UUID metadata in addition to their opaque
 process-local handles. `GetUUID`/`FindEntity` map between them; loading or restoring
 a UUID never revives an old handle. UUIDs are random version 4 identifiers, not
@@ -245,6 +251,14 @@ inputs, document revision and gesture/export guards; play is allowed without
 simulation advancement. Navigation preserves authored scene/history/selection,
 and active scene-camera preview ignores it. Rejected pans preserve the entire
 orbit state. Readback returns the last completed image, not a synchronous redraw.
+
+Entity duplication in the Inspector and live endpoint uses
+SceneDocument::DuplicateEntity. It appends a serialized copy with a fresh UUID
+through one validated Apply/history operation. All serialized components,
+including absent components, are preserved; combined global limits still apply.
+Undo removes the copy and redo restores its UUID; selection rebinds by UUID.
+Invalid sources, active gestures and combined-budget failures preserve document
+state. No asset files are copied or prefab links created.
 
 ## Static asset import
 

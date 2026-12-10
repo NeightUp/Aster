@@ -1,5 +1,13 @@
 # Aster projects
 
+Select an entity in Hierarchy and choose **Duplicate entity** at the bottom of
+Inspector to append and select an independent copy. This is one shared undo/redo
+operation with a new UUID; redo restores that UUID. Components, transforms,
+names and project-relative references are preserved, including absent components.
+Global scene limits still apply, so singleton environment/settings copies fail
+without altering the scene. Play, export and active gestures disable the action.
+No asset files are copied; Save scene persists the authoring change.
+
 A version-1 manifest identifies the project root (the manifest's canonical parent
 directory), display name and initial scene:
 

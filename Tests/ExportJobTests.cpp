@@ -211,6 +211,12 @@ int main(int argc, char** argv)
 		Check(call(busyController, "viewport.navigate",
 				   {{"expectedRevision", revision.ToString()}, {"orbit", {10, 5}}})["error"]["code"] == "busy");
 		Check(navigations == 0);
+		Check(call(busyController, "entity.duplicate",
+				   {{"expectedRevision", revision.ToString()},
+					{"entity", project.GetDocument()
+								   .GetScene()
+								   .GetUUID(project.GetDocument().GetScene().GetEntities()[0])
+								   .ToString()}})["error"]["code"] == "busy");
 		Reject([&] { cancelling.Start(project, "Game.asterexport", root / "Second.zip"); });
 		Reject([&] { cancelling.Cancel("stale"); });
 		Check(call(busyController, "export.cancel",
