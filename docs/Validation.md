@@ -65,11 +65,11 @@ rechecked in each build after adding external-asset coverage. Review covered
 layout version compatibility, metadata/canonical plist bounds and types, SDK hash
 binding, staging confinement, no-overwrite publication and editor default export
 integration. Python syntax, C++ formatting and git diff --check passed.
-The macOS graphics job for 142dbea passed: bundled loader verification, actual
-exported validation-game/BlockFall presentation, readback and live editor checks
-all succeeded. Windows graphics, Windows Debug/Release, macOS Debug and the thread
-sanitizer also passed at this observation; the remaining jobs are still running.
-This is not yet a full matrix pass, and direct executable launches do not establish
+All 11 hosted jobs for [142dbea](https://github.com/NeightUp/Aster/actions/runs/48654852501)
+passed: macOS bundled loader and actual application validation-game/BlockFall
+presentation, all three platform matrices/graphics jobs, both sanitizers and the
+clean Ubuntu runtime check. The macOS validation ZIP was retained as an internal
+ARM64 Debug artifact. These direct executable launches do not establish
 LaunchServices, quarantine or publisher signing behavior. Existing real export
 checks now
 require version 2 on macOS and launch the archive's actual executable directly

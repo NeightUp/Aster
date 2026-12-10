@@ -69,7 +69,8 @@ ZIP in the background. Job status/cancellation are shared with live agents.
 
 Export the input demo with `./tools/Export.ps1 -Project Examples/Input.asterproject -Recipe Examples/Input.asterexport -Output build/exports/Input.zip`.
 The archive contains its runtime, explicitly listed content and checked hash
-manifest. Extract it and launch AsterRuntime.exe. See [game export](docs/Export.md)
+manifest. Extract it and launch AsterRuntime.exe. New macOS SDKs export an
+AsterGame.app bundle with configurable identity/version metadata. See [game export](docs/Export.md)
 for cross-platform commands, system dependencies and deployment limits.
 Open `--project Examples/MaterialGallery.asterproject` to compare six metal and
 dielectric spheres at three roughness values under a bundled Poly Haven HDRI.

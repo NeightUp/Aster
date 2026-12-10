@@ -397,9 +397,11 @@ process group, unreaped child identity and descriptor cleanup. See the [Windows 
 [wait](https://man7.org/linux/man-pages/man2/waitid.2.html) contracts.
 CLI ZIP export copies only listed files, revalidates staged assets, binds
 SDK/binary hashes and writes a checked integrity manifest. Packaged startup finds
-adjacent metadata/content without scene arguments or working-directory coupling.
-macOS graphics builds fetch pinned MoltenVK into .tools, use the same adjacent
-provider for GLFW/NVRHI, and include hashed native libraries in SDK/game archives.
+metadata/content in its executable layout without scene arguments or CWD coupling.
+macOS graphics builds fetch pinned MoltenVK into .tools and use the same provider
+for GLFW/NVRHI (adjacent in flat SDKs, Frameworks in applications). SDK/game
+archives include hashed native libraries. Application ZIP loader/presentation and
+all 11 hosted checks passed for 142dbea; signing/quarantine remain unverified.
 macOS loader/package checks passed CI for `87541a6` and do not establish GPU support.
 macOS renderer, SSAO, editor, gizmo/input/live-control and exported-game GPU checks
 passed the graphics job for `764e2b4` on Apple's Paravirtual device through MoltenVK.
