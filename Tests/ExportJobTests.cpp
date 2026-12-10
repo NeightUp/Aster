@@ -190,10 +190,10 @@ int main(int argc, char** argv)
 			std::ifstream input(path, std::ios::binary);
 			return nlohmann::json::parse(input).get<std::vector<std::string>>();
 		};
-		auto optionValue = [](const std::vector<std::string>& arguments, std::string_view flag)
+		auto optionValue = [](const std::vector<std::string>& toolArguments, std::string_view flag)
 		{
-			const auto found = std::find(arguments.begin(), arguments.end(), flag);
-			Check(found != arguments.end() && std::next(found) != arguments.end());
+			const auto found = std::find(toolArguments.begin(), toolArguments.end(), flag);
+			Check(found != toolArguments.end() && std::next(found) != toolArguments.end());
 			return *std::next(found);
 		};
 		const auto owned = readArguments(root / "Options.zip");

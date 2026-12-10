@@ -466,7 +466,8 @@ old SDKs retain flat version-1 exports. Verification checks layout, bounded plis
 metadata and SDK-bound executable/library hashes. Portable opaque archive tests
 are separate from the configured actual macOS exported loader/game checks;
 native results are recorded only after observation. A further LaunchServices
-open/log check is configured, with its native result pending. Download quarantine,
+open/log check passed macOS Debug graphics for 4712e3a, including custom live
+export metadata. Release coverage awaits the expanded matrix. Download quarantine,
 signing and notarization remain distribution work.
 
 | Requirement | Delivered implementation | Validation / remaining limit |

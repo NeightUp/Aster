@@ -1,5 +1,17 @@
 # Validation record
 
+## GCC export-test shadow warning — 2026-12-10
+
+Both Linux sanitizer builds for 4712e3a stopped before tests: GCC rejected the
+new export-job test lambda parameter named arguments because it shadows main's
+owned argument vector under -Werror=shadow. The Windows Clang build accepted it.
+The lambda parameter is now toolArguments; behavior and production code are
+unchanged. Local Debug/Release configure/build and all 95 tests passed in each
+preset; all 73 graphics-disabled tests passed. Entire-diff review, repository C++
+formatting, workflow lint and git diff --check passed. GCC and sanitizer rechecks
+await the next hosted run. The failed sanitizer jobs do not establish a runtime
+sanitizer failure or pass.
+
 ## Configured Release graphics matrix — 2026-12-10
 
 The graphics workflow now selects Debug and Release for each of Windows, macOS
@@ -33,7 +45,12 @@ publisher signing/notarization behavior. Windows Debug/Release export rechecks
 passed for both real games; these do not execute the macOS branch. Python syntax
 and git diff --check passed. Review covered exact application targeting, new-instance
 launching, separate completion/exit-status checks, bounded log reads, timeout
-cleanup scope and literal extended-regex quoting. Native results await the next push.
+cleanup scope and literal extended-regex quoting. The macOS graphics job for
+[4712e3a](https://github.com/NeightUp/Aster/actions/runs/48657340321) passed loader,
+validation-game and BlockFall LaunchServices startup, including their preceding
+direct launches, plus renderer/editor checks. This targeted result is not a full
+matrix pass: both sanitizer builds for that source stopped at the separate test
+shadow warning recorded above.
 
 ## Editor and agent bundle export options — 2026-12-10
 
@@ -56,8 +73,10 @@ builds. The live editor test passed with invalid-option rejection. Entire-diff
 review covered schema/revision ordering, bounded matching, optional-value reset,
 worker copies, explicit argv, project/history isolation and disabled GUI inputs.
 C++ formatting, Python syntax and git diff --check passed. This Windows host
-cannot establish the macOS-only input fields; hosted custom-option checks await
-the next source push.
+cannot establish physical interaction with the macOS-only fields. The macOS
+graphics job for 4712e3a compiled that GUI branch and passed the real editor's
+custom identifier/version export and plist verification. Its full matrix did
+not pass because of the separate GCC test warning recorded above.
 
 ## macOS application ZIP assembly — 2026-12-10
 
