@@ -16,6 +16,9 @@ captures crash backtraces, preserves the native exit status, and redacts tokens
 from bounded logs. Normal runs use no debugger. A later intermittent Windows
 editor shutdown failure is also tracked in Validation.md; passing repetitions
 have not established its cause or a fix.
+The separate Linux thread-sanitized transport/export checks and deliberate-race
+probe passed hosted CI for 4277e3e. Twenty further normal Windows live-editor
+edit/export/close repetitions passed without reproducing the shutdown failure.
 
 ## Start and connect
 

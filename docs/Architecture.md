@@ -88,8 +88,10 @@ preflight limits and preserve values on rejected writes; lifecycle/audio adapter
 apply changes during their normal synchronization. Lua and native callers can
 create/change/remove complete physics bodies through an atomic headless scene
 adapter, with shared validation and rollback. Contact
-callbacks and overlap/shape queries remain pending. Closest-hit
-segment ray queries are available in the physics adapter and Lua; see `docs/Physics.md`.
+callbacks and other shape queries remain pending. Closest-hit
+segment ray and bounded narrow-phase sphere-overlap queries are available in the
+physics adapter and Lua; overlap results are unique bodies in creation order.
+See `docs/Physics.md`.
 Editor play/pause/single-step uses an isolated scene clone with offline audio,
 shared GUI/agent controls and protected authoring history; see `docs/PlayMode.md`.
 Runtime camera selection uses owned value snapshots and is refreshed after
@@ -147,8 +149,11 @@ Transport tests now build independently of graphics so the headless sanitizer
 configuration also covers the HTTP adapter and pinned implementation. The
 expanded 55-test Linux sanitizer suite passed CI for `16f80ee`.
 The separate Linux thread-sanitized preset instruments transport/export tests
-and their linked dependencies for race detection. Its first hosted result is
-pending; it does not establish that the earlier unreproduced crash is fixed.
+and their linked dependencies for race detection. Transport/export checks and a
+deliberate-race detection probe passed hosted Linux CI for 4277e3e. This does not
+establish that either earlier intermittent crash is fixed; twenty further normal
+Windows live-editor edit/export/close repetitions passed without reproducing the
+shutdown failure.
 
 `AsterEditor` uses pinned Dear ImGui with its GLFW platform adapter and an owned
 NVRHI renderer, including dynamic font textures, clipping and vertex offsets.
@@ -355,8 +360,8 @@ content. See `docs/EngineValidation.md` for coverage and its limits.
 | C++/CMake core and scene data | C++20 static Aster, opaque entities and eleven component codecs | Debug/Release behavior suites; headless sanitizer CI |
 | Standalone editor and AI control | Hierarchy/inspector, viewport/picking/gizmos, persistent layout, history/project creation, isolated play, background export and authenticated owner-thread commands | Windows hardware and Linux/macOS graphics checks; broader authoring polish remains |
 | Requested renderer | Static glTF PBR, HDR/display transform, HDRI diffuse/specular IBL, filtered shadows, SSAO and sorted alpha blending | Pixel/readback checks on Windows, Mesa Vulkan and macOS MoltenVK, including alpha blending; no skinning/animation |
-| Physics | Jolt bodies/colliders, fixed steps, authoring and Lua body/velocity/impulse/kinematic/ray control | Headless behavior and runtime checks; contacts/joints/shape queries are additional work |
-| Gameplay | Lua lifecycle, entities/components, creation/destruction, prefabs and input | Integrated game exercises all 63 registered names, including entity equality; dedicated error/ownership tests |
+| Physics | Jolt bodies/colliders, fixed steps, authoring and Lua body/velocity/impulse/kinematic/ray/overlap control | Headless behavior and runtime checks; contacts/joints/other shape queries are additional work |
+| Gameplay | Lua lifecycle, entities/components, creation/destruction, prefabs and input | Integrated game exercises all 64 registered names, including entity equality and sphere overlaps; dedicated error/ownership tests |
 | Audio | miniaudio, authored sources and Lua controls | Offline tests on all three OSes and confirmed Windows device output; other physical devices remain unverified |
 | Distributable game | Runtime-only SDK, explicit validated assets, native-library hashes and standalone ZIP startup | Windows export/import audit, macOS loader/GPU startup and clean Ubuntu runtime startup pass; signing is not automated |
 

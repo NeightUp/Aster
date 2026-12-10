@@ -57,6 +57,7 @@ Engine API:
 | `Aster.GetEntities()` | Creation-ordered array of opaque handles |
 | `Aster.SpawnPrefab(asset, x,y,z)` | Array of new entities; offset optional |
 | `Aster.RayCast(ox,oy,oz,dx,dy,dz)` | Closest physics hit or nil; see `docs/Physics.md` |
+| `Aster.OverlapSphere(x,y,z,radius)` | Entity table for solid/sensor sphere overlaps in creation order; see `docs/Physics.md` |
 | `entity:IsAlive()` | Safe after destruction |
 | `entity:Destroy()` | Destroys the live entity |
 | `entity:GetUUID()` | Persistent UUID string |

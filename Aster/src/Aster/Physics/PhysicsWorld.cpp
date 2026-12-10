@@ -9,6 +9,8 @@
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/CastResult.h>
+#include <Jolt/Physics/Collision/CollideShape.h>
+#include <Jolt/Physics/Collision/CollisionCollector.h>
 #include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
@@ -18,6 +20,7 @@
 #include <Jolt/RegisterTypes.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -412,6 +415,42 @@ namespace Aster
 			}
 			throw std::runtime_error("Ray hit has no scene entity");
 		}
+		std::vector<Entity> OverlapSphere(glm::vec3 center, float radius)
+		{
+			if (!std::isfinite(radius) || radius < 0.001f || radius > 10000)
+				throw std::invalid_argument("Overlap sphere radius must be in [0.001,10000]");
+			Bounded(center, 1000000);
+			for (int axis = 0; axis < 3; ++axis)
+				if (std::abs(static_cast<double>(center[axis])) + radius > 1000000)
+					throw std::invalid_argument("Overlap sphere exceeds world bounds");
+			Synchronize();
+			class Collector final : public JPH::CollideShapeCollector
+			{
+			public:
+				std::set<JPH::BodyID> Bodies;
+				void AddHit(const JPH::CollideShapeResult& hit) override
+				{
+					Bodies.insert(hit.mBodyID2);
+				}
+			} collector;
+			// Primitive body count is bounded by Synchronize; collect body identities
+			// rather than contact points so duplicates cannot grow the result.
+			const JPH::SphereShape shape(radius);
+			m_System.GetNarrowPhaseQuery().CollideShape(&shape, JPH::Vec3::sReplicate(1),
+														JPH::RMat44::sTranslation(Position(center)),
+														JPH::CollideShapeSettings{}, Position(center), collector);
+			std::vector<Entity> result;
+			result.reserve(collector.Bodies.size());
+			for (auto entity : m_Scene.GetEntities())
+			{
+				const auto entry = m_Entries.find(m_Scene.GetUUID(entity));
+				if (entry != m_Entries.end() && collector.Bodies.erase(entry->second.Body))
+					result.push_back(entity);
+			}
+			if (!collector.Bodies.empty())
+				throw std::runtime_error("Overlap hit has no scene entity");
+			return result;
+		}
 		void SetLinearVelocity(Entity entity, glm::vec3 velocity)
 		{
 			Bounded(velocity, 10000);
@@ -490,5 +529,9 @@ namespace Aster
 	std::optional<PhysicsRayHit> PhysicsWorld::RayCast(glm::vec3 origin, glm::vec3 displacement)
 	{
 		return m_Impl->RayCast(origin, displacement);
+	}
+	std::vector<Entity> PhysicsWorld::OverlapSphere(glm::vec3 center, float radius)
+	{
+		return m_Impl->OverlapSphere(center, radius);
 	}
 }

@@ -39,7 +39,7 @@ the current scene pose and authored initial velocity, not a solver checkpoint.
 Commands expose linear velocity, dynamic impulses and one-tick kinematic targets.
 Kinematic target velocity stops after its tick; explicit kinematic linear velocity
 continues. Sensors permit overlap without response. Continuous dynamic bodies use
-linear-cast CCD. Contact callbacks, overlap/shape queries, collision groups, mesh colliders,
+linear-cast CCD. Contact callbacks, other shape queries, collision groups, mesh colliders,
 joints, interpolation and angular commands remain pending.
 
 `RayCast(origin, displacement)` synchronizes scene edits and returns the closest
@@ -56,6 +56,21 @@ or publish simulation poses. Returned handles have the normal scene lifetime.
 Lua callbacks can call `Aster.RayCast(ox,oy,oz,dx,dy,dz)`. A miss returns nil; a hit
 returns entity,fraction,px,py,pz,nx,ny,nz. A physics world is required. Like other
 physics APIs, this is unavailable during module initialization.
+
+`OverlapSphere(center, radius)` returns an owned vector of entity handles for
+static, kinematic, dynamic and sensor bodies touching a sphere. Results contain
+each body once, in entity creation order, with at most the world's 4096 bodies.
+It uses narrow-phase collider geometry with Jolt's contact tolerance, rather than
+returning broad-phase bounding-box candidates. Radius must be finite and in
+[0.001,10000] metres; the complete query bounds must stay within +/-1000000 per
+axis. Queries synchronize valid scene edits without advancing simulation or
+changing scene poses. Handles retain their usual scene lifetime. There are no
+per-query exclusions, layer filters or contact details in this result.
+
+Lua `Aster.OverlapSphere(x,y,z,radius)` returns a 1-based entity table, empty on a
+miss. A physics service and an active lifecycle callback are required, as for
+RayCast. Invalid arguments or invalid body definitions raise contextual script
+errors. Query results are snapshots and do not keep entities alive.
 
 Lua can author body definitions without a PhysicsWorld service:
 

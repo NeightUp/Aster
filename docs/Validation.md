@@ -1,5 +1,40 @@
 # Validation record
 
+## Sphere-overlap gameplay queries — 2026-12-10
+
+PhysicsWorld and Lua now expose bounded narrow-phase sphere overlap queries.
+Owned results include solid/sensor bodies once each in entity creation order;
+queries synchronize edits without ticking or changing scene poses. Tests cover
+all 4096 bodies, all three collider shapes and motion modes, sensors, containment,
+misses despite overlapping AABBs, rotated/mirrored/nonuniform boxes, entity
+destruction/UUID replacement/removal, invalid definitions and repair, finite
+radius/world bounds, unchanged authored poses, and Lua result/error handling.
+Both the core validation scene and real EngineValidation game exercise the API.
+The gameplay registration count is now 64, including entity equality.
+
+Initial focused Debug physics checks passed after fixing the test's use of
+pcall, which is intentionally unavailable in the bounded Lua environment.
+One direct launch omitted the development DLL path and failed before test
+startup; rerunning with the workspace toolchain on PATH executed the test.
+Windows Debug and Release configure/build and all 80 tests passed in each preset,
+including GPU, live-agent and exported-game startup. The additional core
+validation-scene assertion was rebuilt/rechecked in Debug after that suite; the
+Release suite included it. All 64 registration names were counted against the
+validation game's API coverage. Full diff review covered bounds, stable ordering,
+scene/handle ownership, query-only synchronization, Lua unwinding and tests.
+Repository C++ formatting and git diff --check passed. Hosted platform/sanitizer
+checks for the overlap change remain pending.
+
+## Observed thread-sanitizer result — 2026-12-10
+
+The corrected job for 4277e3e built instrumented dependencies/transport/export and
+passed all three checks: Editor.AgentTransport, Export.BackgroundJob and the
+deliberate-race probe. The probe requires a real data-race report and exit 66;
+broken sanitizer startup is rejected. This establishes execution of the race
+checks, not a fix for either intermittent crash. Twenty further normal Windows
+Release live-editor edit/export/close repetitions passed without a debugger.
+The c0000008 shutdown failure remains unresolved.
+
 ## Thread-sanitizer build integration correction — 2026-12-10
 
 The first hosted thread-sanitizer job failed compilation in the physics adapter:

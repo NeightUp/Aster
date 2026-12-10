@@ -2,6 +2,7 @@
 #include "Aster/Physics/PhysicsScene.h"
 #include <memory>
 #include <optional>
+#include <vector>
 
 namespace Aster
 {
@@ -34,6 +35,11 @@ namespace Aster
 		// Closest solid/sensor hit on origin + fraction * displacement. Synchronizes
 		// scene edits first; no simulation tick. A miss returns nullopt.
 		std::optional<PhysicsRayHit> RayCast(glm::vec3 origin, glm::vec3 displacement);
+		// Solid and sensor overlaps, once per body in entity creation order. Uses
+		// narrow-phase collider geometry and Jolt's contact tolerance. Synchronizes
+		// edits without advancing simulation. Radius is in [0.001,10000] metres;
+		// the query bounds must stay within +/-1000000 on every axis.
+		std::vector<Entity> OverlapSphere(glm::vec3 center, float radius);
 
 	private:
 		class Impl;
