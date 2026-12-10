@@ -21,8 +21,9 @@ namespace Aster
 			m_Error = error.what();
 		}
 	}
-	void AssetBrowser::Draw(const ProjectDocument& project)
+	std::optional<std::string> AssetBrowser::Draw(const ProjectDocument& project, bool allowInstantiation)
 	{
+		std::optional<std::string> instantiate;
 		if (m_Project != project.GetProjectFile())
 		{
 			m_Project = project.GetProjectFile();
@@ -40,7 +41,7 @@ namespace Aster
 		}
 		ImGui::EndDisabled();
 		if (!m_Open)
-			return;
+			return {};
 		ImGui::SetNextWindowSize({600, 400}, ImGuiCond_FirstUseEver);
 		const auto* viewport = ImGui::GetMainViewport();
 		ImGui::SetNextWindowPos(
@@ -103,8 +104,15 @@ namespace Aster
 				if (ImGui::Button("Copy path"))
 					ImGui::SetClipboardText(m_Selected.c_str());
 				ImGui::EndDisabled();
+				ImGui::SameLine();
+				ImGui::BeginDisabled(!allowInstantiation ||
+									 !(m_Selected.ends_with(".json") || m_Selected.ends_with(".prefab")));
+				if (ImGui::Button("Instantiate prefab"))
+					instantiate = m_Selected;
+				ImGui::EndDisabled();
 			}
 		}
 		ImGui::End();
+		return instantiate;
 	}
 }

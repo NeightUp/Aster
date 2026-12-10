@@ -98,6 +98,7 @@ Revisions are document identities, not authentication secrets or saved scene dat
 | `project.open` | `path`; optional `discardChanges` | Open a validated project; clear selection |
 | `project.create` | `path` (new directory), `name`; optional `discardChanges` | Create/open a validated starter project; clear selection |
 | `project.save` | None | Save the active scene with external-edit detection |
+| `prefab.instantiate` | `asset`: project-relative prefab path; optional three-number `offset` | Append fresh UUIDs in one undoable edit; select/return created entities |
 | `export.plan` | `recipe`: version-1 `aster.export` object; no revision required | Read-only validated file/scene lists, content byte count and current revision |
 | `export.status` | None; no revision required | Job ID, state, output, message and authoring revision |
 | `export.start` | `recipePath`, `outputPath` | Start packaging a saved project; relative paths start at the project root |
@@ -118,6 +119,14 @@ is explicitly true. Agent mutations return `busy` during a GUI gesture; reads ca
 inspect its current preview. Unknown methods/fields and malformed parameters are
 rejected. Use JSON Patch `test` operations on entity UUIDs before indexed edits.
 IDs correlate responses; they do not provide a persistent deduplication journal.
+
+Prefab instantiation requires an open project and current `expectedRevision`,
+and rejects play, gestures and exports. It uses ProjectDocument's rooted loader,
+combined-scene validation and shared document history. Results contain creation-ordered
+`entities` UUID strings and the resulting `revision`. Empty prefabs return no
+entities and preserve revision/selection/history. Source files are never written;
+save the edited scene explicitly. Asset references remain project-root-relative,
+and the offset translates all created positions. See `docs/Prefabs.md`.
 
 Play commands require both the current authoring `expectedRevision` and the
 `expectedPlayRevision` returned by play.status. A mismatch in the latter returns

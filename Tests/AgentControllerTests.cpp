@@ -1,5 +1,6 @@
 #include "Aster/Editor/AgentController.h"
 #include "Aster/Editor/ViewportImage.h"
+#include "Aster/Scene/TransformComponent.h"
 #include <algorithm>
 #include <fstream>
 #include <iostream>
@@ -174,6 +175,49 @@ int main(int argc, char** argv)
 									  {"name", "Next"},
 									  {"discardChanges", true}})["ok"] == true);
 		Check(project.GetName() == "Next" && !project.IsModified());
+		{
+			const auto before = project.GetDocument().Save();
+			Aster::Scene prefab;
+			const auto origin = prefab.CreateEntity("Prefab source");
+			prefab.AddComponent<Aster::TransformComponent>(origin).Position = {1, 2, 3};
+			Write(project.GetRoot() / "Prefab.json", Aster::SceneSerializer::Serialize(prefab));
+			const auto inserted =
+				call("prefab.instantiate",
+					 {{"expectedRevision", revision()}, {"asset", "Prefab.json"}, {"offset", {3, 0, 0}}});
+			Check(inserted["ok"] == true && inserted["result"]["entities"].size() == 1);
+			const auto copiedID = Aster::UUID::Parse(inserted["result"]["entities"][0].get<std::string>());
+			Check(copiedID != prefab.GetUUID(origin) && selection == copiedID.ToString());
+			Check(project.GetDocument()
+					  .GetScene()
+					  .GetComponent<Aster::TransformComponent>(project.GetDocument().GetScene().FindEntity(copiedID))
+					  .Position == glm::vec3(4, 2, 3));
+			Check(call("scene.undo", {{"expectedRevision", revision()}})["ok"] == true);
+			Check(project.GetDocument().Save() == before && call("editor.status")["result"]["selection"].is_null());
+			Check(call("scene.redo", {{"expectedRevision", revision()}})["ok"] == true);
+			Check(project.GetDocument().GetScene().IsAlive(project.GetDocument().GetScene().FindEntity(copiedID)));
+			Check(call("scene.undo", {{"expectedRevision", revision()}})["ok"] == true);
+			const auto unchangedRevision = revision();
+			Write(project.GetRoot() / "Empty.json", Aster::SceneSerializer::Serialize(Aster::Scene{}));
+			const auto unchangedSelection = selection;
+			const auto empty = call("prefab.instantiate", {{"expectedRevision", revision()}, {"asset", "Empty.json"}});
+			Check(empty["ok"] == true && empty["result"]["entities"].empty() &&
+				  empty["result"]["revision"] == unchangedRevision && selection == unchangedSelection);
+			for (const auto& invalidOffset :
+				 Json::array({Json::array({0, 0}), Json::array({true, 0, 0}), Json::array({1e300, 0, 0}), "offset"}))
+				Check(call("prefab.instantiate", {{"expectedRevision", revision()},
+												  {"asset", "Prefab.json"},
+												  {"offset", invalidOffset}})["error"]["code"] == "invalid_params");
+			Check(call("prefab.instantiate", {{"expectedRevision", revision()}, {"asset", true}})["error"]["code"] ==
+				  "invalid_params");
+			Check(call("prefab.instantiate", {{"expectedRevision", Aster::UUID::Generate().ToString()},
+											  {"asset", "Prefab.json"}})["error"]["code"] == "stale_revision");
+			project.GetDocument().BeginTransaction();
+			Check(call("prefab.instantiate",
+					   {{"expectedRevision", revision()}, {"asset", "Prefab.json"}})["error"]["code"] == "busy");
+			Check(!project.GetDocument().CommitTransaction());
+			Check(project.GetDocument().Save() == before && revision() == unchangedRevision &&
+				  project.GetDocument().CanRedo());
+		}
 		Check(call("viewport.status")["error"]["code"] == "unavailable");
 		Check(call("viewport.capture")["error"]["code"] == "unavailable");
 		Check(call("viewport.camera", {{"expectedRevision", revision()}, {"mode", "scene"}})["error"]["code"] ==

@@ -577,7 +577,22 @@ int main(int argc, char** argv)
 				resetWorkspace = true;
 			ImGui::EndDisabled();
 			ImGui::SameLine();
-			assetBrowser.Draw(project);
+			if (auto prefab =
+					assetBrowser.Draw(project, !document.IsTransactionActive() &&
+												   play.GetState() == Aster::PlayState::Stopped && !exporting))
+			{
+				try
+				{
+					const auto created = project.InstantiatePrefab(*prefab);
+					if (!created.empty())
+						selection = created.front().ToString();
+					status = "Instantiated " + std::to_string(created.size()) + " prefab entities";
+				}
+				catch (const std::exception& error)
+				{
+					status = error.what();
+				}
+			}
 			ImGui::End();
 			auto snapshot = nlohmann::json::parse(play.GetScene() ? Aster::SceneSerializer::Serialize(*play.GetScene())
 																  : document.Save());

@@ -1,5 +1,32 @@
 # Validation record
 
+## Transactional prefab authoring — 2026-12-10
+
+The open project can insert rooted scene-format prefabs through the shared
+document model, with fresh UUIDs and one history entry. The GUI Assets window
+and live command call that operation; neither transport workers nor the browser
+retain scene handles. Native combined-scene preparation stays on a disposable copy;
+only SceneDocument::Apply publishes. A single array replacement supports the
+full 1024-entity prefab limit within the command model's 1000-operation budget.
+
+Focused model/agent tests passed for fields, offsets/absent transforms, UUID
+identity, selection, undo/redo, empty prefabs, Unicode assets, maximum counts,
+overflow, missing/malformed/escaping paths, global conflicts, stale revisions
+and gestures. A shadowed local name was corrected before compilation passed.
+Tests initially assumed finite maximum float offsets were invalid and that undo
+cleared the stored selection UUID. Both assumptions were corrected: combined
+overflow is rejected, and status hides a missing selection while retaining its
+UUID for restoration. Windows Debug/Release configure/build and all 88 tests
+passed in each preset; the graphics-disabled build passed all 66 tests. Native
+GUI inspection selected the Unicode prefab asset, inserted both entities, verified
+the first entity/transform in Inspector, saved the disposable test scene and
+closed cleanly. Final empty-prefab/active-play command checks were added to the
+focused agent checks and passed in both Debug and Release. Final diff review
+covered root confinement, disposable preparation, atomic history, UUID selection,
+component budgets, UI busy guards, empty/error behavior and module boundaries.
+C++ formatting, Python syntax and git diff --check passed. Hosted checks remain
+pending.
+
 ## Deterministic live-agent gameplay input — 2026-12-10
 
 Paused play can advance one tick from an explicit input snapshot through the
@@ -51,7 +78,9 @@ failure was corrected before repeating that check successfully.
 Review covered GPU synchronization/mapping ownership, source/response bounds,
 capability/parameter validation, sampling/orientation, PNG validation and
 exclusive output, build boundaries and platform test registration. C++ format,
-Python syntax and git diff --check passed. Hosted checks remain pending.
+Python syntax and git diff --check passed. All eleven hosted jobs passed for
+0101432, including Windows/Linux/macOS builds, Linux/MoltenVK graphics capture,
+live-editor PNG output and both Linux sanitizer configurations.
 
 ## Windows listener shutdown diagnosis — 2026-12-10
 

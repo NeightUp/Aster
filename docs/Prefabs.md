@@ -42,3 +42,24 @@ every supported component, identity remapping, absent components, offsets,
 global-conflict rejection, oversized prefabs, self-instantiation, Lua return
 values and deferred script creation. Example scripts and meshes are Aster-authored;
 the shared HDRI retains its existing Poly Haven provenance.
+
+## Editor authoring
+
+`ProjectDocument::InstantiatePrefab(asset, offset)` uses the same rooted loader
+and native combined-scene validation on a disposable scene copy, then publishes
+through SceneDocument::Apply as one history entry. It returns fresh creation-ordered
+UUIDs, not scene handles. Undo removes the whole insertion; redo restores those
+same UUIDs. Existing document handles/references expire when the document is
+replaced, unlike direct runtime instantiation. Requery by UUID.
+
+The project must be open with no active gesture. Empty prefabs leave scene,
+revision and history unchanged. Missing/malformed/root-escaping files, invalid
+offsets and combined component-budget failures preserve the previous document.
+No source prefab or project files are written. Normal scene Save remains explicit.
+
+In the Assets window, select a `.json` or `.prefab` file and choose **Instantiate
+prefab** to place it at its authored positions and select the first new entity.
+The action is disabled during play, export or GUI gestures. Validation errors
+appear in Diagnostics. The live `prefab.instantiate` command adds optional
+translation and uses the same project/document operation; see LiveAgent.md.
+This is insertion of independent copies, without prefab links or override tracking.

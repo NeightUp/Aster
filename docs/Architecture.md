@@ -221,6 +221,12 @@ Navigation stays within the open project and rejects symlinks. Listings bound
 directory entries/path bytes, report skipped unsupported names/file types, and
 reject incomplete reads. The UI refreshes explicitly and copies selected paths
 for inspector fields. These are filesystem snapshots, not asset imports or locks.
+The Assets window can request prefab insertion through ProjectDocument, also
+exposed as the revision-checked prefab.instantiate command. A prepared scene copy
+uses the native prefab loader/combined validation; one SceneDocument::Apply
+publishes the result and history. New UUIDs survive redo; selection rebinds by UUID.
+Empty or rejected insertions preserve document state, and source files are not
+written. Prefabs remain independent copies, without links or overrides.
 `AsterEditor --smoke` exercises rendering, document history and window resize.
 Its pinned OFL-licensed Noto Sans CJK font remains editor data in adjacent
 EditorResources, excluded from runtime installs. The editor owns the font bytes

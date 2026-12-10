@@ -41,6 +41,11 @@ def main():
         "Transform": {"position": [0,0,4], "rotation": [1,0,0,0], "scale": [1,1,1]},
         "Camera": {"verticalFov": 1, "near": 0.1, "far": 100}}})
     (root / "Scene.json").write_text(json.dumps(scene), encoding="utf-8")
+    prefab = {"format": "aster.scene", "version": 1, "entities": [{
+        "id": str(uuid.uuid4()), "components": {"Tag": {"name": "Prefab copy"},
+        "Transform": {"position": [1,2,3], "rotation": [1,0,0,0], "scale": [1,1,1]},
+        "MeshRenderer": {"asset": "Triangle.glb", "mesh": 0}}}]}
+    (root / "Prefab.json").write_text(json.dumps(prefab), encoding="utf-8")
     manifest = root / "Game.asterproject"
     manifest.write_text(json.dumps({"format": "aster.project", "version": 1,
                                    "name": "Agent smoke", "startScene": "Scene.json"}), encoding="utf-8")
@@ -142,6 +147,20 @@ def main():
             return call("editor.status")["revision"]
 
         original = call("scene.get")
+        copied = call("prefab.instantiate", {"expectedRevision": revision(), "asset": "Prefab.json", "offset": [2,0,0]})
+        copied_id = copied["entities"][0]
+        copy_entity = next(entity for entity in call("scene.get")["scene"]["entities"] if entity["id"] == copied_id)
+        if (copied_id == prefab["entities"][0]["id"] or copy_entity["components"]["Transform"]["position"] != [3,2,3]
+                or call("editor.status")["selection"] != copied_id):
+            raise RuntimeError("Prefab authoring did not preserve fields with fresh selection UUIDs")
+        call("scene.undo", {"expectedRevision": revision()})
+        if call("scene.get")["scene"] != original["scene"]:
+            raise RuntimeError("Prefab authoring did not undo as one change")
+        call("scene.redo", {"expectedRevision": revision()})
+        if not any(entity["id"] == copied_id for entity in call("scene.get")["scene"]["entities"]):
+            raise RuntimeError("Prefab redo did not preserve its created UUID")
+        call("scene.undo", {"expectedRevision": revision()})
+        original = call("scene.get")
         if call("viewport.status")["mode"] != "editor":
             raise RuntimeError("Editor did not start with its orbit camera")
         camera = call("viewport.camera", {"expectedRevision": revision(), "mode": "scene"})
@@ -178,7 +197,7 @@ def main():
         assets = call("assets.list")
         if (assets["revision"] != initial_revision or assets["skipped"] != 0 or
                 {entry["path"] for entry in assets["entries"]} !=
-                {"Game.asterproject", "Scene.json", "Triangle.glb", "Studio.hdr", "Tone.wav", "Behavior.lua"} or
+                {"Game.asterproject", "Scene.json", "Prefab.json", "Triangle.glb", "Studio.hdr", "Tone.wav", "Behavior.lua"} or
                 call("scene.get") != original):
             raise RuntimeError("Asset browsing changed the document or omitted project files")
         export_recipe = {"format": "aster.export", "version": 1, "scenes": [],
@@ -277,6 +296,7 @@ def main():
         call("viewport.camera", {"expectedRevision": authored_revision, "mode": "editor"})
         call("scene.apply", {"expectedRevision": authored_revision, "commands": commands}, "busy")
         call("project.save", {"expectedRevision": authored_revision}, "busy")
+        call("prefab.instantiate", {"expectedRevision": authored_revision, "asset": "Prefab.json"}, "busy")
         call("export.plan", {"recipe": export_recipe}, "busy")
         call("editor.close", {"expectedRevision": authored_revision}, "busy")
         paused = control("pause")

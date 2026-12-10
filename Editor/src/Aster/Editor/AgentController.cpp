@@ -165,7 +165,7 @@ namespace Aster
 							   {"startScene", m_Project.GetScenePath()}};
 				Json methods = Json::array({"editor.status", "scene.get", "scene.apply", "scene.undo", "scene.redo",
 											"editor.select", "project.open", "project.create", "project.save",
-											"export.plan", "assets.list"});
+											"export.plan", "assets.list", "prefab.instantiate"});
 				if (m_Actions.FrameViewport)
 					methods.push_back("viewport.frame");
 				if (m_Actions.CaptureViewport)
@@ -354,6 +354,34 @@ namespace Aster
 						  {"scenes", plan.Scenes},
 						  {"payloadBytes", plan.PayloadBytes},
 						  {"revision", document.GetRevision().ToString()}};
+			}
+			else if (method == "prefab.instantiate")
+			{
+				Fields(parameters, {"expectedRevision", "asset"}, {"offset"});
+				ready();
+				if (!parameters.at("asset").is_string())
+					throw CommandError("invalid_params", "Prefab asset must be a project-relative path");
+				glm::vec3 offset(0);
+				if (parameters.contains("offset"))
+				{
+					const auto& position = parameters.at("offset");
+					if (!position.is_array() || position.size() != 3)
+						throw CommandError("invalid_params", "Prefab offset must contain three numbers");
+					for (size_t channel = 0; channel < 3; ++channel)
+					{
+						if (!position[channel].is_number())
+							throw CommandError("invalid_params", "Prefab offset must contain three numbers");
+						offset[static_cast<int>(channel)] = position[channel].get<float>();
+					}
+				}
+				const auto created =
+					m_Project.InstantiatePrefab(parameters.at("asset").get_ref<const std::string&>(), offset);
+				auto ids = Json::array();
+				for (auto entityID : created)
+					ids.push_back(entityID.ToString());
+				if (!created.empty())
+					m_Selection = created.front().ToString();
+				result = {{"entities", std::move(ids)}, {"revision", document.GetRevision().ToString()}};
 			}
 			else if (method == "project.save")
 			{

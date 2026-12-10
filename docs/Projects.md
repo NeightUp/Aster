@@ -126,7 +126,12 @@ Choose **Browse assets** in Scene to open the dockable Assets window. Click a
 folder to navigate, **Up** to return to its parent, or **Refresh** to reread the
 directory. Select a file and use **Copy path** to paste its project-relative path
 into an inspector asset field. Browsing does not import, modify or delete files,
-or change scene history. File byte sizes appear on hover. The browser opens on
+or change scene history. **Instantiate prefab** applies a selected `.json` or
+`.prefab` scene asset to the open authoring scene as one undoable operation,
+selecting the first fresh UUID. It is disabled during play, gestures and export;
+errors appear in Diagnostics. Empty prefabs do nothing. No files are changed
+until normal Save. See `docs/Prefabs.md` for identity and placement details.
+File byte sizes appear on hover. The browser opens on
 request; its window geometry participates in normal layout preferences.
 
 The shared listing API examines one directory at a time, with a limit of 1024
@@ -135,6 +140,7 @@ unreadable directories report an error instead of showing partial results. It
 skips symlinks, special files, invalid UTF-8 and nonportable asset paths, reporting
 the skipped count. Navigation rejects traversal and symlink directories. Listings
 are metadata snapshots, not a filesystem lock; normal asset validation still runs
-when a component loads a file or a game is exported. The browser does not parse
-file contents or establish that every listed file is a supported engine asset.
+when a component loads a file or a game is exported. Listing does not parse
+file contents or establish that every listed file is a supported engine asset;
+explicit prefab instantiation loads and validates the selected file.
 Broader authoring polish remains pending.

@@ -1,6 +1,7 @@
 #pragma once
 #include "Aster/Editor/SceneDocument.h"
 #include <filesystem>
+#include <glm/glm.hpp>
 #include <string>
 #include <string_view>
 
@@ -20,6 +21,11 @@ namespace Aster
 		// discarding unsaved authoring changes. Not a concurrent-writer file lock.
 		void Create(const std::filesystem::path& directory, std::string_view name, bool discardChanges = false);
 		void SaveScene();
+		// Load a scene-format prefab beneath this project's root and append fresh
+		// UUIDs as one validated history entry. Reject active GUI transactions.
+		// Returns creation-ordered UUIDs, not handles into a replaced scene. Empty
+		// prefabs leave document/revision/history unchanged; no files are written.
+		std::vector<UUID> InstantiatePrefab(std::string_view asset, glm::vec3 offset = glm::vec3(0));
 		bool IsOpen() const
 		{
 			return !m_ProjectFile.empty();

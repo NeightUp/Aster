@@ -1,6 +1,7 @@
 #pragma once
 #include "Aster/Editor/ProjectAssets.h"
 #include <filesystem>
+#include <optional>
 
 namespace Aster
 {
@@ -10,7 +11,8 @@ namespace Aster
 	{
 	public:
 		// Draw the toolbar button in the caller's window and the optional Assets window.
-		void Draw(const ProjectDocument& project);
+		// Returns an owned prefab path request for the owner to apply transactionally.
+		std::optional<std::string> Draw(const ProjectDocument& project, bool allowInstantiation = false);
 
 	private:
 		void Refresh(const ProjectDocument& project, std::string_view directory);
