@@ -1,4 +1,5 @@
 #include "Aster/Assets/AssetPath.h"
+#include "Aster/Core/Path.h"
 #include <algorithm>
 #include <stdexcept>
 #include <string>
@@ -45,11 +46,7 @@ namespace Aster
 	{
 		ValidateAssetPath(path);
 		const auto canonicalRoot = std::filesystem::canonical(root);
-		std::u8string utf8;
-		utf8.reserve(path.size());
-		for (char character : path)
-			utf8.push_back(static_cast<char8_t>(character));
-		const auto resolved = std::filesystem::canonical(canonicalRoot / std::filesystem::path(utf8));
+		const auto resolved = std::filesystem::canonical(canonicalRoot / PathFromUTF8(path));
 		const auto relative = resolved.lexically_relative(canonicalRoot);
 		if (relative.empty() || relative.is_absolute() || *relative.begin() == ".." ||
 			!std::filesystem::is_regular_file(resolved))

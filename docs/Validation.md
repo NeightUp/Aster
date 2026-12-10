@@ -1,5 +1,34 @@
 # Validation record
 
+## Unicode application arguments and project paths — 2026-12-09
+
+A Windows CLI check reproduced silent replacement of a Chinese project name
+with question marks. Runtime, editor and scene tool now read the native Unicode
+command line and keep owned UTF-8 arguments; malformed UTF-16 is rejected before
+project writes. CLI, GUI and agent filesystem text uses shared explicit UTF-8
+conversion. Scene-tool error JSON replaces invalid diagnostic bytes rather than
+throwing while reporting another error.
+
+Checks cover Chinese characters, an emoji, spaces, quotes, trailing backslashes,
+empty arguments, invalid native UTF-16, project creation and game-name export.
+Exported games start from Unicode directories and load an explicit Unicode scene
+path. The live editor test opens its initial project through a Unicode directory.
+The first full run completed the editor workflow but failed printing its Chinese
+scratch path through Python's Windows console encoding; its diagnostic now uses
+ASCII escapes. The corrected Debug and Release configure/build suites passed all
+72 tests; expanded emoji/space archive cases also passed focused checks in both.
+
+Computer-use validation entered a Chinese-named directory in the GUI project
+field and opened the correct project, starter camera and clean saved state.
+The default font displayed fallback glyphs for CJK, but path data stayed intact.
+Formatting, complete diff review and whitespace checks passed. Review covered
+LocalFree ownership, strict conversion, empty/quoted argument handling, filesystem
+root validation and retained runtime/editor boundaries. Cross-platform results
+for this increment remain pending.
+
+All ten jobs for 6798780 passed, including new project creation, Unix permission
+failure cleanup, sanitizers, all three graphics jobs and clean Linux export.
+
 ## Complete headless component inspection — 2026-12-09
 
 The new Tool.CompleteInspection regression failed against the previous scene

@@ -38,6 +38,13 @@ AsterSceneTool create-project path/to/NewGame "My Game"
 The authenticated live command is project.create; it requires revision and
 unsaved-change preconditions just like project.open. See `docs/LiveAgent.md`.
 
+Application arguments and GUI project paths use UTF-8. On Windows, runtime,
+editor and scene tool read the native Unicode command line before converting
+arguments, so names outside the system ANSI code page are preserved. Filesystem
+paths use explicit UTF-8/native conversion. CLI JSON output is UTF-8.
+The default editor font has limited glyph coverage; unsupported characters can
+display fallback glyphs while their stored text and paths remain intact.
+
 Project and scene loading validate isolated data before replacing the session.
 Malformed manifests, unknown/duplicate fields, unsupported versions, oversized
 files and invalid scenes preserve the current document and history. Manifests

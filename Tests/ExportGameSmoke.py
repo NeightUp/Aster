@@ -11,7 +11,7 @@ import zipfile
 
 def run(command, **options):
     try:
-        result = subprocess.run(command, capture_output=True, text=True, **options)
+        result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", **options)
     except subprocess.TimeoutExpired as error:
         def decoded(value):
             return value.decode("utf-8", errors="replace") if isinstance(value, bytes) else value or ""
@@ -47,7 +47,7 @@ def main():
          "--runtime-install", str(sdk), "--project", str(args.project.resolve()), "--recipe", str(args.recipe.resolve()),
          "--output", str(archive)], env=environment, timeout=120)
     run([sys.executable, str(exporter), "verify", str(archive)], env=environment, timeout=60)
-    game = root / "extracted-\u00e9"
+    game = root / "extracted-\u00e9-\u4e2d\u6587"
     with zipfile.ZipFile(archive) as package:
         manifest = json.loads(package.read("AsterManifest.json"))
         package.extractall(game)
@@ -78,6 +78,16 @@ def main():
             raise RuntimeError("Packaged loader check did not complete: " + result.stdout + result.stderr)
     elif "Presented 8 frames" not in result.stdout or "Updated 1 script instances" not in result.stdout:
         raise RuntimeError("Packaged startup did not run the game: " + result.stdout + result.stderr)
+    if not args.loader_only and not args.container_image:
+        starter = root / "Scene-\u00e9-\u4e2d\u6587"
+        run([str(args.scene_tool.resolve()), "create-project", str(starter), "Unicode startup \u4e2d\u6587"],
+            env=environment, timeout=15)
+        explicit = [str(executable), "--smoke", "--silent-audio", "--scene", str(starter / "Main.aster.json")]
+        if args.require_validation:
+            explicit.append("--require-validation")
+        result = run(explicit, cwd=unrelated, env=environment, timeout=45)
+        if "Presented 8 frames" not in result.stdout:
+            raise RuntimeError("Explicit Unicode scene startup failed: " + result.stdout + result.stderr)
     print("Verified exported", "loader (no GPU test)" if args.loader_only else "game", "from an unrelated working directory:", archive)
 
 

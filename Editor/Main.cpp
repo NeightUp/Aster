@@ -1,4 +1,6 @@
 #include "Aster/Audio/AudioSourceComponent.h"
+#include "Aster/Core/CommandLine.h"
+#include "Aster/Core/Path.h"
 #include "Aster/Editor/AgentController.h"
 #include "Aster/Editor/AgentServer.h"
 #include "Aster/Editor/GuiRenderer.h"
@@ -69,22 +71,23 @@ int main(int argc, char** argv)
 {
 	try
 	{
+		const auto arguments = Aster::GetApplicationArguments(argc, argv);
 		bool smoke = false, validation = false;
 		bool enableAgent = false;
 		uint16_t agentPort = 0;
 		std::string projectPath;
-		for (int index = 1; index < argc; ++index)
+		for (size_t index = 1; index < arguments.size(); ++index)
 		{
-			std::string_view argument(argv[index]);
+			std::string_view argument(arguments[index]);
 			if (argument == "--smoke")
 				smoke = true;
 			else if (argument == "--require-validation")
 				validation = true;
-			else if (argument == "--project" && index + 1 < argc)
-				projectPath = argv[++index];
-			else if (argument == "--agent-port" && index + 1 < argc)
+			else if (argument == "--project" && index + 1 < arguments.size())
+				projectPath = arguments[++index];
+			else if (argument == "--agent-port" && index + 1 < arguments.size())
 			{
-				const std::string_view portText(argv[++index]);
+				const std::string_view portText(arguments[++index]);
 				unsigned int port = 0;
 				const auto parsed = std::from_chars(portText.data(), portText.data() + portText.size(), port);
 				if (parsed.ec != std::errc{} || parsed.ptr != portText.data() + portText.size() || port > 65535)
@@ -98,7 +101,7 @@ int main(int argc, char** argv)
 		}
 		Aster::ProjectDocument project;
 		if (!projectPath.empty())
-			project.Open(projectPath);
+			project.Open(Aster::PathFromUTF8(projectPath));
 		Aster::Window window({1280, 800, "Aster Editor"});
 		Aster::VulkanContext graphics(&window, {validation});
 		GuiSession session(window.GetNativeHandle());
@@ -337,7 +340,7 @@ int main(int argc, char** argv)
 				{
 					try
 					{
-						project.Open(projectInput.data());
+						project.Open(Aster::PathFromUTF8(projectInput.data()));
 						selection.clear();
 						status = "Project opened";
 					}
@@ -354,7 +357,7 @@ int main(int argc, char** argv)
 				{
 					try
 					{
-						project.Open(projectInput.data());
+						project.Open(Aster::PathFromUTF8(projectInput.data()));
 						selection.clear();
 						status = "Project opened";
 					}
@@ -390,14 +393,10 @@ int main(int argc, char** argv)
 				{
 					try
 					{
-						std::u8string directory;
-						for (char character : std::string_view(newProjectDirectory.data()))
-							directory.push_back(static_cast<char8_t>(character));
-						project.Create(std::filesystem::path(directory), newProjectName.data(), discardForNewProject);
+						project.Create(Aster::PathFromUTF8(newProjectDirectory.data()), newProjectName.data(),
+									   discardForNewProject);
 						selection.clear();
-						std::string path;
-						for (char8_t byte : project.GetProjectFile().generic_u8string())
-							path.push_back(static_cast<char>(byte));
+						const auto path = Aster::PathToUTF8(project.GetProjectFile());
 						projectInput.fill(0);
 						if (path.size() < projectInput.size())
 							std::memcpy(projectInput.data(), path.data(), path.size());

@@ -23,7 +23,7 @@ def main():
     parser.add_argument("scratch", type=Path)
     parser.add_argument("--require-validation", action="store_true")
     args = parser.parse_args()
-    root = args.scratch.resolve() / str(uuid.uuid4())
+    root = args.scratch.resolve() / str(uuid.uuid4()) / "Editor-\u00e9-\u4e2d\u6587"
     root.mkdir(parents=True)
     entity_id = str(uuid.uuid4())
     scene = {"format": "aster.scene", "version": 1, "entities": [{
@@ -46,7 +46,7 @@ def main():
     if args.require_validation:
         command.append("--require-validation")
     process = subprocess.Popen(command, env=environment, stdin=subprocess.DEVNULL,
-                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
     endpoints = queue.Queue(maxsize=1)
     diagnostics = deque(maxlen=200)
 
@@ -200,7 +200,7 @@ def main():
         if process.wait(timeout=10) != 0:
             raise RuntimeError("Editor exited with an error")
         reader.join(timeout=2)
-        print(f"Live editor agent inspect/edit/conflict/undo/redo/save/close passed; scratch: {root}")
+        print(f"Live editor agent inspect/edit/conflict/undo/redo/save/close passed; scratch: {str(root)!a}")
     except Exception:
         print("".join(diagnostics), file=sys.stderr)
         raise

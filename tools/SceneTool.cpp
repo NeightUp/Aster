@@ -1,3 +1,5 @@
+#include "Aster/Core/CommandLine.h"
+#include "Aster/Core/Path.h"
 #include "Aster/Editor/ExportPlan.h"
 #include "Aster/Editor/ProjectDocument.h"
 #include "Aster/Editor/SceneDocument.h"
@@ -12,14 +14,6 @@
 
 namespace
 {
-
-	std::string PathText(const std::filesystem::path& path)
-	{
-		std::string text;
-		for (char8_t byte : path.generic_u8string())
-			text.push_back(static_cast<char>(byte));
-		return text;
-	}
 
 	std::string ReadDocument(const std::filesystem::path& path)
 	{
@@ -43,27 +37,28 @@ int main(int argc, char** argv)
 	using Json = nlohmann::json;
 	try
 	{
-		if (argc < 2)
+		const auto arguments = Aster::GetApplicationArguments(argc, argv);
+		if (arguments.size() < 2)
 			throw std::invalid_argument(
 				"Usage: AsterSceneTool new | validate/inspect/normalize <scene> | apply "
 				"<scene> <commands> | create-project <directory> <name> | export-plan <project> <recipe>");
-		std::string command = argv[1];
-		if (command == "create-project" && argc == 4)
+		std::string command = arguments[1];
+		if (command == "create-project" && arguments.size() == 4)
 		{
 			Aster::ProjectDocument project;
-			project.Create(argv[2], argv[3]);
+			project.Create(Aster::PathFromUTF8(arguments[2]), arguments[3]);
 			std::cout << Json{{"format", "aster.result"},
 							  {"version", 1},
 							  {"ok", true},
-							  {"project", PathText(project.GetProjectFile())},
+							  {"project", Aster::PathToUTF8(project.GetProjectFile())},
 							  {"name", project.GetName()}}
 							 .dump()
 					  << '\n';
 			return 0;
 		}
-		if (command == "check-game" && argc == 3)
+		if (command == "check-game" && arguments.size() == 3)
 		{
-			const auto game = Aster::LoadGamePackage(argv[2]);
+			const auto game = Aster::LoadGamePackage(Aster::PathFromUTF8(arguments[2]));
 			Aster::SceneDocument document;
 			document.Load(ReadDocument(game.SceneFile));
 			std::cout << Json{{"format", "aster.game.check"},
@@ -75,11 +70,11 @@ int main(int argc, char** argv)
 					  << '\n';
 			return 0;
 		}
-		if (command == "export-plan" && argc == 4)
+		if (command == "export-plan" && arguments.size() == 4)
 		{
 			Aster::ProjectDocument project;
-			project.Open(argv[2]);
-			const auto plan = Aster::BuildExportPlan(project, ReadDocument(argv[3]));
+			project.Open(Aster::PathFromUTF8(arguments[2]));
+			const auto plan = Aster::BuildExportPlan(project, ReadDocument(Aster::PathFromUTF8(arguments[3])));
 			std::cout << Json{{"format", "aster.export.plan"},	  {"version", 1},		 {"name", plan.Name},
 							  {"startScene", plan.StartScene},	  {"files", plan.Files}, {"scenes", plan.Scenes},
 							  {"payloadBytes", plan.PayloadBytes}}
@@ -88,18 +83,18 @@ int main(int argc, char** argv)
 			return 0;
 		}
 		Aster::SceneDocument document;
-		if (command == "new" && argc == 2)
+		if (command == "new" && arguments.size() == 2)
 		{
 			std::cout << document.Save();
 			return 0;
 		}
-		if (argc != (command == "apply" ? 4 : 3))
+		if (arguments.size() != (command == "apply" ? size_t{4} : size_t{3}))
 			throw std::invalid_argument("Incorrect command argument count");
 		if (command != "validate" && command != "inspect" && command != "normalize" && command != "apply")
 			throw std::invalid_argument("Unknown command: " + command);
-		document.Load(ReadDocument(argv[2]));
+		document.Load(ReadDocument(Aster::PathFromUTF8(arguments[2])));
 		if (command == "apply")
-			document.Apply(ReadDocument(argv[3]));
+			document.Apply(ReadDocument(Aster::PathFromUTF8(arguments[3])));
 		if (command == "normalize" || command == "apply")
 		{
 			std::cout << document.Save();
@@ -131,7 +126,8 @@ int main(int argc, char** argv)
 	}
 	catch (const std::exception& error)
 	{
-		std::cerr << Json({{"format", "aster.result"}, {"version", 1}, {"ok", false}, {"error", error.what()}}).dump()
+		std::cerr << Json({{"format", "aster.result"}, {"version", 1}, {"ok", false}, {"error", error.what()}})
+						 .dump(-1, ' ', false, Json::error_handler_t::replace)
 				  << '\n';
 		return 1;
 	}

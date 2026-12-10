@@ -56,6 +56,10 @@ validation still requires a MoltenVK-capable environment.
 The renderer and export workflow have the limits described below.
 The integrated validation game exercises all eleven current serialized component
 types and the public Lua gameplay API.
+The application entry points share owned UTF-8 argument copies. Windows uses
+the native [Unicode command-line parser](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-commandlinetoargvw)
+and checked UTF-16 conversion, while explicit UTF-8/native path adapters are
+shared by CLI, GUI and agent project operations.
 
 ## Rigid body simulation
 

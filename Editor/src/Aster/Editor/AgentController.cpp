@@ -1,5 +1,6 @@
 #include "Aster/Editor/AgentController.h"
 #include "Aster/Core/JsonDocument.h"
+#include "Aster/Core/Path.h"
 #include <algorithm>
 
 namespace Aster
@@ -7,13 +8,6 @@ namespace Aster
 	namespace
 	{
 		using Json = nlohmann::json;
-		std::string PathText(const std::filesystem::path& path)
-		{
-			std::string result;
-			for (char8_t byte : path.generic_u8string())
-				result.push_back(static_cast<char>(byte));
-			return result;
-		}
 		struct CommandError : std::runtime_error
 		{
 			std::string Code;
@@ -70,8 +64,8 @@ namespace Aster
 				Json project = nullptr;
 				if (m_Project.IsOpen())
 					project = {{"name", m_Project.GetName()},
-							   {"file", PathText(m_Project.GetProjectFile())},
-							   {"root", PathText(m_Project.GetRoot())},
+							   {"file", PathToUTF8(m_Project.GetProjectFile())},
+							   {"root", PathToUTF8(m_Project.GetRoot())},
 							   {"startScene", m_Project.GetScenePath()}};
 				Json methods = Json::array({"editor.status", "scene.get", "scene.apply", "scene.undo", "scene.redo",
 											"editor.select", "project.open", "project.create", "project.save"});
@@ -164,13 +158,10 @@ namespace Aster
 				const auto path = parameters["path"].get<std::string>();
 				if (path.empty() || path.size() > 4096 || path.find('\0') != std::string::npos)
 					throw CommandError("invalid_params", "Invalid project path");
-				std::u8string utf8;
-				for (char character : path)
-					utf8.push_back(static_cast<char8_t>(character));
 				if (method == "project.create")
-					m_Project.Create(std::filesystem::path(utf8), parameters["name"].get<std::string>(), discard);
+					m_Project.Create(PathFromUTF8(path), parameters["name"].get<std::string>(), discard);
 				else
-					m_Project.Open(std::filesystem::path(utf8));
+					m_Project.Open(PathFromUTF8(path));
 				m_Selection.clear();
 				result = status();
 			}

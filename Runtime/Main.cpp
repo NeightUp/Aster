@@ -1,6 +1,8 @@
 #include "Aster/Assets/ModelAsset.h"
 #include "Aster/Audio/AudioWorld.h"
+#include "Aster/Core/CommandLine.h"
 #include "Aster/Core/ExecutablePath.h"
+#include "Aster/Core/Path.h"
 #include "Aster/Physics/FixedStepClock.h"
 #include "Aster/Physics/PhysicsWorld.h"
 #include "Aster/Platform/Window.h"
@@ -31,11 +33,12 @@ int main(int argc, char** argv)
 {
 	try
 	{
+		const auto arguments = Aster::GetApplicationArguments(argc, argv);
 		bool gpuTest = false, smoke = false, requireValidation = false, silentAudio = false, loaderTest = false;
 		std::string modelPath, scenePath;
-		for (int index = 1; index < argc; ++index)
+		for (size_t index = 1; index < arguments.size(); ++index)
 		{
-			std::string option = argv[index];
+			std::string option = arguments[index];
 			if (option == "--gpu-test")
 				gpuTest = true;
 			else if (option == "--loader-test")
@@ -46,16 +49,16 @@ int main(int argc, char** argv)
 				requireValidation = true;
 			else if (option == "--silent-audio")
 				silentAudio = true;
-			else if (option == "--model" && index + 1 < argc)
-				modelPath = argv[++index];
-			else if (option == "--scene" && index + 1 < argc)
-				scenePath = argv[++index];
+			else if (option == "--model" && index + 1 < arguments.size())
+				modelPath = arguments[++index];
+			else if (option == "--scene" && index + 1 < arguments.size())
+				scenePath = arguments[++index];
 			else
 				throw std::invalid_argument("Unknown option: " + option);
 		}
 		if (loaderTest)
 		{
-			if (argc != 2)
+			if (arguments.size() != 2)
 				throw std::invalid_argument("--loader-test must be used by itself");
 			const auto version = Aster::GetVulkanLoaderVersion();
 			if (version < ((1u << 22) | (3u << 12)))
@@ -84,7 +87,7 @@ int main(int argc, char** argv)
 		}
 		if (!scenePath.empty() || game)
 		{
-			auto path = game ? game->SceneFile : std::filesystem::canonical(scenePath);
+			auto path = game ? game->SceneFile : std::filesystem::canonical(Aster::PathFromUTF8(scenePath));
 			if (!std::filesystem::is_regular_file(path))
 				throw std::invalid_argument("Scene must be a regular file");
 			auto size = std::filesystem::file_size(path);
@@ -192,7 +195,7 @@ int main(int argc, char** argv)
 			}
 		}
 		if (!modelPath.empty())
-			context.SetPreviewModel(Aster::GltfImporter::Import(modelPath));
+			context.SetPreviewModel(Aster::GltfImporter::Import(Aster::PathFromUTF8(modelPath)));
 		if (renderer)
 		{
 			// Validate the camera before acquiring a swapchain image.

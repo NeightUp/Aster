@@ -56,6 +56,7 @@ target_link_libraries(AsterMiniaudio PRIVATE AsterSanitizers)
 add_library(Aster STATIC
     Aster/src/Aster/Core/UUID.cpp
     Aster/src/Aster/Core/ExecutablePath.cpp
+    Aster/src/Aster/Core/CommandLine.cpp
     Aster/src/Aster/Runtime/GamePackage.cpp
     Aster/src/Aster/Input/InputState.cpp
     Aster/src/Aster/Scene/Scene.cpp
@@ -88,6 +89,9 @@ target_include_directories(Aster PUBLIC Aster/src)
 target_compile_features(Aster PUBLIC cxx_std_20)
 target_link_libraries(Aster PUBLIC glm::glm)
 target_link_libraries(Aster PRIVATE AsterBuildOptions)
+if(WIN32)
+    target_link_libraries(Aster PRIVATE shell32)
+endif()
 target_link_libraries(Aster PRIVATE nlohmann_json::nlohmann_json)
 target_link_libraries(Aster PRIVATE AsterGltfParser AsterImageDecoder AsterMikkTSpace Jolt AsterLua AsterMiniaudio)
 set_target_properties(Aster PROPERTIES CXX_EXTENSIONS OFF)
