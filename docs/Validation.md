@@ -1,5 +1,30 @@
 # Validation record
 
+## Body-overlap gameplay snapshots — 2026-12-10
+
+PhysicsWorld/Lua can query an entity's transformed collider, returning other
+overlapping bodies once each in creation order. Source shape ownership survives
+release of the read lock before the query; self is excluded. The sphere query
+shares the same bounded collector/order mapping. Static/static, sensor and
+sleeping geometry participate independently of solver collision-layer rules.
+Upstream contact-listener review showed that Jolt removes contacts on sleep;
+exposing those records as physical touching state would be misleading. This
+geometric snapshot API intentionally leaves solver contact callbacks pending.
+
+Focused Debug physics/core validation checks passed for all three source shapes,
+sensor/static overlaps, transformed boxes, all 4095 possible other bodies,
+settled bodies after 600 ticks, no query pose changes, invalid definitions and
+repair, foreign/stale/replaced handles and Lua snapshots after entity destruction.
+Both validation scenes exercise the new method; gameplay has 68 registrations.
+Windows Debug/Release configure/build and all 80 tests passed in each preset,
+including GPU, live-agent and exported-game execution. The validation script
+contains all 67 named functions plus entity equality. Full diff review covered
+retained shape ownership, released query locks, self exclusion, deterministic
+bounded results, scene/handle lifetime and Lua unwinding. Repository formatting
+and git diff --check passed. Hosted checks for body overlaps remain pending.
+All eleven jobs for the earlier sphere-overlap commit cac5b02 passed, including
+all platform/graphics and both sanitizer jobs.
+
 ## Angular gameplay controls — 2026-12-10
 
 PhysicsWorld/Lua provide world-space angular velocity reads/writes and dynamic

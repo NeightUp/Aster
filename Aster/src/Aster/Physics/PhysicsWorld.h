@@ -46,6 +46,9 @@ namespace Aster
 		// edits without advancing simulation. Radius is in [0.001,10000] metres;
 		// the query bounds must stay within +/-1000000 on every axis.
 		std::vector<Entity> OverlapSphere(glm::vec3 center, float radius);
+		// Current collider overlaps with self excluded, including sleeping/static
+		// bodies and sensors. Synchronizes edits; does not tick or run callbacks.
+		std::vector<Entity> OverlapBody(Entity entity);
 
 	private:
 		class Impl;

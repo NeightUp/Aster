@@ -7,6 +7,7 @@
 #include <Jolt/Core/JobSystemSingleThreaded.h>
 #include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Body/BodyFilter.h>
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/CollideShape.h>
@@ -424,6 +425,30 @@ namespace Aster
 				if (std::abs(static_cast<double>(center[axis])) + radius > 1000000)
 					throw std::invalid_argument("Overlap sphere exceeds world bounds");
 			Synchronize();
+			const JPH::SphereShape shape(radius);
+			return CollectOverlaps(shape, JPH::RMat44::sTranslation(Position(center)), {});
+		}
+		std::vector<Entity> OverlapBody(Entity entity)
+		{
+			if (!m_Scene.IsAlive(entity) || !m_Scene.HasComponent<RigidBodyComponent>(entity) ||
+				!m_Scene.HasComponent<ColliderComponent>(entity) || !m_Scene.HasComponent<TransformComponent>(entity))
+				throw std::invalid_argument("Body overlap requires a live body in this scene");
+			Synchronize();
+			const auto body = Resolve(entity).Body;
+			JPH::RefConst<JPH::Shape> shape;
+			JPH::RMat44 transform;
+			{
+				JPH::BodyLockRead lock(m_System.GetBodyLockInterface(), body);
+				if (!lock.Succeeded())
+					throw std::runtime_error("Overlap source body is unavailable");
+				shape = lock.GetBody().GetShape();
+				transform = lock.GetBody().GetCenterOfMassTransform();
+			} // Release the lock before querying other bodies; retain owned shape data.
+			return CollectOverlaps(*shape, transform, JPH::IgnoreSingleBodyFilter(body));
+		}
+		std::vector<Entity> CollectOverlaps(const JPH::Shape& shape, JPH::RMat44Arg transform,
+											const JPH::BodyFilter& filter)
+		{
 			class Collector final : public JPH::CollideShapeCollector
 			{
 			public:
@@ -435,10 +460,9 @@ namespace Aster
 			} collector;
 			// Primitive body count is bounded by Synchronize; collect body identities
 			// rather than contact points so duplicates cannot grow the result.
-			const JPH::SphereShape shape(radius);
-			m_System.GetNarrowPhaseQuery().CollideShape(&shape, JPH::Vec3::sReplicate(1),
-														JPH::RMat44::sTranslation(Position(center)),
-														JPH::CollideShapeSettings{}, Position(center), collector);
+			m_System.GetNarrowPhaseQuery().CollideShape(&shape, JPH::Vec3::sReplicate(1), transform,
+														JPH::CollideShapeSettings{}, transform.GetTranslation(),
+														collector, {}, {}, filter);
 			std::vector<Entity> result;
 			result.reserve(collector.Bodies.size());
 			for (auto entity : m_Scene.GetEntities())
@@ -568,5 +592,9 @@ namespace Aster
 	std::vector<Entity> PhysicsWorld::OverlapSphere(glm::vec3 center, float radius)
 	{
 		return m_Impl->OverlapSphere(center, radius);
+	}
+	std::vector<Entity> PhysicsWorld::OverlapBody(Entity entity)
+	{
+		return m_Impl->OverlapBody(entity);
 	}
 }

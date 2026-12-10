@@ -40,6 +40,78 @@ int main()
 {
 	try
 	{
+		for (auto shape : {Aster::ColliderShape::Box, Aster::ColliderShape::Sphere, Aster::ColliderShape::Capsule})
+		{
+			Aster::Scene scene;
+			auto source = Body(scene, Aster::BodyMotion::Dynamic, shape, {0, 0, 0});
+			scene.GetComponent<Aster::RigidBodyComponent>(source).GravityScale = 0;
+			auto sensor = Body(scene, Aster::BodyMotion::Static, Aster::ColliderShape::Box, {0.4f, 0, 0});
+			scene.GetComponent<Aster::RigidBodyComponent>(sensor).Sensor = true;
+			auto other = Body(scene, Aster::BodyMotion::Static, Aster::ColliderShape::Sphere, {-0.4f, 0, 0});
+			Body(scene, Aster::BodyMotion::Static, Aster::ColliderShape::Box, {4, 0, 0});
+			Aster::PhysicsWorld world(scene);
+			const auto baseline = Aster::SceneSerializer::Serialize(scene);
+			Check(world.OverlapBody(source) == std::vector<Aster::Entity>({sensor, other}));
+			Check(world.OverlapBody(sensor) == std::vector<Aster::Entity>({source, other}));
+			Check(Aster::SceneSerializer::Serialize(scene) == baseline);
+			scene.AddComponent<Aster::ScriptComponent>(source, "Overlap.lua");
+			Aster::ScriptWorld scripts(
+				scene,
+				[](std::string_view)
+				{
+					return R"(return {OnUpdate = function(self)
+local hits = self:OverlapBody()
+assert(#hits == 2 and hits[1] ~= self and hits[2] ~= self)
+local saved = hits[1]
+saved:Destroy()
+assert(not saved:IsAlive())
+assert(#self:OverlapBody() == 1)
+end})";
+				},
+				&world);
+			scripts.Step();
+			scripts.Stop();
+			Check(world.OverlapBody(source) == std::vector<Aster::Entity>{other});
+			Aster::Scene foreign;
+			auto wrong = foreign.CreateEntityWithUUID(scene.GetUUID(source));
+			Reject([&] { world.OverlapBody(wrong); });
+			Reject([&] { world.OverlapBody(scene.CreateEntity()); });
+			scene.DestroyEntity(other);
+			Check(world.OverlapBody(source).empty());
+			scene.GetComponent<Aster::ColliderComponent>(source).Shape = Aster::ColliderShape::Box;
+			scene.GetComponent<Aster::TransformComponent>(source).Scale = {-4, 0.2f, 1};
+			scene.GetComponent<Aster::TransformComponent>(source).Rotation =
+				glm::angleAxis(0.78539816f, glm::vec3(0, 0, 1));
+			auto hit = Body(scene, Aster::BodyMotion::Static, Aster::ColliderShape::Sphere, {1, 1, 0});
+			Body(scene, Aster::BodyMotion::Static, Aster::ColliderShape::Sphere, {1, -1, 0});
+			Check(world.OverlapBody(source) == std::vector<Aster::Entity>{hit});
+			scene.GetComponent<Aster::ColliderComponent>(source).HalfExtents.x = -1;
+			Reject([&] { world.OverlapBody(source); });
+			scene.GetComponent<Aster::ColliderComponent>(source).HalfExtents.x = 0.5f;
+			Check(world.OverlapBody(source) == std::vector<Aster::Entity>{hit});
+			const auto id = scene.GetUUID(source);
+			scene.DestroyEntity(source);
+			Reject([&] { world.OverlapBody(source); });
+			auto replacement = scene.CreateEntityWithUUID(id);
+			scene.AddComponent<Aster::TransformComponent>(replacement).Position = {1, 1, 0};
+			scene.AddComponent<Aster::RigidBodyComponent>(replacement);
+			scene.AddComponent<Aster::ColliderComponent>(replacement);
+			Check(world.OverlapBody(replacement) == std::vector<Aster::Entity>{hit});
+		}
+		{
+			Aster::Scene scene;
+			auto floor = Body(scene, Aster::BodyMotion::Static, Aster::ColliderShape::Box, {0, -0.5f, 0});
+			scene.GetComponent<Aster::ColliderComponent>(floor).HalfExtents = {5, 0.5f, 5};
+			auto sphere = Body(scene, Aster::BodyMotion::Dynamic, Aster::ColliderShape::Sphere, {0, 2, 0});
+			Aster::PhysicsWorld world(scene);
+			for (int tick = 0; tick < 600; ++tick)
+				world.Step();
+			const auto baseline = Aster::SceneSerializer::Serialize(scene);
+			Check(world.GetLinearVelocity(sphere) == glm::vec3(0));
+			Check(world.OverlapBody(sphere) == std::vector<Aster::Entity>{floor});
+			Check(world.OverlapBody(floor) == std::vector<Aster::Entity>{sphere});
+			Check(Aster::SceneSerializer::Serialize(scene) == baseline);
+		}
 		{
 			Aster::Scene scene;
 			auto sphere = Body(scene, Aster::BodyMotion::Dynamic, Aster::ColliderShape::Sphere, {0, 0, 0});
@@ -133,6 +205,9 @@ end})";
 				expected.push_back(Body(scene, Aster::BodyMotion::Static, Aster::ColliderShape::Sphere, {0, 0, 0}));
 			Aster::PhysicsWorld world(scene);
 			Check(world.OverlapSphere({0, 0, 0}, 1) == expected);
+			const auto source = expected.front();
+			expected.erase(expected.begin());
+			Check(world.OverlapBody(source) == expected);
 		}
 		{
 			Aster::Scene scene;
@@ -247,7 +322,8 @@ end})";
 								   "return {OnUpdate = function(self) Aster.OverlapSphere(0,0,0,'radius') end}",
 								   "return {OnUpdate = function(self) self:GetAngularVelocity() end}",
 								   "return {OnUpdate = function(self) self:SetAngularVelocity(0,0,1) end}",
-								   "return {OnUpdate = function(self) self:AddAngularImpulse(0,0,1) end}"})
+								   "return {OnUpdate = function(self) self:AddAngularImpulse(0,0,1) end}",
+								   "return {OnUpdate = function(self) self:OverlapBody() end}"})
 			for (bool providePhysics : {false, true})
 			{
 				Aster::Scene invalidScene;

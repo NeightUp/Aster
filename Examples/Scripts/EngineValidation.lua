@@ -64,6 +64,7 @@ return {
         local nearby = Aster.OverlapSphere(20,2,0,0.25)
         assert(#nearby == 1 and nearby[1] == temp)
         assert(#Aster.OverlapSphere(40,2,0,0.25) == 0)
+        assert(#temp:OverlapBody() == 0)
         temp:SetRigidBody('kinematic',2,0.5,0.25,0,false,true,0,0,0)
         temp:MoveKinematic(20,2.5,0,1,0,0,0)
         assert(temp:RemovePhysicsBody() and temp:GetRigidBody() == nil and temp:GetCollider() == nil)

@@ -89,6 +89,20 @@ miss. A physics service and an active lifecycle callback are required, as for
 RayCast. Invalid arguments or invalid body definitions raise contextual script
 errors. Query results are snapshots and do not keep entities alive.
 
+`OverlapBody(entity)` uses the entity's current box, sphere or capsule collider
+as the narrow-phase query shape and excludes the source body. It returns unique
+other entities in creation order (at most 4095), including sensors, sleeping
+bodies and static/static geometry. Scene edits synchronize first; no simulation
+time advances. Signed/nonuniform box scale and rotation are included. The query
+retains the source shape and releases its body lock before searching other bodies.
+Lua calls `entity:OverlapBody()` during a lifecycle callback with a physics service.
+
+These are current geometric snapshots with Jolt's contact tolerance, not solver
+contact events, impulses or collision-layer decisions. In particular, Jolt
+removes solver contact records when a body sleeps; this geometric API still finds
+resting overlaps. Destroyed handles in an earlier returned table remain stale,
+and a fresh query observes removal/replacement. Contact callbacks remain pending.
+
 Lua can author body definitions without a PhysicsWorld service:
 
 | Method | Behavior |

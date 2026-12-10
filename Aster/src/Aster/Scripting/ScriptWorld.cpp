@@ -72,6 +72,7 @@ namespace Aster
 			IsAudioPlaying,
 			RayCast,
 			OverlapSphere,
+			OverlapBody,
 			KeyDown,
 			KeyPressed,
 			KeyReleased,
@@ -460,12 +461,18 @@ namespace Aster
 			auto& instance = Current(state);
 			auto& owner = instance.Owner;
 			auto& scene = owner.m_Scene;
-			if constexpr (Operation == Command::OverlapSphere)
+			if constexpr (Operation == Command::OverlapSphere || Operation == Command::OverlapBody)
 			{
 				if (!owner.m_Physics)
 					throw std::invalid_argument("Physics world is unavailable");
 				owner.RequireMutation();
-				const auto entities = owner.m_Physics->OverlapSphere(Vector(state, 1), Number(state, 4));
+				const auto entities = [&]
+				{
+					if constexpr (Operation == Command::OverlapSphere)
+						return owner.m_Physics->OverlapSphere(Vector(state, 1), Number(state, 4));
+					else
+						return owner.m_Physics->OverlapBody(Handle(state, 1));
+				}();
 				lua_createtable(state, static_cast<int>(entities.size()), 0);
 				lua_Integer index = 1;
 				for (auto entity : entities)
@@ -839,6 +846,7 @@ namespace Aster
 									 {"GetAngularVelocity", Dispatch<Command::GetAngularVelocity>},
 									 {"SetAngularVelocity", Dispatch<Command::SetAngularVelocity>},
 									 {"AddAngularImpulse", Dispatch<Command::AddAngularImpulse>},
+									 {"OverlapBody", Dispatch<Command::OverlapBody>},
 									 {"MoveKinematic", Dispatch<Command::MoveKinematic>},
 									 {nullptr, nullptr}};
 			luaL_setfuncs(state, methods, 0);
