@@ -146,6 +146,9 @@ the runtime does not link it. See `docs/LiveAgent.md` and `tools/EditorAgent.py`
 Transport tests now build independently of graphics so the headless sanitizer
 configuration also covers the HTTP adapter and pinned implementation. The
 expanded 55-test Linux sanitizer suite passed CI for `16f80ee`.
+The separate Linux thread-sanitized preset instruments transport/export tests
+and their linked dependencies for race detection. Its first hosted result is
+pending; it does not establish that the earlier unreproduced crash is fixed.
 
 `AsterEditor` uses pinned Dear ImGui with its GLFW platform adapter and an owned
 NVRHI renderer, including dynamic font textures, clipping and vertex offsets.
@@ -351,7 +354,7 @@ content. See `docs/EngineValidation.md` for coverage and its limits.
 | --- | --- | --- |
 | C++/CMake core and scene data | C++20 static Aster, opaque entities and eleven component codecs | Debug/Release behavior suites; headless sanitizer CI |
 | Standalone editor and AI control | Hierarchy/inspector, viewport/picking/gizmos, persistent layout, history/project creation, isolated play, background export and authenticated owner-thread commands | Windows hardware and Linux/macOS graphics checks; broader authoring polish remains |
-| Requested renderer | Static glTF PBR, HDR/display transform, HDRI diffuse/specular IBL, filtered shadows, SSAO and sorted alpha blending | Pixel/readback checks on Windows, Mesa Vulkan and macOS MoltenVK; alpha blending cross-platform checks pending; no skinning/animation |
+| Requested renderer | Static glTF PBR, HDR/display transform, HDRI diffuse/specular IBL, filtered shadows, SSAO and sorted alpha blending | Pixel/readback checks on Windows, Mesa Vulkan and macOS MoltenVK, including alpha blending; no skinning/animation |
 | Physics | Jolt bodies/colliders, fixed steps, authoring and Lua body/velocity/impulse/kinematic/ray control | Headless behavior and runtime checks; contacts/joints/shape queries are additional work |
 | Gameplay | Lua lifecycle, entities/components, creation/destruction, prefabs and input | Integrated game exercises all 63 registered names, including entity equality; dedicated error/ownership tests |
 | Audio | miniaudio, authored sources and Lua controls | Offline tests on all three OSes and confirmed Windows device output; other physical devices remain unverified |

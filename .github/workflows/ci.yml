@@ -45,6 +45,21 @@ jobs:
       - name: Test
         run: ctest --preset sanitized
 
+  thread-sanitizer:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v6.1.0
+        with:
+          path: .cache/upstream
+          key: aster-sources-${{ runner.os }}-${{ hashFiles('cmake/Dependencies.cmake') }}
+      - name: Configure
+        run: cmake --preset thread-sanitized
+      - name: Build
+        run: cmake --build --preset thread-sanitized --parallel 2
+      - name: Test transport and export threads
+        run: ctest --preset thread-sanitized
+
   graphics:
     strategy:
       fail-fast: false

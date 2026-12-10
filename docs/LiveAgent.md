@@ -10,6 +10,12 @@ enabled. The sanitized preset now instruments both the transport adapter and its
 pinned HTTP implementation; the 55-test Linux sanitizer job passed for 16f80ee. These checks require
 no window/GPU and cover memory/undefined behavior, not thread-sanitizer analysis.
 They do not establish that the earlier unreproduced transport crash is fixed.
+For diagnostic runs, AgentEditorSmoke.py accepts --debugger with an absolute
+LLDB executable path. It attaches after the native editor publishes its endpoint,
+captures crash backtraces, preserves the native exit status, and redacts tokens
+from bounded logs. Normal runs use no debugger. A later intermittent Windows
+editor shutdown failure is also tracked in Validation.md; passing repetitions
+have not established its cause or a fix.
 
 ## Start and connect
 

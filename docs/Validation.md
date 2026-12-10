@@ -1,5 +1,50 @@
 # Validation record
 
+## Intermittent live-editor shutdown investigation — 2026-12-10
+
+A subsequent Windows Release suite completed the live-agent operations/export,
+then reported a nonzero editor exit during shutdown with no useful diagnostics.
+The isolated retry passed. Ten debugger-attached repetitions also passed, followed
+by a check that the debugger stayed attached until the native process exited.
+This is an additional unreproduced shutdown failure; its cause is not known and
+is not assumed to be the same as the earlier headless transport crash.
+
+The harness now drains both output streams, reports native numeric/hex exit codes,
+collects bounded synchronized/redacted diagnostics after cleanup, and detects
+startup exit instead of waiting for an absent endpoint. Optional LLDB attachment
+happens after normal driver/window startup and retains the native process as
+the owner for exit checks and cleanup. Launching the graphics process directly
+under LLDB failed to publish its endpoint; attaching after startup worked.
+A syntax error while adding debugger cleanup was corrected before execution.
+The final normal Windows Debug and Release configure/build and all 80 tests
+passed in each preset. The intermittent failure remains unresolved despite
+those successful checks; no engine shutdown fix is claimed.
+
+CI for 60563b7 passed Linux/macOS headless/sanitizer/graphics jobs, including the
+new transparency pixels and the macOS invalid-filename fixture correction.
+Windows MSVC builds found a missing explicit string header in DrawOrderTests.
+The test now includes its own standard headers; that correction needs hosted CI.
+
+## Linux thread-sanitizer development preset — 2026-12-10
+
+A separate 64-bit Linux GCC/Clang preset instruments agent transport/export-job
+tests and their linked source dependencies with ThreadSanitizer. It is mutually
+exclusive with the address/undefined sanitizer preset. The focused build selects
+only those test executables and a standalone deliberate-race probe. Its Python
+harness requires exit 66 and a real data-race diagnostic, rejecting runtime
+startup/mapping failures instead of accepting a nominal sanitizer check.
+The probe never links into engine/runtime code. Test execution stops a process
+on the first report. A dedicated Ubuntu job is configured; its result is pending.
+
+CMake parsed all configure/build/test presets, and local Windows checks verified
+both unsupported-platform and incompatible-sanitizer configure failures. Standard
+Windows Debug/Release configure/build and all 80 tests passed with the option
+disabled. Full diff review, C++ formatting, Python syntax and git diff --check
+passed. Instrumented
+execution requires hosted Linux and has not been claimed as passed. This adds
+diagnostic coverage for the earlier unreproduced transport crash, not a claim
+that its cause has been found or fixed.
+
 ## Sorted glTF alpha blending — 2026-12-09
 
 BLEND materials now compose in the linear HDR pass after opaque/masked geometry.
@@ -39,7 +84,7 @@ failure in macOS Debug/Release: malformed UTF-8 names cannot be created there.
 The fixture now accepts only EILSEQ/EINVAL rejection by the filesystem, still
 checks skipped names when creation is supported, and keeps all four other
 symlink/nonportable-name checks. Unexpected creation/write failures remain fatal.
-The macOS correction still requires its hosted result.
+The macOS correction passed both hosted Debug/Release jobs for 60563b7.
 
 ## Shared GUI and live-agent project asset browsing — 2026-12-09
 

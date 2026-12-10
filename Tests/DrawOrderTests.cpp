@@ -1,9 +1,12 @@
 #include "Aster/Renderer/DrawOrder.h"
 #include "Aster/Scene/CameraComponent.h"
+#include <cmath>
 #include <glm/gtc/matrix_transform.hpp>
 #include <iostream>
 #include <limits>
 #include <source_location>
+#include <stdexcept>
+#include <string>
 
 namespace
 {

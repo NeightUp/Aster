@@ -6,6 +6,7 @@ import math
 import os
 from pathlib import Path
 import queue
+import re
 import secrets
 import shutil
 import subprocess
@@ -24,6 +25,7 @@ def main():
     parser.add_argument("executable", type=Path)
     parser.add_argument("scratch", type=Path)
     parser.add_argument("--require-validation", action="store_true")
+    parser.add_argument("--debugger", type=Path, help="Run the editor under a workspace LLDB for crash diagnostics")
     args = parser.parse_args()
     root = args.scratch.resolve() / str(uuid.uuid4()) / "Editor-\u00e9-\u4e2d\u6587"
     root.mkdir(parents=True)
@@ -52,11 +54,27 @@ def main():
     process = subprocess.Popen(command, env=environment, stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
     endpoints = queue.Queue(maxsize=1)
-    diagnostics = deque(maxlen=200)
+    diagnostics = deque(maxlen=1000)
+    diagnostics_lock = threading.Lock()
+    debugger = None
+    debug_readers = []
+    debug_ready = threading.Event()
+    failed = False
 
-    def read_errors():
-        for line in process.stderr:
+    def record(line):
+        line = re.sub(r"Bearer [0-9a-fA-F]+", "Bearer <redacted>", line.replace(token, "<agent-token>"))
+        with diagnostics_lock:
             diagnostics.append(line)
+
+    def read_debugger(stream):
+        for line in stream:
+            record(line)
+            if line.strip() == "(lldb) continue":
+                debug_ready.set()
+
+    def read_output(stream):
+        for line in stream:
+            record(line)
             try:
                 packet = json.loads(line)
                 if isinstance(packet, dict) and packet.get("format") == "aster.agent.endpoint":
@@ -64,10 +82,46 @@ def main():
             except (ValueError, KeyError, queue.Full):
                 pass
 
-    reader = threading.Thread(target=read_errors, daemon=True)
-    reader.start()
+    readers = [threading.Thread(target=read_output, args=(stream,), daemon=True)
+               for stream in (process.stdout, process.stderr)]
+    for reader in readers:
+        reader.start()
     try:
-        url = endpoints.get(timeout=20)
+        startup_deadline = time.monotonic() + 20
+        while True:
+            try:
+                url = endpoints.get(timeout=0.1)
+                break
+            except queue.Empty:
+                if process.poll() is not None:
+                    for reader in readers:
+                        reader.join(timeout=2)
+                    try:
+                        url = endpoints.get_nowait()
+                        break
+                    except queue.Empty as error:
+                        raise RuntimeError(f"Editor exited before publishing its endpoint: {process.returncode}") from error
+                if time.monotonic() > startup_deadline:
+                    raise RuntimeError("Editor did not publish its endpoint before the startup deadline")
+
+        if args.debugger:
+            # Attach only after driver/window initialization; native Popen remains
+            # the owned process, so its real exit status and cleanup are preserved.
+            debugger = subprocess.Popen(
+                [str(args.debugger.resolve()), "--no-lldbinit", "--batch", "--attach-pid", str(process.pid),
+                 "-o", "continue", "-k", "thread backtrace all", "-k", "process kill", "-k", "quit 1"],
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, encoding="utf-8", errors="replace")
+            debug_readers = [threading.Thread(target=read_debugger, args=(stream,), daemon=True)
+                             for stream in (debugger.stdout, debugger.stderr)]
+            for reader in debug_readers:
+                reader.start()
+            debug_deadline = time.monotonic() + 30
+            while not debug_ready.wait(0.1):
+                if debugger.poll() is not None:
+                    raise RuntimeError(f"Debugger attach exited with code {debugger.returncode}")
+                if time.monotonic() > debug_deadline:
+                    raise RuntimeError("Debugger did not resume the editor before its attach deadline")
 
         def call(method, parameters=None, expected_error=None):
             response = request_command(url, token, method, parameters)
@@ -233,13 +287,19 @@ def main():
         if (call("scene.get")["scene"] != export_scene or revision() != export_revision or
                 list(root.glob(".aster-editor-export-*")) or (root / "Forbidden-install-redirect").exists()):
             raise RuntimeError("Export changed authoring state or left temporary files")
+        if debugger is not None and debugger.poll() is not None:
+            raise RuntimeError(f"Debugger exited before editor shutdown: {debugger.returncode}")
         call("editor.close", {"expectedRevision": revision()})
-        if process.wait(timeout=10) != 0:
-            raise RuntimeError("Editor exited with an error")
-        reader.join(timeout=2)
+        exit_code = process.wait(timeout=10)
+        if exit_code != 0:
+            raise RuntimeError(f"Editor exited with code {exit_code} (0x{exit_code & 0xffffffff:08x})")
+        if debugger is not None and debugger.wait(timeout=10) != 0:
+            raise RuntimeError(f"Debugger exited with code {debugger.returncode}")
+        for reader in readers:
+            reader.join(timeout=2)
         print(f"Live editor agent inspect/edit/conflict/undo/redo/save/close passed; scratch: {str(root)!a}")
     except Exception:
-        print("".join(diagnostics), file=sys.stderr)
+        failed = True
         raise
     finally:
         if process.poll() is None:
@@ -249,9 +309,32 @@ def main():
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait(timeout=5)
-        process.stdout.close()
-        reader.join(timeout=2)
-        process.stderr.close()
+        if debugger is not None:
+            try:
+                debugger.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                debugger.terminate()
+                try:
+                    debugger.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    debugger.kill()
+                    debugger.wait(timeout=5)
+            for reader in debug_readers:
+                reader.join(timeout=2)
+            for reader, stream in zip(debug_readers, (debugger.stdout, debugger.stderr)):
+                if not reader.is_alive():
+                    stream.close()
+        for reader in readers:
+            reader.join(timeout=2)
+        # A debugger/child can retain an inherited pipe after the direct process
+        # exits. Never deadlock closing a TextIOWrapper while its reader owns it.
+        for reader, stream in zip(readers, (process.stdout, process.stderr)):
+            if not reader.is_alive():
+                stream.close()
+        if failed:
+            with diagnostics_lock:
+                messages = list(diagnostics)
+            print("".join(messages), file=sys.stderr)
 
 
 if __name__ == "__main__":

@@ -8,12 +8,16 @@
 #include "Aster/Scene/MeshRendererComponent.h"
 #include "Aster/Scene/TransformComponent.h"
 #include <algorithm>
+#include <array>
 #include <fstream>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/packing.hpp>
 #include <iostream>
 #include <nlohmann/json.hpp>
 #include <source_location>
+#include <stdexcept>
+#include <string>
+#include <tuple>
 
 namespace
 {

@@ -20,16 +20,24 @@
       "inherits": "debug",
       "binaryDir": "${sourceDir}/build/sanitized",
       "cacheVariables": { "ASTER_ENABLE_SANITIZERS": "ON" }
+    },
+    {
+      "name": "thread-sanitized",
+      "inherits": "debug",
+      "binaryDir": "${sourceDir}/build/thread-sanitized",
+      "cacheVariables": { "ASTER_ENABLE_THREAD_SANITIZER": "ON", "ASTER_ENABLE_SANITIZERS": "OFF", "ASTER_BUILD_GRAPHICS": "OFF" }
     }
   ],
   "buildPresets": [
     { "name": "debug", "configurePreset": "debug" },
     { "name": "release", "configurePreset": "release" },
-    { "name": "sanitized", "configurePreset": "sanitized" }
+    { "name": "sanitized", "configurePreset": "sanitized" },
+    { "name": "thread-sanitized", "configurePreset": "thread-sanitized", "targets": ["AsterAgentServerTests", "AsterExportJobTests", "AsterThreadSanitizerProbe"] }
   ],
   "testPresets": [
     { "name": "debug", "configurePreset": "debug", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
     { "name": "release", "configurePreset": "release", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
-    { "name": "sanitized", "configurePreset": "sanitized", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } }
+    { "name": "sanitized", "configurePreset": "sanitized", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
+    { "name": "thread-sanitized", "configurePreset": "thread-sanitized", "environment": { "TSAN_OPTIONS": "halt_on_error=1" }, "filter": { "include": { "name": "^(Editor.AgentTransport|Export.BackgroundJob|Sanitizers.RaceProbe)$" } }, "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } }
   ]
 }

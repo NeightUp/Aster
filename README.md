@@ -19,9 +19,16 @@ ctest --preset debug
 ```
 
 Repeat with `release`. GCC/Clang on Linux/macOS can also use `sanitized` for
-AddressSanitizer and UndefinedBehaviorSanitizer. Visual Studio users can instead
-configure with `cmake -S . -B build/vs`, then build and test with `--config Debug`
-and `-C Debug` respectively.
+AddressSanitizer and UndefinedBehaviorSanitizer. On 64-bit Linux with GCC/Clang,
+`thread-sanitized` provides a separate configure/build/test preset for the
+concurrent agent transport and export-job checks. It instruments Aster and its
+linked source dependencies and cannot be combined with `sanitized`. Follow the
+[ThreadSanitizer toolchain requirements](https://clang.llvm.org/docs/ThreadSanitizer.html);
+this preset is development-only and has no graphics/device test coverage.
+A standalone deliberate-race probe must produce a real TSan diagnostic, so a
+misconfigured or unsupported sanitizer runtime cannot count as a passing check.
+Visual Studio users can instead configure with `cmake -S . -B build/vs`, then
+build and test with `--config Debug` and `-C Debug` respectively.
 
 On Windows without build tools, run these PowerShell commands from the repository:
 
