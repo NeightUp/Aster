@@ -11,6 +11,13 @@
   not establish that those CI jobs passed.
 - Optional checksum-verified portable Windows toolchain, local to the workspace.
 
+CI groups runs by workflow name and Git ref, cancelling superseded runs when a
+new commit starts in the same group. Branches and PR refs keep separate groups.
+Only the latest source needs a full matrix before acceptance; cancelled older
+runs remain recorded as cancelled, without inferring a test pass. Existing runs
+created before this policy are outside its group. This scheduling policy does
+not diagnose unrelated runner-side cancellations.
+
 ## Graphics bootstrap and scene math
 
 - Immutable pins and retained notices for GLFW 3.4, GLM 1.0.1, NVRHI, and Vulkan

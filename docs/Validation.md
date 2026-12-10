@@ -1,5 +1,23 @@
 # Validation record
 
+## Latest-source CI scheduling — 2026-12-10
+
+Several older matrices accumulated queued macOS jobs while local development
+continued. The workflow now uses the [documented Git-ref concurrency group](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency)
+with cancel-in-progress, so newer commits supersede older runs in the same
+workflow/ref group. Separate branches/PR refs retain independent runs. Previously
+started ungrouped runs are not retroactively members of this group. Earlier
+zero-step runner cancellations remain unexplained; this policy is not a claim to
+have diagnosed those cancellations. Windows actionlint 1.7.12 passed with optional
+ShellCheck/Pyflakes integrations disabled. The MIT-licensed CLI is confined to
+ignored .tools/actionlint-1.7.12; its Windows amd64 archive SHA-256 is
+6e7241b51e6817ea6a047693d8e6fed13b31819c9a0dd6c5a726e1592d22f6e9,
+verified before extraction/execution. Its bundled license was reviewed and kept.
+No engine/runtime dependency or binary is committed. Review covered ref scoping,
+unchanged permissions, matrix preservation and explicit cancellation reporting;
+git diff --check passed. The preceding engine source passed all 93 Debug/Release
+and 71 headless tests. Hosted results for the scheduling change remain pending.
+
 ## Clipped hierarchy rows and literal names — 2026-12-10
 
 The Hierarchy now draws through a pure ImGui panel adapter, using uniform row
