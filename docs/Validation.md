@@ -1,5 +1,22 @@
 # Validation record
 
+## Concurrent transport shutdown coverage — 2026-12-10
+
+The transport test now holds all four workers with queued owner-thread commands,
+then alternates explicit Stop and server destruction over eight rounds (32
+waiting requests). All clients must receive HTTP 503/shutdown; explicit stop
+must drain the queue, reject further dispatch and tolerate repeated stop. Test
+scope destroys the server before waiting client futures even when a check fails.
+The focused Windows Debug transport test passed. This adds deterministic
+lifetime/worker coverage for the unresolved shutdown investigations; no engine
+fix is claimed. Windows Debug/Release configure/build and all 80 tests passed in
+each preset. Full diff review checked worker/client lifetime, failure cleanup,
+explicit/destructor stop ordering, response ownership and test bounds. Formatting
+and git diff --check passed. Hosted checks for this expanded test remain pending.
+
+The graphics-disabled Windows build also rebuilt and passed all 61 headless
+tests with the complete sphere/body overlap and angular APIs from 0024ab6.
+
 ## Body-overlap gameplay snapshots — 2026-12-10
 
 PhysicsWorld/Lua can query an entity's transformed collider, returning other

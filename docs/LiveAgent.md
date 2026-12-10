@@ -19,6 +19,11 @@ have not established its cause or a fix.
 The separate Linux thread-sanitized transport/export checks and deliberate-race
 probe passed hosted CI for 4277e3e. Twenty further normal Windows live-editor
 edit/export/close repetitions passed without reproducing the shutdown failure.
+Shutdown coverage also holds all four workers at the owner-thread handoff and
+alternates explicit stop with server destruction across eight rounds. Waiting
+clients must receive shutdown responses, pending jobs must drain, and repeated
+stop/pump-after-stop must not execute commands. This is regression coverage,
+not a diagnosis of either intermittent failure.
 
 ## Start and connect
 

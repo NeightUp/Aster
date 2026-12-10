@@ -3,6 +3,7 @@
 #include <future>
 #include <httplib.h>
 #include <iostream>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <source_location>
 #include <thread>
@@ -84,6 +85,41 @@ namespace
 			Check(server.GetPendingRequestCount() == 0);
 		}
 	}
+	void ConcurrentShutdown(const std::string& token, const httplib::Headers& authorized)
+	{
+		for (int round = 0; round < 8; ++round)
+		{
+			// Destroy the server before joining clients even on a failed check.
+			std::array<std::future<Response>, 4> requests;
+			auto server = std::make_unique<Aster::AgentServer>(Aster::AgentServerSettings{0, token});
+			const auto port = server->GetPort();
+			for (auto& request : requests)
+				request = std::async(std::launch::async, [&, port] { return Send(port, authorized); });
+			Wait([&] { return server->GetPendingRequestCount() == requests.size(); });
+			if (round % 2 == 0)
+			{
+				server->Stop();
+				Check(server->GetPendingRequestCount() == 0);
+				bool executed = false;
+				Check(!server->PumpOne(
+					[&](std::string_view)
+					{
+						executed = true;
+						return "{}";
+					}));
+				Check(!executed);
+				server->Stop();
+			}
+			else
+				server.reset();
+			for (auto& request : requests)
+			{
+				const auto response = request.get();
+				Check(response.Status == 503 &&
+					  nlohmann::json::parse(response.Body).at("error").at("code") == "shutdown");
+			}
+		}
+	}
 }
 
 int main()
@@ -148,6 +184,8 @@ int main()
 		std::cerr << "Transport stage: dispatch complete\n";
 		ConcurrentDispatch(token, authorized);
 		std::cerr << "Transport stage: concurrent dispatch and failure recovery complete\n";
+		ConcurrentShutdown(token, authorized);
+		std::cerr << "Transport stage: concurrent explicit/destructor shutdown complete\n";
 		{
 			Aster::AgentServer expiring({0, token, std::chrono::milliseconds(100)});
 			const auto expired = Send(expiring.GetPort(), authorized);
