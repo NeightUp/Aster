@@ -1,5 +1,28 @@
 # Validation record
 
+## Confined application runtime layout — 2026-12-10
+
+The headless runtime-path adapter accepts absolute physical executable paths,
+preserves flat SDK/package roots and recognizes standard .app/Contents/MacOS
+executables. It requires a regular Info.plist and confined Resources/Frameworks
+directories. Runtime startup uses Resources metadata/content; the macOS Vulkan
+provider resolves the required library inside Frameworks without system fallback
+for malformed applications. Returned paths own their data; filesystem writers
+are not locked out, and plist contents/signing are not validated by this adapter.
+
+Windows Debug/Release configure/build and all 94 tests passed in each preset;
+the graphics-disabled build passed all 72 tests. A final Debug recheck passed
+both exported-game tests after expanding the fixture to all non-container hosts.
+The real exported validation game and BlockFall ran from Unicode application
+layout paths and unrelated working directories, using Resources metadata/content.
+Filesystem tests cover flat/application discovery, owned paths, malformed roots,
+missing/non-directory resources and confined metadata/library resolution.
+POSIX symlink checks and the macOS Frameworks provider fixture await hosted
+execution for this change. Direct executable checks do not establish Finder,
+quarantine, signing or notarization behavior. ZIP export remains flat. Review
+covered path confinement, existing flat startup, provider failure behavior,
+ownership and platform boundaries; C++ formatting and git diff --check passed.
+
 ## Latest-source CI scheduling — 2026-12-10
 
 Several older matrices accumulated queued macOS jobs while local development
@@ -16,7 +39,10 @@ verified before extraction/execution. Its bundled license was reviewed and kept.
 No engine/runtime dependency or binary is committed. Review covered ref scoping,
 unchanged permissions, matrix preservation and explicit cancellation reporting;
 git diff --check passed. The preceding engine source passed all 93 Debug/Release
-and 71 headless tests. Hosted results for the scheduling change remain pending.
+and 71 headless tests. All 11 hosted jobs for 507eecb passed, including macOS Debug/Release and
+graphics, Windows/Linux graphics and both sanitizer jobs. This verifies the
+committed engine source through that change; the application-layout adapter
+above has its own pending hosted checks.
 
 ## Clipped hierarchy rows and literal names — 2026-12-10
 

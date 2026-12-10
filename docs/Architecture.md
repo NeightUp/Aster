@@ -446,6 +446,15 @@ added to the engine. See `docs/BlockFall.md` for rules and example limits.
 
 ## Original specification acceptance map
 
+The runtime layout adapter recognizes a physical .app/Contents/MacOS executable,
+requires Info.plist and confines sibling Resources/Frameworks directories beneath
+Contents. Packaged startup reads game metadata/content from Resources, and the
+macOS Vulkan provider requires the confined Frameworks library rather than
+falling back to a system provider for a broken application. Flat SDK/package
+startup is preserved. Portable filesystem checks are separate from the configured
+macOS native loader/game fixture. ZIP bundle assembly, plist configuration and
+signing remain distribution work; the exporter still creates flat archives.
+
 | Requirement | Delivered implementation | Validation / remaining limit |
 | --- | --- | --- |
 | C++/CMake core and scene data | C++20 static Aster, opaque entities and eleven component codecs | Debug/Release behavior suites; headless sanitizer CI |

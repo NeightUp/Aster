@@ -71,6 +71,7 @@ add_library(Aster STATIC
     Aster/src/Aster/Core/ExecutablePath.cpp
     Aster/src/Aster/Core/CommandLine.cpp
     Aster/src/Aster/Runtime/GamePackage.cpp
+    Aster/src/Aster/Runtime/RuntimeLayout.cpp
     Aster/src/Aster/Input/InputState.cpp
     Aster/src/Aster/Scene/Scene.cpp
     Aster/src/Aster/Scene/TransformComponent.cpp

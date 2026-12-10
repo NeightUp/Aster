@@ -10,6 +10,7 @@
 #include "Aster/Renderer/VulkanContext.h"
 #include "Aster/Renderer/VulkanLibrary.h"
 #include "Aster/Runtime/GamePackage.h"
+#include "Aster/Runtime/RuntimeLayout.h"
 #include "Aster/Scene/CameraComponent.h"
 #include "Aster/Scene/Prefab.h"
 #include "Aster/Scene/SceneCamera.h"
@@ -79,8 +80,9 @@ int main(int argc, char** argv)
 		std::optional<Aster::GamePackage> game;
 		if (!gpuTest && modelPath.empty() && scenePath.empty())
 		{
-			const auto packageRoot = Aster::GetExecutablePath().parent_path();
-			if (std::filesystem::exists(packageRoot / "AsterGame.json") ||
+			const auto layout = Aster::ResolveRuntimeLayout(Aster::GetExecutablePath());
+			const auto& packageRoot = layout.PackageRoot;
+			if (layout.ApplicationBundle || std::filesystem::exists(packageRoot / "AsterGame.json") ||
 				std::filesystem::exists(packageRoot / "AsterManifest.json") ||
 				std::filesystem::exists(packageRoot / "Content"))
 				game = Aster::LoadGamePackage(packageRoot);

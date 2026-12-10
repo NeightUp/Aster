@@ -1,5 +1,7 @@
 #include "Aster/Renderer/VulkanLibrary.h"
+#include "Aster/Assets/AssetPath.h"
 #include "Aster/Core/ExecutablePath.h"
+#include "Aster/Runtime/RuntimeLayout.h"
 #include <stdexcept>
 #include <vulkan/vulkan.hpp>
 
@@ -8,7 +10,10 @@ namespace Aster
 	std::string GetVulkanLibraryPath()
 	{
 #ifdef __APPLE__
-		const auto path = GetExecutablePath().parent_path() / "libMoltenVK.dylib";
+		const auto layout = ResolveRuntimeLayout(GetExecutablePath());
+		if (layout.ApplicationBundle)
+			return ResolveAssetPath(layout.NativeLibraryRoot, "libMoltenVK.dylib").string();
+		const auto path = layout.NativeLibraryRoot / "libMoltenVK.dylib";
 		if (std::filesystem::exists(path))
 		{
 			if (!std::filesystem::is_regular_file(path))

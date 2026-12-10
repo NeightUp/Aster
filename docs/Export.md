@@ -221,6 +221,16 @@ normal exit status 2.
 
 ## Packaged startup
 
+The runtime also recognizes a physical executable beneath
+`Application.app/Contents/MacOS`. That layout requires Info.plist and confined
+sibling Resources/Frameworks directories: Resources holds AsterGame.json/Content,
+and the macOS provider requires libMoltenVK.dylib inside Frameworks. Missing or
+escaping bundle directories/libraries are rejected. The layout adapter checks
+paths/file types, without parsing/signing the plist. A macOS loader/game fixture
+is configured to exercise this route from an unrelated working directory.
+ZIP export still creates the flat format below; application-bundle archive
+assembly and signing are not delivered by this adapter alone.
+
 Extract the archive and launch AsterRuntime(.exe). AsterGame.json uses exactly
 format `aster.game`, integer version 1, a nonempty name of at most 256 UTF-8
 bytes without control characters, and startScene. Metadata is bounded to 64 KiB.

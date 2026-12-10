@@ -3,6 +3,8 @@ import argparse
 import json
 import os
 from pathlib import Path
+import plistlib
+import shutil
 import subprocess
 import sys
 import uuid
@@ -78,6 +80,33 @@ def main():
             raise RuntimeError("Packaged loader check did not complete: " + result.stdout + result.stderr)
     elif "Presented 8 frames" not in result.stdout or "Updated 1 script instances" not in result.stdout:
         raise RuntimeError("Packaged startup did not run the game: " + result.stdout + result.stderr)
+    if not args.container_image:
+        # Exercise the native layout adapter before bundle ZIP assembly is added.
+        # All hosts exercise resource bootstrap; macOS also loads Frameworks.
+        # This is a local fixture, not a signed/LaunchServices distribution.
+        contents = root / "Runtime-layout-\u00e9-\u4e2d\u6587.app" / "Contents"
+        for directory in ("MacOS", "Resources", "Frameworks"):
+            (contents / directory).mkdir(parents=True, exist_ok=True)
+        bundled_executable = contents / "MacOS" / executable.name
+        shutil.copy2(executable, bundled_executable)
+        for name in ("AsterGame.json", "AsterRuntimeInfo.json"):
+            shutil.copy2(game / name, contents / "Resources" / name)
+        for name in ("Content", "notices"):
+            shutil.copytree(game / name, contents / "Resources" / name)
+        runtime_info = json.loads((game / "AsterRuntimeInfo.json").read_text(encoding="utf-8"))
+        for library in runtime_info.get("nativeLibraries", []):
+            shutil.copy2(game / library["path"], contents / "Frameworks" / library["path"])
+        (contents / "Info.plist").write_bytes(plistlib.dumps({
+            "CFBundleExecutable": executable.name, "CFBundlePackageType": "APPL",
+            "CFBundleIdentifier": "org.example.aster.layoutcheck"}))
+        bundle_command = [str(bundled_executable), "--loader-test"] if args.loader_only else [
+            str(bundled_executable), "--smoke", "--silent-audio"]
+        if args.require_validation:
+            bundle_command.append("--require-validation")
+        bundled = run(bundle_command, cwd=unrelated, env=environment, timeout=45)
+        marker = "Vulkan loader version " if args.loader_only else "Presented 8 frames"
+        if marker not in bundled.stdout or (not args.loader_only and "Updated 1 script instances" not in bundled.stdout):
+            raise RuntimeError("Application layout startup failed: " + bundled.stdout + bundled.stderr)
     if not args.loader_only and not args.container_image:
         starter = root / "Scene-\u00e9-\u4e2d\u6587"
         run([str(args.scene_tool.resolve()), "create-project", str(starter), "Unicode startup \u4e2d\u6587"],
