@@ -12,6 +12,34 @@ namespace Aster
 {
 	namespace
 	{
+		// httplib calls enqueue/on_idle on its listener thread. Keep Stop there:
+		// closing a socket concurrently with Windows WSAPoll can raise
+		// STATUS_INVALID_HANDLE. The fixed worker and socket queue bounds remain.
+		class AgentTaskQueue final : public httplib::TaskQueue
+		{
+		public:
+			explicit AgentTaskQueue(std::function<void()> pollStop) : m_PollStop(std::move(pollStop))
+			{
+			}
+			bool enqueue(std::function<void()> task) override
+			{
+				m_PollStop();
+				return m_Workers.enqueue(std::move(task));
+			}
+			void shutdown() override
+			{
+				m_Workers.shutdown();
+			}
+			void on_idle() override
+			{
+				m_PollStop();
+			}
+
+		private:
+			std::function<void()> m_PollStop;
+			httplib::ThreadPool m_Workers{4, 4, 8};
+		};
+
 		std::string TransportError(std::string_view code)
 		{
 			return nlohmann::json{{"version", 1}, {"id", nullptr}, {"ok", false}, {"error", {{"code", code}}}}.dump();
@@ -39,7 +67,17 @@ namespace Aster
 			if (m_Timeout.count() < 1 || m_Timeout.count() > 30000)
 				throw std::invalid_argument("Agent timeout must be in [1,30000] milliseconds");
 			m_Authorization = "Bearer " + settings.Token;
-			m_Server.new_task_queue = [] { return new httplib::ThreadPool(4, 4, 8); };
+			m_Server.new_task_queue = [this]
+			{
+				return new AgentTaskQueue(
+					[this]
+					{
+						if (m_Stopping)
+							m_Server.stop();
+					});
+			};
+			// Poll the stop flag even without traffic, on every supported platform.
+			m_Server.set_keep_alive_parking(false).set_idle_interval(0, 10000);
 			m_Server.set_payload_max_length(SceneSerializer::MaxDocumentBytes)
 				.set_read_timeout(2)
 				.set_write_timeout(2)
@@ -108,9 +146,10 @@ namespace Aster
 				if (job->Status.compare_exchange_strong(expected, State::Expired))
 					job->Promise.set_value({503, TransportError("shutdown")});
 			}
-			m_Server.stop();
 			if (m_Thread.joinable())
 				m_Thread.join();
+			// No listener can be polling now, including startup failure paths.
+			m_Server.stop();
 		}
 
 		bool PumpOne(const std::function<std::string(std::string_view)>& handler)

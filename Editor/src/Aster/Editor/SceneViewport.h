@@ -2,6 +2,9 @@
 #include "Aster/Editor/GuiRenderer.h"
 #include "Aster/Renderer/SceneRenderer.h"
 #include "Aster/Renderer/ToneMapper.h"
+#include "Aster/Scene/CameraComponent.h"
+#include "Aster/Scene/TransformComponent.h"
+#include <optional>
 
 namespace Aster
 {
@@ -21,9 +24,24 @@ namespace Aster
 		void Resize(uint32_t width, uint32_t height);
 		void Draw(nvrhi::ICommandList* commands);
 		void FrameAll();
+		// Scene-camera values are refreshed by Update and own no scene references.
+		// Missing cameras fall back to the preserved editor orbit camera.
+		void SetSceneCamera(bool enabled)
+		{
+			m_SceneCameraRequested = enabled;
+		}
+		bool IsSceneCameraRequested() const
+		{
+			return m_SceneCameraRequested;
+		}
+		bool IsUsingSceneCamera() const
+		{
+			return m_SceneCameraRequested && m_SceneCamera.has_value();
+		}
 		void ClearScene()
 		{
 			m_Renderer.ClearScene();
+			m_SceneCamera.reset();
 		}
 		void ReloadAssets()
 		{
@@ -44,7 +62,14 @@ namespace Aster
 		std::optional<UUID> Pick(glm::vec2 coordinates) const;
 
 	private:
+		struct CameraData
+		{
+			CameraComponent Camera;
+			TransformComponent Transform;
+		};
 		glm::vec3 GetEye() const;
+		std::optional<CameraData> m_SceneCamera;
+		bool m_SceneCameraRequested = false;
 		nvrhi::IDevice* m_Device;
 		GuiRenderer& m_Gui;
 		ToneMapper m_ToneMapper;

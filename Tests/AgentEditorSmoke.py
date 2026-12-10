@@ -35,6 +35,10 @@ def main():
         "Transform": {"position": [0, 0, 0], "rotation": [1, 0, 0, 0], "scale": [1, 1, 1]},
         "MeshRenderer": {"asset": "Triangle.glb", "mesh": 0},
         "Environment": {"asset": "Studio.hdr", "intensity": 0.5, "rotation": 0}}}]}
+    scene["entities"].append({"id": str(uuid.uuid4()), "components": {
+        "Tag": {"name": "Preview camera"},
+        "Transform": {"position": [0,0,4], "rotation": [1,0,0,0], "scale": [1,1,1]},
+        "Camera": {"verticalFov": 1, "near": 0.1, "far": 100}}})
     (root / "Scene.json").write_text(json.dumps(scene), encoding="utf-8")
     manifest = root / "Game.asterproject"
     manifest.write_text(json.dumps({"format": "aster.project", "version": 1,
@@ -137,6 +141,14 @@ def main():
             return call("editor.status")["revision"]
 
         original = call("scene.get")
+        if call("viewport.status")["mode"] != "editor":
+            raise RuntimeError("Editor did not start with its orbit camera")
+        camera = call("viewport.camera", {"expectedRevision": revision(), "mode": "scene"})
+        if camera["mode"] != "scene" or camera["active"] != "scene":
+            raise RuntimeError("Authored camera preview was not selected")
+        if call("scene.get")["scene"] != original["scene"] or revision() != original["revision"]:
+            raise RuntimeError("Camera view changed authoring state")
+        call("viewport.camera", {"expectedRevision": revision(), "mode": "editor"})
         status = call("editor.status")
         if Path(status["project"]["root"]).resolve() != root or "editor.close" not in status["methods"]:
             raise RuntimeError("Incomplete editor project/capability status")
@@ -236,6 +248,9 @@ def main():
         started = control("start")
         if started["state"] != "running":
             raise RuntimeError("Play did not start")
+        if call("viewport.camera", {"expectedRevision": authored_revision, "mode": "scene"})["mode"] != "scene":
+            raise RuntimeError("Camera preview could not change during play")
+        call("viewport.camera", {"expectedRevision": authored_revision, "mode": "editor"})
         call("scene.apply", {"expectedRevision": authored_revision, "commands": commands}, "busy")
         call("project.save", {"expectedRevision": authored_revision}, "busy")
         call("export.plan", {"recipe": export_recipe}, "busy")

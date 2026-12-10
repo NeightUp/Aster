@@ -251,6 +251,7 @@ int main(int argc, char** argv)
 			project, selection,
 			{[&]
 			 {
+				 sceneViewport.SetSceneCamera(false);
 				 sceneViewport.Update(document.GetScene(),
 									  project.IsOpen() ? project.GetRoot() : std::filesystem::current_path());
 				 sceneViewport.FrameAll();
@@ -262,7 +263,15 @@ int main(int argc, char** argv)
 				 renderedSnapshot.clear();
 			 },
 			 [&] { agentCloseRequested = true; }, [&] { return play.GetState() != Aster::PlayState::Stopped; },
-			 playAction},
+			 playAction,
+			 [&](std::string_view action)
+			 {
+				 if (action != "status")
+					 sceneViewport.SetSceneCamera(action == "scene");
+				 return nlohmann::json{{"mode", sceneViewport.IsSceneCameraRequested() ? "scene" : "editor"},
+									   {"active", sceneViewport.IsUsingSceneCamera() ? "scene" : "editor"}}
+					 .dump();
+			 }},
 			exportJob.get());
 		std::unique_ptr<Aster::AgentServer> agentServer;
 		if (enableAgent)
@@ -550,7 +559,8 @@ int main(int argc, char** argv)
 			if (ImGui::Button("Redo"))
 				document.Redo();
 			ImGui::EndDisabled();
-			ImGui::Text("Entities: %zu", document.GetScene().GetEntities().size());
+			ImGui::Text("Entities: %zu",
+						play.GetScene() ? play.GetScene()->GetEntityCount() : document.GetScene().GetEntityCount());
 			if (ImGui::Button("Add entity"))
 				addEntity();
 			ImGui::EndDisabled();
@@ -991,6 +1001,7 @@ int main(int argc, char** argv)
 			{
 				try
 				{
+					sceneViewport.SetSceneCamera(false);
 					sceneViewport.FrameAll();
 				}
 				catch (const std::exception& error)
@@ -998,6 +1009,10 @@ int main(int argc, char** argv)
 					status = error.what();
 				}
 			}
+			ImGui::SameLine();
+			auto sceneCamera = sceneViewport.IsSceneCameraRequested();
+			if (ImGui::Checkbox("Scene camera", &sceneCamera))
+				sceneViewport.SetSceneCamera(sceneCamera);
 			ImGui::EndDisabled();
 			ImGui::BeginDisabled(gizmo.IsActive());
 			for (auto operation :
@@ -1012,7 +1027,10 @@ int main(int argc, char** argv)
 			}
 			ImGui::NewLine();
 			ImGui::EndDisabled();
-			ImGui::TextUnformatted("Right: orbit | Middle: pan | Wheel: zoom | Esc: cancel drag");
+			ImGui::TextUnformatted(sceneViewport.IsUsingSceneCamera() ? "Scene camera preview"
+								   : sceneViewport.IsSceneCameraRequested()
+									   ? "No scene camera; editor view"
+									   : "Right: orbit | Middle: pan | Wheel: zoom | Esc: cancel drag");
 			const auto available = ImGui::GetContentRegionAvail();
 			capturePlayInput = false;
 			if (available.x >= 1 && available.y >= 1)

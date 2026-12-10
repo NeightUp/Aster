@@ -9,21 +9,25 @@ Transport tests also build with ASTER_BUILD_GRAPHICS=OFF when BUILD_TESTING is
 enabled. The sanitized preset now instruments both the transport adapter and its
 pinned HTTP implementation; the 55-test Linux sanitizer job passed for 16f80ee. These checks require
 no window/GPU and cover memory/undefined behavior, not thread-sanitizer analysis.
-They do not establish that the earlier unreproduced transport crash is fixed.
 For diagnostic runs, AgentEditorSmoke.py accepts --debugger with an absolute
 LLDB executable path. It attaches after the native editor publishes its endpoint,
 captures crash backtraces, preserves the native exit status, and redacts tokens
 from bounded logs. Normal runs use no debugger. A later intermittent Windows
-editor shutdown failure is also tracked in Validation.md; passing repetitions
-have not established its cause or a fix.
+editor shutdown failure is also tracked in Validation.md.
 The separate Linux thread-sanitized transport/export checks and deliberate-race
 probe passed hosted CI for 4277e3e. Twenty further normal Windows live-editor
 edit/export/close repetitions passed without reproducing the shutdown failure.
 Shutdown coverage also holds all four workers at the owner-thread handoff and
 alternates explicit stop with server destruction across eight rounds. Waiting
 clients must receive shutdown responses, pending jobs must drain, and repeated
-stop/pump-after-stop must not execute commands. This is regression coverage,
-not a diagnosis of either intermittent failure.
+stop/pump-after-stop must not execute commands. Another 32 rounds stop an idle
+listener immediately after startup or while it sleeps. Windows LLDB subsequently
+captured a transport crash in WSAPoll during concurrent listening-socket close.
+Shutdown now signals the listener and closes that socket only between its poll
+calls, then joins it before final cleanup. Idle/enqueue callbacks preserve the
+four-worker/eight-socket queue limits; keep-alive parking remains disabled.
+See Validation.md for actual follow-up results and the distinct limits of the
+earlier editor crash evidence.
 
 ## Start and connect
 
@@ -99,6 +103,8 @@ Revisions are document identities, not authentication secrets or saved scene dat
 | `export.start` | `recipePath`, `outputPath` | Start packaging a saved project; relative paths start at the project root |
 | `export.cancel` | `expectedJobID` | Request cancellation of that job; terminal jobs are unchanged |
 | `viewport.frame` | None | Refresh assets and frame scene bounds |
+| `viewport.status` | None; no revision required | Requested `mode`, `active` camera (`editor`/`scene`) and document revision |
+| `viewport.camera` | `mode`: `editor` or `scene` | Select the view camera, including during play; missing authored cameras fall back to `editor` |
 | `assets.reload` | None | Clear the asset cache for reimport |
 | `editor.close` | Optional `discardChanges` | Close after responding |
 | `play.status` | None; no revision required | State, tick count, authoring revision and playRevision |
@@ -123,6 +129,14 @@ stop play before opening/saving projects, changing selection through the agent,
 reloading assets or closing the editor. Play controls also reject active gestures.
 Simulation changes never enter authoring history. See `docs/PlayMode.md` for
 offline audio, input routing and lifecycle limitations.
+
+Viewport camera selection is ephemeral view state, available only when the
+editor supplies its camera adapter. Mutations require expectedRevision and reject
+GUI gestures/active exports, but are allowed during play without changing play
+state. They preserve document revision/history. Status reports requested and
+active modes separately for missing-camera fallback. Frame all returns to the
+editor camera. Scene camera selection uses the current visible scene, including
+the isolated play clone, and refreshes copied values on scene replacement.
 
 `export.plan` shares the CLI/GUI export planner. It requires an open saved project,
 returns `unsaved_changes` for modified scenes and `busy` during play/GUI gestures.
@@ -163,11 +177,13 @@ opened by that agent. Remote hosting and browser CORS access are not supported.
 
 Transport regression checks hold all four workers at the owner-thread handoff,
 dispatch distinct requests, check response ownership and verify that a failed
-handler does not prevent later requests. This extends coverage; it does not
-establish a cause or fix for the earlier unreproduced transport crash.
+handler does not prevent later requests. Idle and busy shutdown coverage tests
+listener ownership and waiting-response cleanup; see Validation.md for the
+Windows crash diagnosis and subsequent checks.
 
 Project creation requires an existing parent and refuses existing destination
 directories or files. It writes a starter camera scene, project manifest and
 export recipe through ProjectDocument; see `docs/Projects.md`.
-Live-endpoint export and frame capture remain pending.
+Live-endpoint export uses the bounded background job methods above. Frame capture
+remains pending.
 CLI game export is available through the tools documented in `docs/Export.md`.

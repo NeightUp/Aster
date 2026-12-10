@@ -13,6 +13,9 @@ namespace Aster
 		std::function<void()> CloseEditor = {};
 		std::function<bool()> IsPlaying = {};
 		std::function<std::string(std::string_view)> PlayAction = {};
+		// Owner-thread viewport state: status/editor/scene. Returns an owned JSON
+		// object; changing the view does not edit the authoring document.
+		std::function<std::string(std::string_view)> ViewportCameraAction = {};
 	};
 
 	// Main-thread command dispatcher. Transports must marshal requests onto the

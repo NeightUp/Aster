@@ -92,6 +92,11 @@ namespace Aster
 											"export.plan", "assets.list"});
 				if (m_Actions.FrameViewport)
 					methods.push_back("viewport.frame");
+				if (m_Actions.ViewportCameraAction)
+				{
+					methods.push_back("viewport.status");
+					methods.push_back("viewport.camera");
+				}
 				if (m_Actions.ReloadAssets)
 					methods.push_back("assets.reload");
 				if (m_Actions.CloseEditor)
@@ -276,6 +281,25 @@ namespace Aster
 				ready();
 				m_Project.SaveScene();
 				result = status();
+			}
+			else if (method == "viewport.status" || method == "viewport.camera")
+			{
+				std::string action = "status";
+				if (method == "viewport.status")
+					Fields(parameters, {});
+				else
+				{
+					Fields(parameters, {"expectedRevision", "mode"});
+					ready(true);
+					if (!parameters["mode"].is_string() ||
+						(parameters["mode"] != "editor" && parameters["mode"] != "scene"))
+						throw CommandError("invalid_params", "Viewport mode must be editor or scene");
+					action = parameters["mode"].get<std::string>();
+				}
+				if (!m_Actions.ViewportCameraAction)
+					throw CommandError("unavailable", "Viewport camera control is unavailable");
+				result = Json::parse(m_Actions.ViewportCameraAction(action));
+				result["revision"] = document.GetRevision().ToString();
 			}
 			else if (method == "viewport.frame" || method == "assets.reload")
 			{

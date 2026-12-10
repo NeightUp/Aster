@@ -1,5 +1,60 @@
 # Validation record
 
+## Windows listener shutdown diagnosis — 2026-12-10
+
+During camera-preview validation, Debug passed all 83 tests but Release failed
+Editor.AgentTransport during concurrent shutdown. The original CTest log was
+preserved. Windows recorded STATUS_INVALID_HANDLE (0xc0000008) in ntdll, matching
+the earlier editor shutdown signature. LLDB caught it on repetition 97: the
+listener was in WSAPoll/GetHandleInformation through httplib's select_read and
+accept_loop while the owner thread joined it from AgentServer::Stop.
+
+The adapter now signals shutdown and lets the listener close its socket from
+the task queue's idle/enqueue callbacks, outside polling. Stop joins before its
+final cleanup call, including startup failures. A 10 ms idle interval services
+the stop flag without traffic on every platform. The four workers/eight queued
+sockets remain bounded; experimental keep-alive parking stays disabled. Tests
+also cover 32 idle startup/sleeping listener shutdowns, alternating explicit
+stop and destruction. A Windows SDK name collision in the initial test helper
+was corrected before validation. Windows Debug/Release configure/build and all
+83 tests passed in each preset with the final listener-thread close implementation.
+The graphics-disabled Windows build passed all 62 tests. Five additional Release
+live-editor edit/export/close repetitions passed with LLDB attached. Extended
+headless debugger/native stress checks and hosted checks remain pending.
+The earlier editor crash has the same signature but no captured caller stack;
+it must not be claimed independently diagnosed from that signature alone.
+
+## Authored camera preview in the editor — 2026-12-10
+
+Scene camera selection is shared by the GUI and revision-checked live-agent
+adapter. It previews the first camera in the visible scene from copied camera/transform
+values, updates across scene replacement, and falls back to the preserved orbit
+view when no camera exists. Frame all selects the editor camera. View selection
+does not edit the document/history and remains available during isolated play;
+gestures/exports reject agent changes. Runtime/editor dependencies remain split.
+
+Focused Debug headless agent, live editor and GPU viewport/gizmo tests passed.
+Coverage includes mode capability/validation, unavailable adapters, stale writes,
+gestures, play, document preservation, camera values surviving scene destruction,
+replacement/removal, aspect changes and navigation suppression/validation.
+Invalid camera/pose snapshots are rejected before replacing the cached view.
+The test initially used an incorrect FOV member name; it was corrected before
+the checks passed. Native Windows BlockFall inspection verified scene-camera
+framing, focused gameplay movement, isolated Stop restoration and Frame all's
+return to orbit view. The editor closed cleanly without saving changes.
+Full validation encountered the transport failure documented above. After its
+adapter change, Windows Debug/Release configure/build and all 83 tests passed in
+each preset, including live-editor integration and real GPU camera/gizmo checks.
+Final review covered camera ownership/validation, missing-camera fallback,
+revision/gesture/play behavior, listener/socket lifetime and fixed queue bounds.
+C++ formatting, Python syntax and git diff --check passed. Hosted checks remain
+pending.
+
+The exported BlockFall Release game also ran natively from a Unicode extraction
+directory, with only System32 on PATH and an unrelated working directory. Its
+window title was BlockFall, it rendered the game and exited cleanly. No startup
+identity change was necessary; that behavior was already implemented.
+
 ## BlockFall end-to-end authoring example — 2026-12-10
 
 A playable falling-block project uses public scene/Lua/input/rendering/audio and
@@ -30,7 +85,8 @@ buffer lengths, all 25 authored entities and 32 generated meshes were reviewed.
 Full diff review covered grid/rules, bounded entity ownership, short input edges,
 HUD updates, validation/fault cleanup, seeded restart, asset provenance,
 package manifests, CMake and platform checks. Formatting, generator syntax and
-git diff --check passed. Hosted checks for BlockFall remain pending.
+git diff --check passed. All eleven hosted jobs passed for ce3d221, including
+the new game/runtime/export checks and both Linux sanitizer configurations.
 
 All eleven CI jobs passed for each preceding physics/shutdown commit: f1f4210,
 0024ab6 and 07a304a, including all three graphics jobs and both sanitizers.

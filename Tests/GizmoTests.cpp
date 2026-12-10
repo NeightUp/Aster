@@ -1,9 +1,11 @@
 #include "Aster/Editor/TransformGizmo.h"
 #include "Aster/Renderer/CommandRecording.h"
 #include "Aster/Renderer/VulkanContext.h"
+#include "Aster/Scene/CameraComponent.h"
 #include "Aster/Scene/TransformComponent.h"
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <source_location>
 #include <string_view>
 
@@ -44,6 +46,84 @@ int main(int argc, char** argv)
 		Aster::GuiRenderer renderer(context.GetRHIDevice());
 		Aster::SceneViewport viewport(context.GetRHIDevice(), renderer);
 		viewport.Resize(512, 512);
+		{
+			const auto editorView = viewport.GetView();
+			auto equal = [](const glm::mat4& left, const glm::mat4& right)
+			{
+				for (int column = 0; column < 4; ++column)
+					for (int row = 0; row < 4; ++row)
+						Check(std::abs(left[column][row] - right[column][row]) < 1e-5f);
+			};
+			auto cameras = std::make_unique<Aster::Scene>();
+			const auto first = cameras->CreateEntity();
+			auto camera = cameras->AddComponent<Aster::CameraComponent>(first);
+			camera.VerticalFovRadians = 1.1f;
+			camera.NearClip = 0.25f;
+			camera.FarClip = 50;
+			cameras->GetComponent<Aster::CameraComponent>(first) = camera;
+			auto transform = cameras->AddComponent<Aster::TransformComponent>(first);
+			transform.Position = {2, 3, 8};
+			transform.Rotation = glm::angleAxis(0.2f, glm::vec3(0, 1, 0));
+			cameras->GetComponent<Aster::TransformComponent>(first) = transform;
+			const auto firstID = cameras->GetUUID(first);
+			viewport.Update(*cameras, std::filesystem::current_path());
+			viewport.SetSceneCamera(true);
+			Check(viewport.IsSceneCameraRequested() && viewport.IsUsingSceneCamera());
+			equal(viewport.GetView(), transform.GetViewMatrix());
+			equal(viewport.GetProjection(), camera.GetProjection(1));
+			for (bool invalidTransform : {false, true})
+			{
+				if (invalidTransform)
+					cameras->GetComponent<Aster::TransformComponent>(first).Position.x =
+						std::numeric_limits<float>::quiet_NaN();
+				else
+					cameras->GetComponent<Aster::CameraComponent>(first).VerticalFovRadians = 0;
+				bool rejectedCamera = false;
+				try
+				{
+					viewport.Update(*cameras, std::filesystem::current_path());
+				}
+				catch (const std::invalid_argument&)
+				{
+					rejectedCamera = true;
+				}
+				Check(rejectedCamera);
+				equal(viewport.GetView(), transform.GetViewMatrix());
+				cameras->GetComponent<Aster::CameraComponent>(first) = camera;
+				cameras->GetComponent<Aster::TransformComponent>(first) = transform;
+			}
+			viewport.Navigate({50, 20}, {15, 5}, 2);
+			equal(viewport.GetView(), transform.GetViewMatrix());
+			bool rejected = false;
+			try
+			{
+				viewport.Navigate({std::numeric_limits<float>::quiet_NaN(), 0}, {0, 0}, 0);
+			}
+			catch (const std::invalid_argument&)
+			{
+				rejected = true;
+			}
+			Check(rejected);
+			viewport.Resize(512, 256);
+			equal(viewport.GetProjection(), camera.GetProjection(2));
+			viewport.Resize(512, 512);
+			const auto saved = Aster::SceneSerializer::Serialize(*cameras);
+			cameras.reset();
+			equal(viewport.GetView(), transform.GetViewMatrix()); // No retained scene/component pointers.
+			cameras = Aster::SceneSerializer::Deserialize(saved);
+			const auto restored = cameras->FindEntity(firstID);
+			transform.Position = {4, 2, 10};
+			cameras->GetComponent<Aster::TransformComponent>(restored) = transform;
+			viewport.Update(*cameras, std::filesystem::current_path());
+			equal(viewport.GetView(), transform.GetViewMatrix());
+			cameras->RemoveComponent<Aster::CameraComponent>(restored);
+			viewport.Update(*cameras, std::filesystem::current_path());
+			Check(viewport.IsSceneCameraRequested() && !viewport.IsUsingSceneCamera());
+			equal(viewport.GetView(), editorView);
+			viewport.SetSceneCamera(false);
+			Check(!viewport.IsSceneCameraRequested());
+			viewport.ClearScene();
+		}
 		Aster::TransformGizmo gizmo;
 		Aster::Scene source;
 		const auto entity = source.CreateEntity("Mirrored gesture target");

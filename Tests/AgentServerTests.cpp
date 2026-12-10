@@ -120,6 +120,24 @@ namespace
 			}
 		}
 	}
+	void IdleListenerShutdown(const std::string& token)
+	{
+		for (int round = 0; round < 32; ++round)
+		{
+			auto server = std::make_unique<Aster::AgentServer>(Aster::AgentServerSettings{0, token});
+			Check(server->GetPort() > 0 && server->GetPendingRequestCount() == 0);
+			// Cover both startup handoff and an already sleeping listener.
+			if (round % 2 != 0)
+				std::this_thread::sleep_for(std::chrono::milliseconds(2));
+			if (round % 4 < 2)
+			{
+				server->Stop();
+				server->Stop();
+			}
+			else
+				server.reset();
+		}
+	}
 }
 
 int main()
@@ -186,6 +204,8 @@ int main()
 		std::cerr << "Transport stage: concurrent dispatch and failure recovery complete\n";
 		ConcurrentShutdown(token, authorized);
 		std::cerr << "Transport stage: concurrent explicit/destructor shutdown complete\n";
+		IdleListenerShutdown(token);
+		std::cerr << "Transport stage: idle explicit/destructor shutdown complete\n";
 		{
 			Aster::AgentServer expiring({0, token, std::chrono::milliseconds(100)});
 			const auto expired = Send(expiring.GetPort(), authorized);

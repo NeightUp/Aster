@@ -100,6 +100,10 @@ ownership checks, finite bounds and Lua synchronization. Rotated inertia affects
 impulse response; kinematic velocity commands override target auto-stop.
 Editor play/pause/single-step uses an isolated scene clone with offline audio,
 shared GUI/agent controls and protected authoring history; see `docs/PlayMode.md`.
+The viewport can select its preserved editor orbit camera or the first authored
+scene camera through GUI/live commands. Camera values refresh from the visible
+scene without retaining scene/component pointers. Missing cameras fall back to
+the editor view; selection is ephemeral and does not enter document history.
 Runtime camera selection uses owned value snapshots and is refreshed after
 gameplay changes, so camera removal/replacement does not retain component
 references. With none available it keeps the last view until a camera returns.
@@ -157,9 +161,13 @@ expanded 55-test Linux sanitizer suite passed CI for `16f80ee`.
 The separate Linux thread-sanitized preset instruments transport/export tests
 and their linked dependencies for race detection. Transport/export checks and a
 deliberate-race detection probe passed hosted Linux CI for 4277e3e. This does not
-establish that either earlier intermittent crash is fixed; twenty further normal
-Windows live-editor edit/export/close repetitions passed without reproducing the
-shutdown failure.
+establish that either earlier intermittent crash is fixed. Later Windows LLDB
+stress captured a transport failure in WSAPoll during concurrent listening-socket
+close. AgentServer now closes that socket on the listener thread through bounded
+queue idle/enqueue callbacks and joins before final cleanup. A 10 ms idle interval
+services shutdown without traffic; the four-worker/eight-socket queue bounds
+remain. Validation.md records follow-up results; the earlier editor failure has
+the same exception signature but no captured caller stack.
 
 `AsterEditor` uses pinned Dear ImGui with its GLFW platform adapter and an owned
 NVRHI renderer, including dynamic font textures, clipping and vertex offsets.
@@ -378,7 +386,7 @@ added to the engine. See `docs/BlockFall.md` for rules and example limits.
 | Distributable game | Runtime-only SDK, explicit validated assets, native-library hashes and standalone ZIP startup | Windows export/import audit, macOS loader/GPU startup and clean Ubuntu runtime startup pass; signing is not automated |
 
 These results do not mark the full production specification complete. The earlier
-transport crash and intermittent Windows editor shutdown failure remain tracked; actual
+transport shutdown diagnosis and intermittent Windows editor failure remain tracked; actual
 device breadth, distribution/signing and deployment limits are explicit above.
 
 ## Sources and decisions

@@ -173,7 +173,60 @@ int main(int argc, char** argv)
 									  {"name", "Next"},
 									  {"discardChanges", true}})["ok"] == true);
 		Check(project.GetName() == "Next" && !project.IsModified());
-		std::cout << "Agent revisions, commands, conflicts, history, selection and project control passed\n";
+		Check(call("viewport.status")["error"]["code"] == "unavailable");
+		Check(call("viewport.camera", {{"expectedRevision", revision()}, {"mode", "scene"}})["error"]["code"] ==
+			  "unavailable");
+		{
+			bool playing = false, available = false;
+			std::string mode = "editor";
+			int cameraCalls = 0;
+			Aster::AgentActions actions;
+			actions.IsPlaying = [&] { return playing; };
+			actions.PlayAction = [](std::string_view) { return "{}"; };
+			actions.ViewportCameraAction = [&](std::string_view action)
+			{
+				++cameraCalls;
+				if (action != "status")
+					mode = action;
+				return Json{{"mode", mode}, {"active", available && mode == "scene" ? "scene" : "editor"}}.dump();
+			};
+			Aster::AgentController viewportController(project, selection, std::move(actions));
+			auto viewportCall = [&](std::string_view method, Json params = Json::object())
+			{
+				return Json::parse(viewportController.Execute(
+					Json{{"version", 1}, {"id", "camera"}, {"method", method}, {"params", std::move(params)}}.dump()));
+			};
+			const auto before = project.GetDocument().Save();
+			const auto beforeRevision = revision();
+			const auto advertised = viewportCall("editor.status")["result"]["methods"];
+			Check(std::find(advertised.begin(), advertised.end(), Json("viewport.camera")) != advertised.end());
+			Check(viewportCall("viewport.status")["result"]["mode"] == "editor");
+			auto result = viewportCall("viewport.camera", {{"expectedRevision", beforeRevision}, {"mode", "scene"}});
+			Check(result["ok"] == true && result["result"]["mode"] == "scene" &&
+				  result["result"]["active"] == "editor");
+			available = true;
+			Check(viewportCall("viewport.status")["result"]["active"] == "scene");
+			const auto calls = cameraCalls;
+			Check(viewportCall("viewport.camera", {{"expectedRevision", Aster::UUID::Generate().ToString()},
+												   {"mode", "editor"}})["error"]["code"] == "stale_revision");
+			Check(viewportCall("viewport.camera", {{"expectedRevision", beforeRevision},
+												   {"mode", "other"}})["error"]["code"] == "invalid_params");
+			Check(viewportCall("viewport.camera", {{"expectedRevision", beforeRevision},
+												   {"mode", 1}})["error"]["code"] == "invalid_params");
+			Check(viewportCall("viewport.status", {{"extra", true}})["error"]["code"] == "invalid_params");
+			Check(cameraCalls == calls && mode == "scene");
+			Check(project.GetDocument().Save() == before && revision() == beforeRevision);
+			project.GetDocument().BeginTransaction();
+			Check(viewportCall("viewport.camera",
+							   {{"expectedRevision", revision()}, {"mode", "editor"}})["error"]["code"] == "busy");
+			Check(viewportCall("viewport.status")["result"]["mode"] == "scene");
+			project.GetDocument().CancelTransaction();
+			playing = true;
+			Check(viewportCall("viewport.camera", {{"expectedRevision", revision()}, {"mode", "editor"}})["ok"] ==
+				  true);
+			Check(mode == "editor" && project.GetDocument().Save() == before);
+		}
+		std::cout << "Agent revisions, commands, conflicts, history, selection, camera and project control passed\n";
 		return 0;
 	}
 	catch (const std::exception& error)

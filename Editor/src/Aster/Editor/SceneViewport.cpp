@@ -1,6 +1,7 @@
 #include "Aster/Editor/SceneViewport.h"
 #include "Aster/Editor/ScenePicking.h"
 #include "Aster/Scene/CameraComponent.h"
+#include "Aster/Scene/SceneCamera.h"
 #include <algorithm>
 #include <cmath>
 #include <glm/gtc/matrix_transform.hpp>
@@ -19,8 +20,18 @@ namespace Aster
 
 	void SceneViewport::Update(const Scene& scene, const std::filesystem::path& root)
 	{
+		const auto camera = GetSceneCamera(scene);
+		if (camera)
+		{
+			(void)camera->Camera.GetProjection(1);
+			(void)camera->Transform.GetViewMatrix();
+		}
 		if (m_Renderer.Update(scene, root))
 			FrameAll();
+		if (camera)
+			m_SceneCamera = CameraData{camera->Camera, camera->Transform};
+		else
+			m_SceneCamera.reset();
 	}
 
 	void SceneViewport::Resize(uint32_t width, uint32_t height)
@@ -60,6 +71,8 @@ namespace Aster
 
 	glm::vec3 SceneViewport::GetEye() const
 	{
+		if (IsUsingSceneCamera())
+			return m_SceneCamera->Transform.Position;
 		return m_Center + m_Distance * glm::vec3(std::sin(m_Yaw) * std::cos(m_Pitch), std::sin(m_Pitch),
 												 std::cos(m_Yaw) * std::cos(m_Pitch));
 	}
@@ -71,16 +84,20 @@ namespace Aster
 
 	glm::mat4 SceneViewport::GetView() const
 	{
+		if (IsUsingSceneCamera())
+			return m_SceneCamera->Transform.GetViewMatrix();
 		return glm::lookAtRH(GetEye(), m_Center, glm::vec3(0, 1, 0));
 	}
 
 	glm::mat4 SceneViewport::GetProjection() const
 	{
+		const float aspect =
+			m_Color ? static_cast<float>(m_Color->getDesc().width) / static_cast<float>(m_Color->getDesc().height) : 1;
+		if (IsUsingSceneCamera())
+			return m_SceneCamera->Camera.GetProjection(aspect);
 		CameraComponent camera;
 		camera.NearClip = std::max(m_Distance * 0.001f, 0.00001f);
 		camera.FarClip = std::max(m_Distance * 100, 100.0f);
-		const float aspect =
-			m_Color ? static_cast<float>(m_Color->getDesc().width) / static_cast<float>(m_Color->getDesc().height) : 1;
 		return camera.GetProjection(aspect);
 	}
 
@@ -115,6 +132,8 @@ namespace Aster
 		for (float value : {orbit.x, orbit.y, pan.x, pan.y, zoom})
 			if (!std::isfinite(value))
 				throw std::invalid_argument("Viewport navigation must be finite");
+		if (IsUsingSceneCamera())
+			return;
 		m_Yaw = std::remainder(m_Yaw - orbit.x * 0.01f, 6.2831853f);
 		m_Pitch = std::clamp(m_Pitch + orbit.y * 0.01f, -1.5f, 1.5f);
 		m_Distance = std::clamp(m_Distance * std::exp(-std::clamp(zoom, -10.0f, 10.0f) * 0.15f), 0.01f, 1e8f);

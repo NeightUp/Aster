@@ -4,7 +4,11 @@ BlockFall is a playable falling-block example authored with the public scene,
 Lua, input, mesh and audio APIs. It exercises game creation and distribution
 without adding a game-specific engine component or runtime dependency.
 
-Open `Examples/BlockFall.asterproject` in the editor and start Play, or run:
+Open `Examples/BlockFall.asterproject` in the editor and start Play.
+Enable Scene camera in the viewport to preview the authored game composition,
+then click inside the viewport to route gameplay input.
+
+For the standalone runtime:
 
 ```powershell
 ./build/release/AsterRuntime.exe --scene Examples/BlockFall.aster.json --silent-audio
