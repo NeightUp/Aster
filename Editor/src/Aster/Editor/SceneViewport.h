@@ -1,4 +1,5 @@
 #pragma once
+#include "Aster/Assets/ImageDecoder.h"
 #include "Aster/Editor/GuiRenderer.h"
 #include "Aster/Renderer/SceneRenderer.h"
 #include "Aster/Renderer/ToneMapper.h"
@@ -23,6 +24,10 @@ namespace Aster
 		void Update(const Scene& scene, const std::filesystem::path& root);
 		void Resize(uint32_t width, uint32_t height);
 		void Draw(nvrhi::ICommandList* commands);
+		// Between completed serialized frames, read the last viewport display
+		// image (no GUI/gizmos). Nearest sampling preserves aspect without upscaling.
+		// maxEdge is [1,1024]. Returned pixels own their memory; mapping is scoped.
+		ImagePixels Capture(uint32_t maxEdge = 1024) const;
 		void FrameAll();
 		// Scene-camera values are refreshed by Update and own no scene references.
 		// Missing cameras fall back to the preserved editor orbit camera.
@@ -42,6 +47,7 @@ namespace Aster
 		{
 			m_Renderer.ClearScene();
 			m_SceneCamera.reset();
+			m_HasFrame = false;
 		}
 		void ReloadAssets()
 		{
@@ -70,6 +76,7 @@ namespace Aster
 		glm::vec3 GetEye() const;
 		std::optional<CameraData> m_SceneCamera;
 		bool m_SceneCameraRequested = false;
+		bool m_HasFrame = false;
 		nvrhi::IDevice* m_Device;
 		GuiRenderer& m_Gui;
 		ToneMapper m_ToneMapper;

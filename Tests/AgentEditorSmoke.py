@@ -1,5 +1,6 @@
 """Exercise authenticated commands against a real Aster editor process."""
 import argparse
+import base64
 from collections import deque
 import json
 import math
@@ -146,6 +147,27 @@ def main():
         camera = call("viewport.camera", {"expectedRevision": revision(), "mode": "scene"})
         if camera["mode"] != "scene" or camera["active"] != "scene":
             raise RuntimeError("Authored camera preview was not selected")
+        captured = call("viewport.capture", {"maxEdge": 64})
+        pixels = base64.b64decode(captured["data"], validate=True)
+        if (captured["format"] != "aster.viewport.image" or captured["version"] != 1
+                or captured["pixelFormat"] != "rgba8" or captured["origin"] != "top-left"
+                or captured["encoding"] != "base64" or not 1 <= captured["width"] <= 64
+                or not 1 <= captured["height"] <= 64
+                or len(pixels) != captured["width"] * captured["height"] * 4
+                or any(alpha != 255 for alpha in pixels[3::4])
+                or len({pixels[index:index+4] for index in range(0, len(pixels), 4)}) < 3):
+            raise RuntimeError("Viewport capture did not contain the rendered display image")
+        png_path = root.parent / "Viewport-é-中文.png"
+        capture_cli = subprocess.run(
+            [sys.executable, str(Path(__file__).resolve().parents[1] / "tools" / "EditorAgent.py"),
+             "--url", url, "--params", '{"maxEdge":32}', "--capture-output", str(png_path),
+             "viewport.capture"], env=environment, capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=15)
+        if capture_cli.returncode or png_path.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
+            raise RuntimeError("Viewport PNG CLI failed: " + capture_cli.stderr)
+        cli_result = json.loads(capture_cli.stdout)
+        if "data" in cli_result["result"] or cli_result["result"]["output"] != str(png_path):
+            raise RuntimeError("Viewport PNG CLI did not summarize its created image")
         if call("scene.get")["scene"] != original["scene"] or revision() != original["revision"]:
             raise RuntimeError("Camera view changed authoring state")
         call("viewport.camera", {"expectedRevision": revision(), "mode": "editor"})
@@ -248,6 +270,8 @@ def main():
         started = control("start")
         if started["state"] != "running":
             raise RuntimeError("Play did not start")
+        if call("viewport.capture", {"maxEdge": 16})["format"] != "aster.viewport.image":
+            raise RuntimeError("Viewport capture was unavailable during play")
         if call("viewport.camera", {"expectedRevision": authored_revision, "mode": "scene"})["mode"] != "scene":
             raise RuntimeError("Camera preview could not change during play")
         call("viewport.camera", {"expectedRevision": authored_revision, "mode": "editor"})

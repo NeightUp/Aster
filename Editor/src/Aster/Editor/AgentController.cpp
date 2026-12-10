@@ -92,6 +92,8 @@ namespace Aster
 											"export.plan", "assets.list"});
 				if (m_Actions.FrameViewport)
 					methods.push_back("viewport.frame");
+				if (m_Actions.CaptureViewport)
+					methods.push_back("viewport.capture");
 				if (m_Actions.ViewportCameraAction)
 				{
 					methods.push_back("viewport.status");
@@ -281,6 +283,22 @@ namespace Aster
 				ready();
 				m_Project.SaveScene();
 				result = status();
+			}
+			else if (method == "viewport.capture")
+			{
+				Fields(parameters, {}, {"maxEdge"});
+				uint32_t maxEdge = 1024;
+				if (parameters.contains("maxEdge"))
+				{
+					const auto& edge = parameters.at("maxEdge");
+					if (!edge.is_number_integer() || edge < 1 || edge > 1024)
+						throw CommandError("invalid_params", "Capture maxEdge must be an integer in [1,1024]");
+					maxEdge = edge.get<uint32_t>();
+				}
+				if (!m_Actions.CaptureViewport)
+					throw CommandError("unavailable", "Viewport capture is unavailable");
+				result = Json::parse(m_Actions.CaptureViewport(maxEdge));
+				result["revision"] = document.GetRevision().ToString();
 			}
 			else if (method == "viewport.status" || method == "viewport.camera")
 			{

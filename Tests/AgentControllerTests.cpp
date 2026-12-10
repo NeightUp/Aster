@@ -1,4 +1,5 @@
 #include "Aster/Editor/AgentController.h"
+#include "Aster/Editor/ViewportImage.h"
 #include <algorithm>
 #include <fstream>
 #include <iostream>
@@ -174,13 +175,22 @@ int main(int argc, char** argv)
 									  {"discardChanges", true}})["ok"] == true);
 		Check(project.GetName() == "Next" && !project.IsModified());
 		Check(call("viewport.status")["error"]["code"] == "unavailable");
+		Check(call("viewport.capture")["error"]["code"] == "unavailable");
 		Check(call("viewport.camera", {{"expectedRevision", revision()}, {"mode", "scene"}})["error"]["code"] ==
 			  "unavailable");
 		{
 			bool playing = false, available = false;
 			std::string mode = "editor";
 			int cameraCalls = 0;
+			uint32_t capturedEdge = 0;
+			int captures = 0;
 			Aster::AgentActions actions;
+			actions.CaptureViewport = [&](uint32_t maxEdge)
+			{
+				++captures;
+				capturedEdge = maxEdge;
+				return Aster::EncodeViewportImage({1, 1, {0, 1, 2, 255}});
+			};
 			actions.IsPlaying = [&] { return playing; };
 			actions.PlayAction = [](std::string_view) { return "{}"; };
 			actions.ViewportCameraAction = [&](std::string_view action)
@@ -199,6 +209,14 @@ int main(int argc, char** argv)
 			const auto before = project.GetDocument().Save();
 			const auto beforeRevision = revision();
 			const auto advertised = viewportCall("editor.status")["result"]["methods"];
+			Check(std::find(advertised.begin(), advertised.end(), Json("viewport.capture")) != advertised.end());
+			Check(viewportCall("viewport.capture")["result"]["data"] == "AAEC/w==" && capturedEdge == 1024);
+			Check(viewportCall("viewport.capture", {{"maxEdge", 64}})["result"]["width"] == 1 && capturedEdge == 64);
+			const auto captureCount = captures;
+			for (const auto& invalid : Json::array({0, -1, 1025, 1.0, true, UINT64_MAX, "1", nullptr}))
+				Check(viewportCall("viewport.capture", {{"maxEdge", invalid}})["error"]["code"] == "invalid_params");
+			Check(viewportCall("viewport.capture", {{"path", "image.png"}})["error"]["code"] == "invalid_params");
+			Check(captures == captureCount);
 			Check(std::find(advertised.begin(), advertised.end(), Json("viewport.camera")) != advertised.end());
 			Check(viewportCall("viewport.status")["result"]["mode"] == "editor");
 			auto result = viewportCall("viewport.camera", {{"expectedRevision", beforeRevision}, {"mode", "scene"}});
@@ -217,11 +235,13 @@ int main(int argc, char** argv)
 			Check(cameraCalls == calls && mode == "scene");
 			Check(project.GetDocument().Save() == before && revision() == beforeRevision);
 			project.GetDocument().BeginTransaction();
+			Check(viewportCall("viewport.capture")["ok"] == true);
 			Check(viewportCall("viewport.camera",
 							   {{"expectedRevision", revision()}, {"mode", "editor"}})["error"]["code"] == "busy");
 			Check(viewportCall("viewport.status")["result"]["mode"] == "scene");
 			project.GetDocument().CancelTransaction();
 			playing = true;
+			Check(viewportCall("viewport.capture")["ok"] == true);
 			Check(viewportCall("viewport.camera", {{"expectedRevision", revision()}, {"mode", "editor"}})["ok"] ==
 				  true);
 			Check(mode == "editor" && project.GetDocument().Save() == before);

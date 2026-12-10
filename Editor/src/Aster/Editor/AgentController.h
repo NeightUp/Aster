@@ -1,5 +1,6 @@
 #pragma once
 #include "Aster/Editor/ProjectDocument.h"
+#include <cstdint>
 #include <functional>
 #include <stdexcept>
 
@@ -16,6 +17,8 @@ namespace Aster
 		// Owner-thread viewport state: status/editor/scene. Returns an owned JSON
 		// object; changing the view does not edit the authoring document.
 		std::function<std::string(std::string_view)> ViewportCameraAction = {};
+		// Owner-thread GPU readback/encoding of the last completed viewport frame.
+		std::function<std::string(uint32_t)> CaptureViewport = {};
 	};
 
 	// Main-thread command dispatcher. Transports must marshal requests onto the

@@ -1,13 +1,16 @@
 """Send version-1 commands to an opt-in Aster editor loopback endpoint."""
 import argparse
+import base64
 import json
 import os
 from pathlib import Path
 import sys
+import struct
 import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+import zlib
 
 
 class NoRedirects(urllib.request.HTTPRedirectHandler):
@@ -59,15 +62,50 @@ def request_command(url, token, method, parameters=None, timeout=10):
         return result
 
 
+def write_viewport_png(image, destination):
+    """Validate an agent image and create a PNG exclusively at a caller-owned path."""
+    if (not isinstance(image, dict) or image.get("format") != "aster.viewport.image"
+            or type(image.get("version")) is not int or image["version"] != 1
+            or image.get("pixelFormat") != "rgba8" or image.get("origin") != "top-left"
+            or image.get("encoding") != "base64" or not isinstance(image.get("data"), str)):
+        raise ValueError("Expected a version-1 RGBA8 viewport image")
+    width, height = image.get("width"), image.get("height")
+    if (type(width) is not int or type(height) is not int
+            or not 1 <= width <= 1024 or not 1 <= height <= 1024):
+        raise ValueError("Viewport image dimensions must be integers in [1,1024]")
+    expected = width * height * 4
+    if len(image["data"]) != (expected + 2) // 3 * 4:
+        raise ValueError("Viewport image encoded byte count does not match dimensions")
+    pixels = base64.b64decode(image["data"], validate=True)
+    if len(pixels) != expected:
+        raise ValueError("Viewport image pixel byte count does not match dimensions")
+
+    def chunk(kind, data):
+        return (struct.pack(">I", len(data)) + kind + data
+                + struct.pack(">I", zlib.crc32(kind + data)))
+
+    stride = width * 4
+    rows = b"".join(b"\0" + pixels[y*stride:(y+1)*stride] for y in range(height))
+    png = (b"\x89PNG\r\n\x1a\n"
+           + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+           + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+    with Path(destination).open("xb") as output:
+        output.write(png)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", required=True)
     parser.add_argument("--revision", help="Revision read from scene.get/editor.status")
+    parser.add_argument("--capture-output", type=Path,
+                        help="Create a PNG from viewport.capture; refuse an existing file")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--params", default="{}", help="JSON parameter object")
     group.add_argument("--params-file", type=Path)
     parser.add_argument("method")
     args = parser.parse_args()
+    if args.capture_output is not None and args.method != "viewport.capture":
+        parser.error("--capture-output requires viewport.capture")
     if args.params_file:
         with args.params_file.open("rb") as source:
             text = source.read(16 * 1024 * 1024 + 1)
@@ -84,6 +122,10 @@ def main():
         parameters["expectedRevision"] = args.revision
     result = request_command(args.url, os.environ.get("ASTER_AGENT_TOKEN", ""),
                              args.method, parameters)
+    if args.capture_output is not None and result["ok"]:
+        write_viewport_png(result["result"], args.capture_output)
+        result["result"].pop("data")
+        result["result"]["output"] = str(args.capture_output)
     print(json.dumps(result, indent=2))
     return 0 if result["ok"] else 1
 

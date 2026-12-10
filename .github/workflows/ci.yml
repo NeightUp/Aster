@@ -139,6 +139,7 @@ jobs:
         run: |
           ./build/graphics/AsterEditor --smoke --project Examples/EngineValidation.asterproject
           ./build/graphics/Tests/AsterGizmoTests
+          ./build/graphics/Tests/AsterViewportCaptureTests Examples
           ./build/graphics/Tests/AsterWindowInputTests
           python3 Tests/AgentEditorSmoke.py ./build/graphics/AsterEditor ./build/graphics/agent-editor-test-output
       - name: macOS exported game presentation
@@ -216,6 +217,9 @@ jobs:
       - name: Linux validated gizmo gestures
         if: runner.os == 'Linux'
         run: ./build/graphics/Tests/AsterGizmoTests --require-validation
+      - name: Linux validated viewport capture
+        if: runner.os == 'Linux'
+        run: ./build/graphics/Tests/AsterViewportCaptureTests Examples --require-validation
       - name: Linux validated live editor agent
         if: runner.os == 'Linux'
         run: xvfb-run -a python3 Tests/AgentEditorSmoke.py ./build/graphics/AsterEditor ./build/graphics/agent-editor-test-output --require-validation

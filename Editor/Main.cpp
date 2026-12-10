@@ -15,6 +15,7 @@
 #include "Aster/Editor/SceneDocument.h"
 #include "Aster/Editor/SceneViewport.h"
 #include "Aster/Editor/TransformGizmo.h"
+#include "Aster/Editor/ViewportImage.h"
 #include "Aster/Physics/PhysicsComponents.h"
 #include "Aster/Platform/Window.h"
 #include "Aster/Renderer/VulkanContext.h"
@@ -271,7 +272,8 @@ int main(int argc, char** argv)
 				 return nlohmann::json{{"mode", sceneViewport.IsSceneCameraRequested() ? "scene" : "editor"},
 									   {"active", sceneViewport.IsUsingSceneCamera() ? "scene" : "editor"}}
 					 .dump();
-			 }},
+			 },
+			 [&](uint32_t maxEdge) { return Aster::EncodeViewportImage(sceneViewport.Capture(maxEdge)); }},
 			exportJob.get());
 		std::unique_ptr<Aster::AgentServer> agentServer;
 		if (enableAgent)

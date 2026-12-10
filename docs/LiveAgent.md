@@ -104,6 +104,7 @@ Revisions are document identities, not authentication secrets or saved scene dat
 | `export.cancel` | `expectedJobID` | Request cancellation of that job; terminal jobs are unchanged |
 | `viewport.frame` | None | Refresh assets and frame scene bounds |
 | `viewport.status` | None; no revision required | Requested `mode`, `active` camera (`editor`/`scene`) and document revision |
+| `viewport.capture` | Optional integer `maxEdge` in [1,1024]; no revision required | Owned image of the last rendered viewport frame, bounded without upscaling |
 | `viewport.camera` | `mode`: `editor` or `scene` | Select the view camera, including during play; missing authored cameras fall back to `editor` |
 | `assets.reload` | None | Clear the asset cache for reimport |
 | `editor.close` | Optional `discardChanges` | Close after responding |
@@ -137,6 +138,35 @@ state. They preserve document revision/history. Status reports requested and
 active modes separately for missing-camera fallback. Frame all returns to the
 editor camera. Scene camera selection uses the current visible scene, including
 the isolated play clone, and refreshes copied values on scene replacement.
+
+Viewport capture is advertised only with a GPU capture adapter. It reads the
+last completed viewport display image on the editor thread, including the
+tone/exposure transform, excluding editor UI and gizmos. The result contains
+`format: "aster.viewport.image"`, `version: 1`, `width`, `height`,
+`pixelFormat: "rgba8"`, `origin: "top-left"`, `encoding: "base64"`, `data` and
+the authoring `revision`. Decode data into exactly width * height * 4 bytes.
+`maxEdge` defaults to 1024; nearest sampling preserves aspect to whole pixels,
+keeps each dimension at least one and never enlarges the image. Encoded data is
+under 6 MiB at the maximum size. Readback temporarily stages the source viewport
+(at most 4096 * 4096 RGBA8 pixels); GPU synchronization can delay a response.
+If no frame has rendered, the command returns `operation_failed`; retry after
+the viewport renders.
+
+Capture is read-only and available during gestures, exports and play. It does
+not resize/navigate the visible viewport or edit document/history. It reports
+the last rendered image, which can remain unchanged while a window is minimized,
+and is not an atomic snapshot with a separate scene/play read. Pause play before
+comparing captured pixels with a stable simulation snapshot.
+
+The client can validate and save a capture as a PNG using only Python's standard
+library, without printing its base64 payload:
+
+```powershell
+py tools/EditorAgent.py --url http://127.0.0.1:PORT/v1/command --params '{"maxEdge":512}' --capture-output Preview.png viewport.capture
+```
+
+The destination's parent must exist; an existing file is refused. The client
+chooses and writes this path locally; the server accepts no capture output path.
 
 `export.plan` shares the CLI/GUI export planner. It requires an open saved project,
 returns `unsaved_changes` for modified scenes and `busy` during play/GUI gestures.
@@ -184,6 +214,6 @@ Windows crash diagnosis and subsequent checks.
 Project creation requires an existing parent and refuses existing destination
 directories or files. It writes a starter camera scene, project manifest and
 export recipe through ProjectDocument; see `docs/Projects.md`.
-Live-endpoint export uses the bounded background job methods above. Frame capture
-remains pending.
+Live-endpoint export uses the bounded background job methods above. Viewport
+images use the read-only capture method; full-editor/window capture is not exposed.
 CLI game export is available through the tools documented in `docs/Export.md`.

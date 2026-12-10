@@ -104,6 +104,11 @@ The viewport can select its preserved editor orbit camera or the first authored
 scene camera through GUI/live commands. Camera values refresh from the visible
 scene without retaining scene/component pointers. Missing cameras fall back to
 the editor view; selection is ephemeral and does not enter document history.
+Agents can read bounded top-left RGBA8 images of the last rendered viewport.
+GPU readback stays on the editor thread; owned image encoding also builds
+headlessly. The Python client validates and writes PNGs without another library
+or server-side filesystem writes. Capture leaves view and document state intact;
+it excludes GUI/gizmos and can return an older image while minimized.
 Runtime camera selection uses owned value snapshots and is refreshed after
 gameplay changes, so camera removal/replacement does not retain component
 references. With none available it keeps the last view until a camera returns.

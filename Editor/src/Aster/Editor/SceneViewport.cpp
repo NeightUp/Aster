@@ -1,5 +1,6 @@
 #include "Aster/Editor/SceneViewport.h"
 #include "Aster/Editor/ScenePicking.h"
+#include "Aster/Renderer/CommandRecording.h"
 #include "Aster/Scene/CameraComponent.h"
 #include "Aster/Scene/SceneCamera.h"
 #include <algorithm>
@@ -26,6 +27,7 @@ namespace Aster
 			(void)camera->Camera.GetProjection(1);
 			(void)camera->Transform.GetViewMatrix();
 		}
+		m_HasFrame = false;
 		if (m_Renderer.Update(scene, root))
 			FrameAll();
 		if (camera)
@@ -67,6 +69,49 @@ namespace Aster
 		m_Framebuffer = std::move(framebuffer);
 		m_DisplayFramebuffer = std::move(displayFramebuffer);
 		m_Image = image;
+		m_HasFrame = false;
+	}
+
+	ImagePixels SceneViewport::Capture(uint32_t maxEdge) const
+	{
+		if (!maxEdge || maxEdge > 1024)
+			throw std::invalid_argument("Viewport capture maxEdge must be in [1,1024]");
+		if (!m_Color || !m_HasFrame)
+			throw std::runtime_error("No rendered viewport frame is available");
+		const auto& desc = m_Color->getDesc();
+		const auto scale = std::max({desc.width, desc.height, maxEdge});
+		ImagePixels image;
+		image.Width = std::max(1u, desc.width * maxEdge / scale);
+		image.Height = std::max(1u, desc.height * maxEdge / scale);
+		image.RGBA.resize(static_cast<size_t>(image.Width) * image.Height * 4);
+		auto staging = m_Device->createStagingTexture(desc, nvrhi::CpuAccessMode::Read);
+		auto commands = m_Device->createCommandList();
+		if (!staging || !commands)
+			throw std::runtime_error("Viewport readback allocation failed");
+		CommandRecording recording(m_Device, commands);
+		commands->copyTexture(staging, {}, m_Color, {});
+		recording.Submit();
+		if (!m_Device->waitForIdle())
+			throw std::runtime_error("Viewport readback did not complete");
+		size_t pitch = 0;
+		const auto* pixels =
+			static_cast<const uint8_t*>(m_Device->mapStagingTexture(staging, {}, nvrhi::CpuAccessMode::Read, &pitch));
+		if (!pixels)
+			throw std::runtime_error("Viewport readback mapping failed");
+		const auto unmap = [&](const uint8_t*) { m_Device->unmapStagingTexture(staging); };
+		std::unique_ptr<const uint8_t, decltype(unmap)> mapping(pixels, unmap);
+		if (pitch < static_cast<size_t>(desc.width) * 4)
+			throw std::runtime_error("Viewport readback row pitch is invalid");
+		for (uint32_t y = 0; y < image.Height; ++y)
+			for (uint32_t x = 0; x < image.Width; ++x)
+			{
+				const auto sourceY = static_cast<size_t>(y) * desc.height / image.Height;
+				const auto sourceX = static_cast<size_t>(x) * desc.width / image.Width;
+				const auto* source = pixels + sourceY * pitch + sourceX * 4;
+				auto* destination = image.RGBA.data() + (static_cast<size_t>(y) * image.Width + x) * 4;
+				std::copy_n(source, 4, destination);
+			}
+		return image;
 	}
 
 	glm::vec3 SceneViewport::GetEye() const
@@ -162,5 +207,6 @@ namespace Aster
 		commands->clearDepthStencilTexture(m_Depth, nvrhi::AllSubresources, true, 1, false, 0);
 		m_Renderer.Draw(commands, m_Framebuffer, GetViewProjection(), GetEye());
 		m_ToneMapper.Draw(commands, m_HDR, m_DisplayFramebuffer, m_Renderer.GetSettings().ExposureEV);
+		m_HasFrame = true;
 	}
 }

@@ -1,5 +1,31 @@
 # Validation record
 
+## Bounded live-agent viewport capture — 2026-12-10
+
+The editor thread reads the last tone-mapped viewport image through NVRHI staging,
+with scoped mapping cleanup and nearest aspect-preserving sampling to at most
+1024 * 1024 RGBA8 pixels. Owned base64 encoding builds without graphics. The
+read-only endpoint preserves camera/document state and accepts no output path.
+The Python client validates metadata/byte bounds and exclusively creates PNGs
+with the standard library, including Unicode paths and no payload logging.
+
+Initial Windows Debug encoding, GPU capture and real live-endpoint tests passed.
+GPU coverage includes padded source rows, portrait/landscape downsampling,
+unrendered/cleared images, size rejection and pixel ownership across resize.
+An asymmetric triangle additionally checks top-left row orientation. CPU tests
+cover base64 padding and maximum images; client checks cover PNG CRC, RGBA rows,
+malformed input and refusal to overwrite. Live checks include play capture and
+the actual CLI saving a PNG. Windows Debug/Release configure/build and all 86
+tests passed in each preset; the graphics-disabled build passed all 64 tests.
+Native BlockFall capture produced a correctly
+oriented 558 * 342 PNG with 37 simulation entities; the editor closed cleanly
+and the authoring scene was unchanged. A diagnostic console-print encoding
+failure was corrected before repeating that check successfully.
+Review covered GPU synchronization/mapping ownership, source/response bounds,
+capability/parameter validation, sampling/orientation, PNG validation and
+exclusive output, build boundaries and platform test registration. C++ format,
+Python syntax and git diff --check passed. Hosted checks remain pending.
+
 ## Windows listener shutdown diagnosis — 2026-12-10
 
 During camera-preview validation, Debug passed all 83 tests but Release failed
@@ -19,8 +45,10 @@ stop and destruction. A Windows SDK name collision in the initial test helper
 was corrected before validation. Windows Debug/Release configure/build and all
 83 tests passed in each preset with the final listener-thread close implementation.
 The graphics-disabled Windows build passed all 62 tests. Five additional Release
-live-editor edit/export/close repetitions passed with LLDB attached. Extended
-headless debugger/native stress checks and hosted checks remain pending.
+live-editor edit/export/close repetitions passed with LLDB attached. All 100
+ordinary Release transport repetitions and all 120 LLDB repetitions passed with
+the final implementation. This exercises 7040 waiting requests and 7040 idle
+shutdown rounds across those 220 runs. Hosted checks remain pending.
 The earlier editor crash has the same signature but no captured caller stack;
 it must not be claimed independently diagnosed from that signature alone.
 
