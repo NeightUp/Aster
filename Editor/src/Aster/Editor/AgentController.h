@@ -3,6 +3,7 @@
 #include "Aster/Input/InputState.h"
 #include <cstdint>
 #include <functional>
+#include <glm/vec2.hpp>
 #include <stdexcept>
 
 namespace Aster
@@ -24,6 +25,9 @@ namespace Aster
 		std::function<std::string(const InputState&)> StepPlayInput = {};
 		// Explicit device opt-in for agent starts; false always requests offline.
 		std::function<std::string(bool)> StartPlayWithAudio = {};
+		// Owner-thread orbit/pan pixel deltas and zoom wheel units. Uses the same
+		// navigation as the GUI, without injecting desktop input or editing scenes.
+		std::function<std::string(glm::vec2, glm::vec2, float)> NavigateViewport = {};
 	};
 
 	// Main-thread command dispatcher. Transports must marshal requests onto the

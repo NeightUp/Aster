@@ -107,6 +107,7 @@ Revisions are document identities, not authentication secrets or saved scene dat
 | `viewport.status` | None; no revision required | Requested `mode`, `active` camera (`editor`/`scene`) and document revision |
 | `viewport.capture` | Optional integer `maxEdge` in [1,1024]; no revision required | Owned image of the last rendered viewport frame, bounded without upscaling |
 | `viewport.camera` | `mode`: `editor` or `scene` | Select the view camera, including during play; missing authored cameras fall back to `editor` |
+| `viewport.navigate` | Optional `orbit`: two numbers, `pan`: two numbers, `zoom`: number | Apply GUI-equivalent orbit/pan/wheel deltas; return requested/active camera modes and authoring revision |
 | `assets.reload` | None | Clear the asset cache for reimport |
 | `editor.close` | Optional `discardChanges` | Close after responding |
 | `play.status` | None; no revision required | State, tick count, authoring revision and playRevision |
@@ -196,6 +197,24 @@ state. They preserve document revision/history. Status reports requested and
 active modes separately for missing-camera fallback. Frame all returns to the
 editor camera. Scene camera selection uses the current visible scene, including
 the isolated play clone, and refreshes copied values on scene replacement.
+
+`viewport.navigate` is advertised when the host supplies its navigation adapter.
+It requires `expectedRevision`, rejects gestures/exports, and is available during
+play without advancing simulation or changing document/history/selection. Omitted
+deltas are zero. Orbit and pan use GUI pixel deltas, each coordinate in
+[-10000,10000]; zoom uses wheel units in [-10,10]. Values must be finite numbers,
+not booleans. Positive horizontal orbit rotates the view right; positive pan moves
+the camera left/up, and positive zoom moves closer. Pitch/distance retain the GUI
+clamps. Invalid or out-of-range movement preserves the entire view. Authored
+camera preview ignores valid navigation, retaining its saved editor orbit; switch
+to `editor` mode to navigate. A missing authored camera uses the navigable editor
+fallback while reporting requested `scene` mode. No desktop events are injected.
+Captures reflect the last completed frame, so a navigation result can precede the
+next rendered image, especially while minimized.
+
+```json
+{"expectedRevision":"REVISION","orbit":[30,-10],"pan":[0,0],"zoom":1}
+```
 
 Viewport capture is advertised only with a GPU capture adapter. It reads the
 last completed viewport display image on the editor thread, including the

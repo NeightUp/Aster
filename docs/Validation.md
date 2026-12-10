@@ -1,5 +1,26 @@
 # Validation record
 
+## Live-agent viewport navigation — 2026-12-10
+
+The owner-thread live endpoint exposes the existing GUI orbit/pan/zoom controls
+with bounded finite numeric deltas, document revision and gesture/export guards.
+It preserves scene/history/selection and does not advance paused gameplay.
+Authored camera preview ignores valid navigation. Rejected pans now preserve
+the full editor camera rather than leaving partially updated orbit/zoom values.
+
+Focused Windows Debug command, native live-editor and GPU gizmo checks passed.
+Tests exercise schema/bounds/defaults, capability availability, stale revisions,
+gestures, play, expected view matrices, scene-camera preservation, nonfinite
+inputs and finite pan overflow. Live captures changed after each of orbit, pan
+and zoom; the authoring scene/revision remained unchanged. Export-job checks
+reject navigation before its callback and allow it again after cancellation.
+Windows Debug/Release configure/build and all 89 tests passed in each preset;
+the graphics-disabled build passed all 67 tests. Full diff review covered numeric
+validation, camera preparation/publication, callback lifetime, busy guards and
+runtime/editor separation. C++ formatting, Python syntax and git diff --check
+passed. Hosted checks for this increment have not run yet; local Windows checks
+do not establish Linux/macOS or sanitizer results for the new code.
+
 ## Opt-in audible editor play — 2026-12-10
 
 Play can explicitly select device output while retaining silent/offline defaults.
@@ -23,11 +44,15 @@ the graphics-disabled build passed all 67 tests. The core validation scene now
 exercises master pause/silence/resume and was rebuilt/rechecked in both presets.
 The quiet manual fixture passed native silent-runtime smoke with peak 0.0075.
 Native editor inspection verified the new control is visible and unchecked by
-default; the quiet validation project is prepared for a physical hearing check.
+default. The user then enabled Audible play and confirmed hearing the tone and
+that Pause, Resume and Stop all worked. The stopped editor closed cleanly.
 Review covered master/voice state separation, lazy output, callback/thread
 ownership, stop/fault cleanup, silent defaults, parameter preconditions and
 module boundaries. Formatting, Python syntax and git diff --check passed.
-Physical editor hearing validation and hosted checks remain pending.
+This confirms the local Windows default-device editor preview; other physical
+devices/platforms remain unverified. Nine hosted jobs passed for d8da9d4,
+including both sanitizer jobs and macOS graphics; Linux graphics and macOS
+Release were still running/queued at this observation.
 
 ## Transactional prefab authoring — 2026-12-10
 
@@ -53,9 +78,8 @@ closed cleanly. Final empty-prefab/active-play command checks were added to the
 focused agent checks and passed in both Debug and Release. Final diff review
 covered root confinement, disposable preparation, atomic history, UUID selection,
 component budgets, UI busy guards, empty/error behavior and module boundaries.
-C++ formatting, Python syntax and git diff --check passed. Ten hosted checks
-passed for 4063d93; macOS graphics was cancelled before execution and a retry
-was requested. This is not yet a full hosted matrix pass.
+C++ formatting, Python syntax and git diff --check passed. After retrying the
+cancelled macOS graphics job, all eleven hosted checks passed for 4063d93.
 
 ## Deterministic live-agent gameplay input — 2026-12-10
 
@@ -82,9 +106,9 @@ input reaching Lua, exactly one tick, stale replay rejection and physical-input
 stepping afterward. Final review covered schema bounds, precondition ordering,
 snapshot/physical-input lifetime, fault restoration, callback capabilities and
 authoring preservation. C++ formatting, Python syntax and git diff --check passed.
-Eight hosted jobs passed for 58c253f; the three macOS jobs were cancelled before
-execution, with no job logs. Their retry was requested and is running. No full
-matrix pass is claimed yet.
+Eight hosted jobs initially passed for 58c253f; the three macOS jobs were cancelled
+before execution, with no job logs. Their retry completed successfully; all
+eleven hosted checks passed.
 
 ## Bounded live-agent viewport capture — 2026-12-10
 

@@ -170,6 +170,8 @@ namespace Aster
 					methods.push_back("viewport.frame");
 				if (m_Actions.CaptureViewport)
 					methods.push_back("viewport.capture");
+				if (m_Actions.NavigateViewport)
+					methods.push_back("viewport.navigate");
 				if (m_Actions.StepPlayInput)
 					methods.push_back("play.input_step");
 				if (m_Actions.ViewportCameraAction)
@@ -404,6 +406,35 @@ namespace Aster
 				if (!m_Actions.CaptureViewport)
 					throw CommandError("unavailable", "Viewport capture is unavailable");
 				result = Json::parse(m_Actions.CaptureViewport(maxEdge));
+				result["revision"] = document.GetRevision().ToString();
+			}
+			else if (method == "viewport.navigate")
+			{
+				Fields(parameters, {"expectedRevision"}, {"orbit", "pan", "zoom"});
+				ready(true);
+				auto number = [](const Json& value, double limit)
+				{
+					if (!value.is_number())
+						throw CommandError("invalid_params", "Navigation deltas must be numbers");
+					const auto delta = value.get<double>();
+					if (!std::isfinite(delta) || std::abs(delta) > limit)
+						throw CommandError("invalid_params", "Navigation delta exceeds its finite range");
+					return static_cast<float>(delta);
+				};
+				auto vector = [&](const char* name)
+				{
+					if (!parameters.contains(name))
+						return glm::vec2(0);
+					const auto& value = parameters.at(name);
+					if (!value.is_array() || value.size() != 2)
+						throw CommandError("invalid_params", "Orbit and pan require two numbers");
+					return glm::vec2(number(value[0], 10000), number(value[1], 10000));
+				};
+				const auto orbit = vector("orbit"), pan = vector("pan");
+				const float zoom = parameters.contains("zoom") ? number(parameters.at("zoom"), 10) : 0;
+				if (!m_Actions.NavigateViewport)
+					throw CommandError("unavailable", "Viewport navigation is unavailable");
+				result = Json::parse(m_Actions.NavigateViewport(orbit, pan, zoom));
 				result["revision"] = document.GetRevision().ToString();
 			}
 			else if (method == "viewport.status" || method == "viewport.camera")

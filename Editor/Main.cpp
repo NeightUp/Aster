@@ -293,6 +293,13 @@ int main(int argc, char** argv)
 			 {
 				 startPlay(audible);
 				 return playAction("status");
+			 },
+			 [&](glm::vec2 orbit, glm::vec2 pan, float zoom)
+			 {
+				 sceneViewport.Navigate(orbit, pan, zoom);
+				 return nlohmann::json{{"mode", sceneViewport.IsSceneCameraRequested() ? "scene" : "editor"},
+									   {"active", sceneViewport.IsUsingSceneCamera() ? "scene" : "editor"}}
+					 .dump();
 			 }},
 			exportJob.get());
 		std::unique_ptr<Aster::AgentServer> agentServer;

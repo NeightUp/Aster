@@ -122,6 +122,46 @@ int main(int argc, char** argv)
 			equal(viewport.GetView(), editorView);
 			viewport.SetSceneCamera(false);
 			Check(!viewport.IsSceneCameraRequested());
+			viewport.Navigate({25, -10}, {0, 0}, 0);
+			const glm::vec3 forward =
+				-glm::vec3(std::sin(-0.25f) * std::cos(-0.1f), std::sin(-0.1f), std::cos(-0.25f) * std::cos(-0.1f));
+			equal(viewport.GetView(), glm::lookAtRH(-5.0f * forward, glm::vec3(0), glm::vec3(0, 1, 0)));
+			const float distance = 5 * std::exp(-0.3f);
+			const auto right = glm::normalize(glm::cross(forward, glm::vec3(0, 1, 0)));
+			const auto up = glm::cross(right, forward);
+			const auto center = (-64.0f * right - 32.0f * up) * (distance / 512);
+			viewport.Navigate({0, 0}, {64, -32}, 2);
+			equal(viewport.GetView(), glm::lookAtRH(center - distance * forward, center, glm::vec3(0, 1, 0)));
+			const auto navigated = viewport.GetViewProjection();
+			for (int invalidChannel = 0; invalidChannel < 7; ++invalidChannel)
+			{
+				glm::vec2 orbit(5, 5), pan(10, 10);
+				float zoom = 1;
+				if (invalidChannel < 2)
+					orbit[invalidChannel] = std::numeric_limits<float>::quiet_NaN();
+				else if (invalidChannel < 4)
+					pan[invalidChannel - 2] = std::numeric_limits<float>::infinity();
+				else if (invalidChannel == 4)
+					zoom = std::numeric_limits<float>::quiet_NaN();
+				else
+					pan[invalidChannel - 5] = std::numeric_limits<float>::max();
+				bool rejectedNavigation = false;
+				try
+				{
+					viewport.Navigate(orbit, pan, zoom);
+				}
+				catch (const std::invalid_argument&)
+				{
+					rejectedNavigation = true;
+				}
+				Check(rejectedNavigation);
+				equal(viewport.GetViewProjection(), navigated);
+			}
+			viewport.Navigate({0, 0}, {0, 0}, 0);
+			equal(viewport.GetViewProjection(), navigated);
+			viewport.Navigate({-25, 10}, {0, 0}, 0);
+			viewport.FrameAll();
+			equal(viewport.GetView(), editorView);
 			viewport.ClearScene();
 		}
 		Aster::TransformGizmo gizmo;

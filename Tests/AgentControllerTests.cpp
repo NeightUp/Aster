@@ -220,6 +220,7 @@ int main(int argc, char** argv)
 		}
 		Check(call("viewport.status")["error"]["code"] == "unavailable");
 		Check(call("viewport.capture")["error"]["code"] == "unavailable");
+		Check(call("viewport.navigate", {{"expectedRevision", revision()}})["error"]["code"] == "unavailable");
 		Check(call("viewport.camera", {{"expectedRevision", revision()}, {"mode", "scene"}})["error"]["code"] ==
 			  "unavailable");
 		{
@@ -228,7 +229,18 @@ int main(int argc, char** argv)
 			int cameraCalls = 0;
 			uint32_t capturedEdge = 0;
 			int captures = 0;
+			int navigations = 0;
+			glm::vec2 lastOrbit(0), lastPan(0);
+			float lastZoom = 0;
 			Aster::AgentActions actions;
+			actions.NavigateViewport = [&](glm::vec2 orbit, glm::vec2 pan, float zoom)
+			{
+				++navigations;
+				lastOrbit = orbit;
+				lastPan = pan;
+				lastZoom = zoom;
+				return Json{{"mode", mode}, {"active", available && mode == "scene" ? "scene" : "editor"}}.dump();
+			};
 			actions.CaptureViewport = [&](uint32_t maxEdge)
 			{
 				++captures;
@@ -253,6 +265,35 @@ int main(int argc, char** argv)
 			const auto before = project.GetDocument().Save();
 			const auto beforeRevision = revision();
 			const auto advertised = viewportCall("editor.status")["result"]["methods"];
+			Check(std::find(advertised.begin(), advertised.end(), Json("viewport.navigate")) != advertised.end());
+			Check(viewportCall("viewport.navigate", {{"expectedRevision", beforeRevision}})["ok"] == true);
+			Check(lastOrbit == glm::vec2(0) && lastPan == glm::vec2(0) && lastZoom == 0);
+			Check(viewportCall("viewport.navigate", {{"expectedRevision", beforeRevision},
+													 {"orbit", {25, -10}},
+													 {"pan", {3.5, -2}},
+													 {"zoom", 0.5}})["ok"] == true);
+			Check(lastOrbit == glm::vec2(25, -10) && lastPan == glm::vec2(3.5f, -2) && lastZoom == 0.5f);
+			Check(viewportCall("viewport.navigate", {{"expectedRevision", beforeRevision},
+													 {"orbit", {-10000, 10000}},
+													 {"pan", {10000, -10000}},
+													 {"zoom", -10}})["ok"] == true);
+			const int navigationCount = navigations;
+			for (const auto& invalid :
+				 Json::array({nullptr, true, "1", Json::array(), Json::array({1}), Json::array({1, 2, 3}),
+							  Json::array({false, 0}), Json::array({0, 10001}), Json::array({-10001, 0}),
+							  Json::array({1e300, 0})}))
+				for (const char* field : {"orbit", "pan"})
+					Check(viewportCall("viewport.navigate", {{"expectedRevision", beforeRevision},
+															 {field, invalid}})["error"]["code"] == "invalid_params");
+			for (const auto& invalid : Json::array({nullptr, false, "0", Json::array({0}), -10.1, 10.1, 1e300}))
+				Check(viewportCall("viewport.navigate", {{"expectedRevision", beforeRevision},
+														 {"zoom", invalid}})["error"]["code"] == "invalid_params");
+			Check(viewportCall("viewport.navigate", {{"expectedRevision", beforeRevision},
+													 {"extra", 0}})["error"]["code"] == "invalid_params");
+			Check(viewportCall("viewport.navigate", {{"expectedRevision", Aster::UUID::Generate().ToString()},
+													 {"orbit", {1, 2}}})["error"]["code"] == "stale_revision");
+			Check(navigations == navigationCount && project.GetDocument().Save() == before &&
+				  revision() == beforeRevision);
 			Check(std::find(advertised.begin(), advertised.end(), Json("viewport.capture")) != advertised.end());
 			Check(viewportCall("viewport.capture")["result"]["data"] == "AAEC/w==" && capturedEdge == 1024);
 			Check(viewportCall("viewport.capture", {{"maxEdge", 64}})["result"]["width"] == 1 && capturedEdge == 64);
@@ -279,12 +320,17 @@ int main(int argc, char** argv)
 			Check(cameraCalls == calls && mode == "scene");
 			Check(project.GetDocument().Save() == before && revision() == beforeRevision);
 			project.GetDocument().BeginTransaction();
+			Check(viewportCall("viewport.navigate",
+							   {{"expectedRevision", revision()}, {"pan", {1, 2}}})["error"]["code"] == "busy");
+			Check(navigations == navigationCount);
 			Check(viewportCall("viewport.capture")["ok"] == true);
 			Check(viewportCall("viewport.camera",
 							   {{"expectedRevision", revision()}, {"mode", "editor"}})["error"]["code"] == "busy");
 			Check(viewportCall("viewport.status")["result"]["mode"] == "scene");
 			project.GetDocument().CancelTransaction();
 			playing = true;
+			Check(viewportCall("viewport.navigate", {{"expectedRevision", revision()}, {"zoom", 1}})["ok"] == true);
+			Check(navigations == navigationCount + 1 && lastZoom == 1);
 			Check(viewportCall("viewport.capture")["ok"] == true);
 			Check(viewportCall("viewport.camera", {{"expectedRevision", revision()}, {"mode", "editor"}})["ok"] ==
 				  true);

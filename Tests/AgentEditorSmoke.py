@@ -166,6 +166,9 @@ def main():
         camera = call("viewport.camera", {"expectedRevision": revision(), "mode": "scene"})
         if camera["mode"] != "scene" or camera["active"] != "scene":
             raise RuntimeError("Authored camera preview was not selected")
+        if call("viewport.navigate", {"expectedRevision": revision(), "orbit": [45, 20],
+                                      "pan": [10, -5], "zoom": 1})["active"] != "scene":
+            raise RuntimeError("Navigation changed the authored camera mode")
         captured = call("viewport.capture", {"maxEdge": 64})
         pixels = base64.b64decode(captured["data"], validate=True)
         if (captured["format"] != "aster.viewport.image" or captured["version"] != 1
@@ -190,6 +193,21 @@ def main():
         if call("scene.get")["scene"] != original["scene"] or revision() != original["revision"]:
             raise RuntimeError("Camera view changed authoring state")
         call("viewport.camera", {"expectedRevision": revision(), "mode": "editor"})
+        for navigation in ({"orbit": [45, 20]}, {"pan": [35, -15]}, {"zoom": 1}):
+            before_navigation = call("viewport.capture", {"maxEdge": 64})["data"]
+            navigated = call("viewport.navigate", {"expectedRevision": revision(), **navigation})
+            if navigated["active"] != "editor" or navigated["revision"] != revision():
+                raise RuntimeError("Navigation changed camera mode or document revision")
+            navigation_deadline = time.monotonic() + 3
+            while call("viewport.capture", {"maxEdge": 64})["data"] == before_navigation:
+                if time.monotonic() > navigation_deadline:
+                    raise RuntimeError("Navigation did not change the rendered viewport")
+                time.sleep(0.02)
+        if call("scene.get") != original:
+            raise RuntimeError("Viewport navigation changed the authoring scene")
+        call("viewport.navigate", {"expectedRevision": str(uuid.uuid4()), "zoom": 1}, "stale_revision")
+        call("viewport.navigate", {"expectedRevision": revision(), "zoom": 11}, "invalid_params")
+        call("viewport.frame", {"expectedRevision": revision()})
         status = call("editor.status")
         if Path(status["project"]["root"]).resolve() != root or "editor.close" not in status["methods"]:
             raise RuntimeError("Incomplete editor project/capability status")
@@ -304,6 +322,9 @@ def main():
         call("export.plan", {"recipe": export_recipe}, "busy")
         call("editor.close", {"expectedRevision": authored_revision}, "busy")
         paused = control("pause")
+        call("viewport.navigate", {"expectedRevision": authored_revision, "orbit": [-15, 5]})
+        if call("play.status")["ticks"] != paused["ticks"]:
+            raise RuntimeError("Viewport navigation advanced paused gameplay")
         input_step = call("play.input_step", {"expectedRevision": authored_revision,
                           "expectedPlayRevision": paused["playRevision"],
                           "input": {"keys": [{"name": "Space", "down": True},

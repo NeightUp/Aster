@@ -179,24 +179,27 @@ namespace Aster
 				throw std::invalid_argument("Viewport navigation must be finite");
 		if (IsUsingSceneCamera())
 			return;
-		m_Yaw = std::remainder(m_Yaw - orbit.x * 0.01f, 6.2831853f);
-		m_Pitch = std::clamp(m_Pitch + orbit.y * 0.01f, -1.5f, 1.5f);
-		m_Distance = std::clamp(m_Distance * std::exp(-std::clamp(zoom, -10.0f, 10.0f) * 0.15f), 0.01f, 1e8f);
-		m_Distance = std::max(m_Distance,
-							  std::max({std::abs(m_Center.x), std::abs(m_Center.y), std::abs(m_Center.z)}) * 0.00001f);
-		const auto forward = glm::normalize(m_Center - GetEye());
+		const float yaw = std::remainder(m_Yaw - orbit.x * 0.01f, 6.2831853f);
+		const float pitch = std::clamp(m_Pitch + orbit.y * 0.01f, -1.5f, 1.5f);
+		float distance = std::clamp(m_Distance * std::exp(-std::clamp(zoom, -10.0f, 10.0f) * 0.15f), 0.01f, 1e8f);
+		distance =
+			std::max(distance, std::max({std::abs(m_Center.x), std::abs(m_Center.y), std::abs(m_Center.z)}) * 0.00001f);
+		const auto forward =
+			-glm::vec3(std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch));
 		const auto right = glm::normalize(glm::cross(forward, glm::vec3(0, 1, 0)));
 		const auto up = glm::cross(right, forward);
-		const float scale = m_Distance / static_cast<float>(m_Color ? m_Color->getDesc().height : 800);
+		const float scale = distance / static_cast<float>(m_Color ? m_Color->getDesc().height : 800);
 		const auto center = m_Center + (-pan.x * right + pan.y * up) * scale;
 		for (int channel = 0; channel < 3; ++channel)
 			if (!std::isfinite(center[channel]))
 				throw std::invalid_argument("Viewport pan must remain finite");
 		if (glm::any(glm::greaterThan(glm::abs(center), glm::vec3(1e8f))))
 			throw std::invalid_argument("Viewport pan exceeds editor range");
+		m_Yaw = yaw;
+		m_Pitch = pitch;
 		m_Center = center;
-		m_Distance = std::max(m_Distance,
-							  std::max({std::abs(m_Center.x), std::abs(m_Center.y), std::abs(m_Center.z)}) * 0.00001f);
+		m_Distance =
+			std::max(distance, std::max({std::abs(m_Center.x), std::abs(m_Center.y), std::abs(m_Center.z)}) * 0.00001f);
 	}
 
 	void SceneViewport::Draw(nvrhi::ICommandList* commands)

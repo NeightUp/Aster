@@ -53,6 +53,8 @@ namespace Aster
 		{
 			m_Renderer.ReloadAssets();
 		}
+		// Finite pixel/wheel deltas. Rejected pans preserve the entire orbit camera.
+		// Authored camera preview ignores valid navigation, preserving editor view.
 		void Navigate(glm::vec2 orbit, glm::vec2 pan, float zoom);
 		ImTextureRef GetImage() const
 		{

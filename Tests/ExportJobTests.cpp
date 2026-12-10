@@ -194,18 +194,30 @@ int main(int argc, char** argv)
 			std::this_thread::sleep_for(std::chrono::milliseconds(5));
 		}
 		const auto running = cancelling.GetStatus();
-		Aster::AgentController busyController(project, selection, {}, &cancelling);
+		int navigations = 0;
+		Aster::AgentActions actions;
+		actions.NavigateViewport = [&](glm::vec2, glm::vec2, float)
+		{
+			++navigations;
+			return "{}";
+		};
+		Aster::AgentController busyController(project, selection, std::move(actions), &cancelling);
 		Check(call(busyController, "editor.status")["result"]["busy"] == true);
 		Check(call(busyController, "project.save", {{"expectedRevision", revision.ToString()}})["error"]["code"] ==
 			  "busy");
 		Check(call(busyController, "play.start",
 				   {{"expectedRevision", revision.ToString()},
 					{"expectedPlayRevision", Aster::UUID::Generate().ToString()}})["error"]["code"] == "busy");
+		Check(call(busyController, "viewport.navigate",
+				   {{"expectedRevision", revision.ToString()}, {"orbit", {10, 5}}})["error"]["code"] == "busy");
+		Check(navigations == 0);
 		Reject([&] { cancelling.Start(project, "Game.asterexport", root / "Second.zip"); });
 		Reject([&] { cancelling.Cancel("stale"); });
 		Check(call(busyController, "export.cancel",
 				   {{"expectedRevision", revision.ToString()}, {"expectedJobID", running.ID}})["ok"] == true);
 		Check(Wait(cancelling).State == Aster::ExportJobState::Cancelled);
+		Check(call(busyController, "viewport.navigate", {{"expectedRevision", revision.ToString()}})["ok"] == true &&
+			  navigations == 1);
 		Check(!std::filesystem::exists(running.Output) &&
 			  !std::filesystem::exists(root / (".aster-editor-export-" + running.ID)));
 		std::string destroyedID;

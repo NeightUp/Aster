@@ -131,8 +131,8 @@ confirmation; other device/platform checks and streaming remain pending.
 Editor play now offers explicit audible preview, with default silent GUI/agent
 starts. Master pause preserves voice state/playheads, applies before lazy device
 creation and suspends device output during paused steps. Stop pauses before
-cleanup and faults release output. Software checks cover the controls; physical
-editor preview audibility is tracked separately in Validation.md.
+cleanup and faults release output. Software checks cover the controls; the user
+confirmed Windows default-device editor playback, pause, resume and stop.
 
 ## Scene persistence
 
@@ -238,6 +238,13 @@ EditorResources, excluded from runtime installs. The editor owns the font bytes
 until ImGui context destruction; glyphs are baked on demand through the existing
 texture-update backend. Shared ImGui targets use 32-bit character storage.
 The smoke also checks CJK glyph availability and GPU text pixels.
+
+Live agents can navigate the editor orbit camera using the same pixel/wheel
+deltas as GUI orbit/pan/zoom. The owner-thread adapter validates bounded numeric
+inputs, document revision and gesture/export guards; play is allowed without
+simulation advancement. Navigation preserves authored scene/history/selection,
+and active scene-camera preview ignores it. Rejected pans preserve the entire
+orbit state. Readback returns the last completed image, not a synchronous redraw.
 
 ## Static asset import
 
