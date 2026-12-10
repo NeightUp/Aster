@@ -468,6 +468,29 @@ namespace Aster
 				throw std::invalid_argument("Impulses require a dynamic body");
 			m_System.GetBodyInterface().AddImpulse(entry.Body, Vector(impulse));
 		}
+		glm::vec3 GetAngularVelocity(Entity entity)
+		{
+			return Vector(m_System.GetBodyInterface().GetAngularVelocity(Resolve(entity).Body));
+		}
+		void SetAngularVelocity(Entity entity, glm::vec3 velocity)
+		{
+			Bounded(velocity, 1000);
+			if (glm::length(glm::dvec3(velocity)) > 1000)
+				throw std::invalid_argument("Angular velocity length must not exceed 1000 radians/second");
+			auto& entry = Resolve(entity);
+			if (entry.Definition.Body.Motion == BodyMotion::Static)
+				throw std::invalid_argument("Static bodies have no angular velocity");
+			m_System.GetBodyInterface().SetAngularVelocity(entry.Body, Vector(velocity));
+			entry.KinematicTarget = false;
+		}
+		void AddAngularImpulse(Entity entity, glm::vec3 impulse)
+		{
+			Bounded(impulse, 1000000);
+			auto& entry = Resolve(entity);
+			if (entry.Definition.Body.Motion != BodyMotion::Dynamic)
+				throw std::invalid_argument("Angular impulses require a dynamic body");
+			m_System.GetBodyInterface().AddAngularImpulse(entry.Body, Vector(impulse));
+		}
 		void MoveKinematic(Entity entity, glm::vec3 position, glm::quat rotation)
 		{
 			TransformComponent target;
@@ -521,6 +544,18 @@ namespace Aster
 	void PhysicsWorld::AddImpulse(Entity entity, glm::vec3 impulse)
 	{
 		m_Impl->AddImpulse(entity, impulse);
+	}
+	glm::vec3 PhysicsWorld::GetAngularVelocity(Entity entity) const
+	{
+		return m_Impl->GetAngularVelocity(entity);
+	}
+	void PhysicsWorld::SetAngularVelocity(Entity entity, glm::vec3 velocity)
+	{
+		m_Impl->SetAngularVelocity(entity, velocity);
+	}
+	void PhysicsWorld::AddAngularImpulse(Entity entity, glm::vec3 impulse)
+	{
+		m_Impl->AddAngularImpulse(entity, impulse);
 	}
 	void PhysicsWorld::MoveKinematic(Entity entity, glm::vec3 position, glm::quat rotation)
 	{

@@ -1,5 +1,25 @@
 # Validation record
 
+## Angular gameplay controls — 2026-12-10
+
+PhysicsWorld/Lua provide world-space angular velocity reads/writes and dynamic
+angular impulses. Finite validation and speed/momentum bounds precede mutation;
+static writes and kinematic impulses are rejected. Explicit angular velocity
+overrides kinematic target auto-stop, matching explicit linear velocity, while
+preserving the other current velocity. Results remain simulation state.
+Tests cover sphere inertia, rotated anisotropic box inertia, dynamic rotation,
+persistent kinematic rotation/target stopping/override, boundary values, rejected
+inputs preserving velocity, foreign/stale/UUID-replaced handles and Lua
+service/error handling. Both validation scenes exercise all three API additions;
+there are now 67 registered gameplay names. Focused Debug physics/core validation
+checks passed. Final Windows Debug/Release configure/build and all 80 tests
+passed in each preset, including GPU, live-agent and exported-game checks.
+The validation script contains every named API registration (66 functions plus
+entity equality). Full diff review covered units, inertia/clamping, bounds before
+mutation, scene/handle lifetime, target precedence and Lua dispatch/unwinding.
+Repository C++ formatting and git diff --check passed. Hosted checks for angular
+controls remain pending.
+
 ## Sphere-overlap gameplay queries — 2026-12-10
 
 PhysicsWorld and Lua now expose bounded narrow-phase sphere overlap queries.
@@ -34,6 +54,10 @@ broken sanitizer startup is rejected. This establishes execution of the race
 checks, not a fix for either intermittent crash. Twenty further normal Windows
 Release live-editor edit/export/close repetitions passed without a debugger.
 The c0000008 shutdown failure remains unresolved.
+All eleven jobs for 4277e3e subsequently passed, including the three graphics
+jobs, six platform/configuration builds, address/undefined sanitizers and
+ThreadSanitizer. The overlap commit cac5b02 passed hosted address/undefined and
+thread-sanitizer jobs; its other platform results were still pending here.
 
 ## Thread-sanitizer build integration correction — 2026-12-10
 

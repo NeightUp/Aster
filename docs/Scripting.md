@@ -67,6 +67,8 @@ Engine API:
 | `entity:GetRotation()`, `SetRotation(w,x,y,z)` | Quaternion |
 | `entity:GetLinearVelocity()`, `SetLinearVelocity(x,y,z)` | Synchronized physics velocity |
 | `entity:AddImpulse(x,y,z)` | Dynamic body impulse |
+| `entity:GetAngularVelocity()`, `SetAngularVelocity(x,y,z)` | World-space radians/second; vector length at most 1000 |
+| `entity:AddAngularImpulse(x,y,z)` | Dynamic world-space angular impulse; see `docs/Physics.md` |
 | `entity:MoveKinematic(x,y,z,w,qx,qy,qz)` | Target for the next physics tick |
 | `entity:PlayAudio()`, `StopAudio()` | Restart or release the entity's audio voice |
 | `entity:PauseAudio()`, `ResumeAudio()` | Pause/resume the existing cursor |

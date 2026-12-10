@@ -31,6 +31,12 @@ namespace Aster
 		glm::vec3 GetLinearVelocity(Entity entity) const;
 		void SetLinearVelocity(Entity entity, glm::vec3 velocity);
 		void AddImpulse(Entity entity, glm::vec3 impulse);
+		// World-space angular velocity in radians/second (length <=1000), or
+		// dynamic angular impulse in kg*m^2/s (components within +/-1000000).
+		// Like linear commands, these require an already synchronized live body.
+		glm::vec3 GetAngularVelocity(Entity entity) const;
+		void SetAngularVelocity(Entity entity, glm::vec3 velocity);
+		void AddAngularImpulse(Entity entity, glm::vec3 impulse);
 		void MoveKinematic(Entity entity, glm::vec3 position, glm::quat rotation);
 		// Closest solid/sensor hit on origin + fraction * displacement. Synchronizes
 		// scene edits first; no simulation tick. A miss returns nullopt.

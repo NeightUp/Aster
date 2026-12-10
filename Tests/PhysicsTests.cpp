@@ -42,6 +42,92 @@ int main()
 	{
 		{
 			Aster::Scene scene;
+			auto sphere = Body(scene, Aster::BodyMotion::Dynamic, Aster::ColliderShape::Sphere, {0, 0, 0});
+			scene.GetComponent<Aster::RigidBodyComponent>(sphere).Mass = 2;
+			scene.GetComponent<Aster::RigidBodyComponent>(sphere).GravityScale = 0;
+			auto fixed = Body(scene, Aster::BodyMotion::Static, Aster::ColliderShape::Box, {10, 0, 0});
+			auto moving = Body(scene, Aster::BodyMotion::Kinematic, Aster::ColliderShape::Box, {20, 0, 0});
+			Aster::PhysicsWorld world(scene);
+			auto box = Body(scene, Aster::BodyMotion::Dynamic, Aster::ColliderShape::Box, {30, 0, 0});
+			scene.GetComponent<Aster::RigidBodyComponent>(box).Mass = 2;
+			scene.GetComponent<Aster::RigidBodyComponent>(box).GravityScale = 0;
+			scene.GetComponent<Aster::ColliderComponent>(box).HalfExtents = {1, 2, 3};
+			scene.GetComponent<Aster::TransformComponent>(box).Rotation =
+				glm::angleAxis(1.57079632679f, glm::vec3(0, 0, 1));
+			world.Synchronize();
+			world.AddAngularImpulse(box, {20.0f / 3.0f, 0, 0});
+			Check(glm::length(world.GetAngularVelocity(box) - glm::vec3(1, 0, 0)) < 1e-5f);
+			world.SetAngularVelocity(box, {0, 0, 0});
+			Check(world.GetAngularVelocity(sphere) == glm::vec3(0));
+			Check(world.GetAngularVelocity(fixed) == glm::vec3(0));
+			world.AddAngularImpulse(sphere, {0, 0, 0.2f});
+			// Solid sphere I = 2/5*m*r^2 = 0.2 kg*m^2.
+			Check(glm::length(world.GetAngularVelocity(sphere) - glm::vec3(0, 0, 1)) < 1e-5f);
+			world.SetAngularVelocity(sphere, {0, 0, 2});
+			world.Step();
+			Check(scene.GetComponent<Aster::TransformComponent>(sphere).Rotation.z > 0.01f);
+			Check(scene.GetComponent<Aster::TransformComponent>(sphere).Position == glm::vec3(0));
+			world.SetAngularVelocity(moving, {0, 1, 0});
+			world.Step();
+			Check(scene.GetComponent<Aster::TransformComponent>(moving).Rotation.y > 0.005f);
+			world.Step();
+			Check(world.GetAngularVelocity(moving) == glm::vec3(0, 1, 0));
+			world.MoveKinematic(moving, {20, 0, 0}, {1, 0, 0, 0});
+			world.Step();
+			Check(world.GetAngularVelocity(moving) == glm::vec3(0));
+			world.MoveKinematic(moving, {20, 0, 0}, glm::angleAxis(0.1f, glm::vec3(0, 1, 0)));
+			world.SetAngularVelocity(moving, {0, 1, 0});
+			world.Step();
+			Check(world.GetAngularVelocity(moving) == glm::vec3(0, 1, 0));
+			Reject([&] { world.SetAngularVelocity(fixed, {0, 1, 0}); });
+			Reject([&] { world.AddAngularImpulse(fixed, {0, 1, 0}); });
+			Reject([&] { world.AddAngularImpulse(moving, {0, 1, 0}); });
+			const auto velocity = world.GetAngularVelocity(sphere);
+			world.SetAngularVelocity(box, {0, 0, 1000});
+			Check(world.GetAngularVelocity(box) == glm::vec3(0, 0, 1000));
+			world.SetAngularVelocity(box, {0, 0, 0});
+			for (auto invalid : {glm::vec3(1001, 0, 0), glm::vec3(800, 800, 0),
+								 glm::vec3(std::numeric_limits<float>::infinity(), 0, 0),
+								 glm::vec3(std::numeric_limits<float>::quiet_NaN(), 0, 0)})
+				Reject([&] { world.SetAngularVelocity(sphere, invalid); });
+			Reject([&] { world.AddAngularImpulse(sphere, {1000001, 0, 0}); });
+			Reject([&] { world.AddAngularImpulse(sphere, {0, std::numeric_limits<float>::quiet_NaN(), 0}); });
+			Check(world.GetAngularVelocity(sphere) == velocity);
+			Aster::Scene foreign;
+			auto other = foreign.CreateEntityWithUUID(scene.GetUUID(sphere));
+			Reject([&] { world.GetAngularVelocity(other); });
+			Reject([&] { world.SetAngularVelocity(other, {0, 0, 0}); });
+			Reject([&] { world.AddAngularImpulse(other, {0, 0, 0}); });
+			scene.AddComponent<Aster::ScriptComponent>(sphere, "Angular.lua");
+			Aster::ScriptWorld scripts(
+				scene,
+				[](std::string_view)
+				{
+					return R"(return {OnUpdate = function(self)
+self:SetAngularVelocity(0,0,1)
+self:AddAngularImpulse(0,0,0.2)
+local x,y,z = self:GetAngularVelocity()
+assert(x == 0 and y == 0 and math.abs(z-2) < 0.00001)
+end})";
+				},
+				&world);
+			scripts.Step();
+			scripts.Stop();
+			const auto id = scene.GetUUID(sphere);
+			scene.DestroyEntity(sphere);
+			Reject([&] { world.GetAngularVelocity(sphere); });
+			Reject([&] { world.SetAngularVelocity(sphere, {0, 0, 0}); });
+			Reject([&] { world.AddAngularImpulse(sphere, {0, 0, 0}); });
+			auto replacement = scene.CreateEntityWithUUID(id);
+			scene.AddComponent<Aster::TransformComponent>(replacement);
+			scene.AddComponent<Aster::RigidBodyComponent>(replacement);
+			scene.AddComponent<Aster::ColliderComponent>(replacement);
+			Reject([&] { world.GetAngularVelocity(replacement); });
+			world.Synchronize();
+			Check(world.GetAngularVelocity(replacement) == glm::vec3(0));
+		}
+		{
+			Aster::Scene scene;
 			std::vector<Aster::Entity> expected;
 			for (size_t index = 0; index < 4096; ++index)
 				expected.push_back(Body(scene, Aster::BodyMotion::Static, Aster::ColliderShape::Sphere, {0, 0, 0}));
@@ -158,7 +244,10 @@ end})";
 		}
 		for (const auto* source : {"return {OnUpdate = function(self) Aster.RayCast(0,0,0,0,0,0) end}",
 								   "return {OnUpdate = function(self) Aster.OverlapSphere(0,0,0,0) end}",
-								   "return {OnUpdate = function(self) Aster.OverlapSphere(0,0,0,'radius') end}"})
+								   "return {OnUpdate = function(self) Aster.OverlapSphere(0,0,0,'radius') end}",
+								   "return {OnUpdate = function(self) self:GetAngularVelocity() end}",
+								   "return {OnUpdate = function(self) self:SetAngularVelocity(0,0,1) end}",
+								   "return {OnUpdate = function(self) self:AddAngularImpulse(0,0,1) end}"})
 			for (bool providePhysics : {false, true})
 			{
 				Aster::Scene invalidScene;

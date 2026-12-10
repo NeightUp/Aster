@@ -11,8 +11,9 @@ the Aster-owned card asset with tools/GenerateTransparency.py.
 
 `Scripts/EngineValidation.lua` exercises the public gameplay API with assertions:
 entity identity/find/snapshots/create/destroy; transform defaults and writes;
-all component getters/setters/removers; body shapes, properties, velocity,
-impulse, ray, sphere-overlap and kinematic commands; script references; prefab spawning; audio
+all component getters/setters/removers; body shapes, properties,
+linear/angular velocity and impulses, ray, sphere-overlap and kinematic commands;
+script references; prefab spawning; audio
 play/pause/resume/stop; and all keyboard/mouse/focus/cursor/scroll queries.
 Lua entity equality is checked through FindEntity. Temporary entities and
 prefab instances are destroyed after their checks. One visible sphere then

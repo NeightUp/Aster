@@ -92,6 +92,9 @@ callbacks and other shape queries remain pending. Closest-hit
 segment ray and bounded narrow-phase sphere-overlap queries are available in the
 physics adapter and Lua; overlap results are unique bodies in creation order.
 See `docs/Physics.md`.
+World-space angular velocity and dynamic angular impulses use the same live-body
+ownership checks, finite bounds and Lua synchronization. Rotated inertia affects
+impulse response; kinematic velocity commands override target auto-stop.
 Editor play/pause/single-step uses an isolated scene clone with offline audio,
 shared GUI/agent controls and protected authoring history; see `docs/PlayMode.md`.
 Runtime camera selection uses owned value snapshots and is refreshed after
@@ -361,7 +364,7 @@ content. See `docs/EngineValidation.md` for coverage and its limits.
 | Standalone editor and AI control | Hierarchy/inspector, viewport/picking/gizmos, persistent layout, history/project creation, isolated play, background export and authenticated owner-thread commands | Windows hardware and Linux/macOS graphics checks; broader authoring polish remains |
 | Requested renderer | Static glTF PBR, HDR/display transform, HDRI diffuse/specular IBL, filtered shadows, SSAO and sorted alpha blending | Pixel/readback checks on Windows, Mesa Vulkan and macOS MoltenVK, including alpha blending; no skinning/animation |
 | Physics | Jolt bodies/colliders, fixed steps, authoring and Lua body/velocity/impulse/kinematic/ray/overlap control | Headless behavior and runtime checks; contacts/joints/other shape queries are additional work |
-| Gameplay | Lua lifecycle, entities/components, creation/destruction, prefabs and input | Integrated game exercises all 64 registered names, including entity equality and sphere overlaps; dedicated error/ownership tests |
+| Gameplay | Lua lifecycle, entities/components, creation/destruction, prefabs and input | Integrated game exercises all 67 registered names, including entity equality, sphere overlaps and angular controls; dedicated error/ownership tests |
 | Audio | miniaudio, authored sources and Lua controls | Offline tests on all three OSes and confirmed Windows device output; other physical devices remain unverified |
 | Distributable game | Runtime-only SDK, explicit validated assets, native-library hashes and standalone ZIP startup | Windows export/import audit, macOS loader/GPU startup and clean Ubuntu runtime startup pass; signing is not automated |
 

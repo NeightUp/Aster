@@ -40,7 +40,24 @@ Commands expose linear velocity, dynamic impulses and one-tick kinematic targets
 Kinematic target velocity stops after its tick; explicit kinematic linear velocity
 continues. Sensors permit overlap without response. Continuous dynamic bodies use
 linear-cast CCD. Contact callbacks, other shape queries, collision groups, mesh colliders,
-joints, interpolation and angular commands remain pending.
+joints and interpolation remain pending.
+
+World-space angular controls complement linear velocity and impulses:
+`GetAngularVelocity(entity)` returns radians/second; `SetAngularVelocity(entity,
+velocity)` accepts finite vectors of length at most 1000 radians/second for
+dynamic/kinematic bodies. `AddAngularImpulse(entity, impulse)` accepts finite
+world-space angular momentum changes (kg*m^2/s), with each component within
++/-1000000, for dynamic bodies only. Jolt applies the rotated inertia tensor and
+caps the resulting angular speed at 1000. Static getters return zero; static
+writes and kinematic impulses are rejected. Like linear commands, native callers
+must synchronize body changes first. Lua methods synchronize before use and
+require a physics service and lifecycle callback.
+
+Explicit angular velocity cancels the one-tick kinematic target's automatic stop,
+preserving the current linear velocity. Explicit linear velocity has the matching
+behavior for angular velocity. MoveKinematic still stops both velocities after
+its tick when neither explicit velocity command overrides it. Live velocities
+are simulation state, not additional serialized authored components.
 
 `RayCast(origin, displacement)` synchronizes scene edits and returns the closest
 `PhysicsRayHit` (entity handle, segment fraction, position and outward normal), or

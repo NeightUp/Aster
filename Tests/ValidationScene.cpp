@@ -47,6 +47,8 @@ int main()
 				return "return {OnUpdate = function(self, dt) assert(Aster.Input.WasKeyPressed('Space')); "
 					   "local hit = Aster.RayCast(0,3,0,0,-6,0); assert(hit == self); "
 					   "local hits = Aster.OverlapSphere(0,0,0,1); assert(#hits == 1 and hits[1] == self); "
+					   "self:SetAngularVelocity(0,0,1); self:AddAngularImpulse(0,0,0.1); "
+					   "local x,y,z = self:GetAngularVelocity(); assert(z > 1); "
 					   "self:SetCamera(1,0.25,100); local f,n,z = self:GetCamera(); assert(n == 0.25); "
 					   "assert(self:RemoveCamera()); "
 					   "local p,m = self:GetMeshRenderer(); self:SetMeshRenderer(p,m); "

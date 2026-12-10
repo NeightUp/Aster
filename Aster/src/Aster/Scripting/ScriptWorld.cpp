@@ -59,6 +59,9 @@ namespace Aster
 			GetVelocity,
 			SetVelocity,
 			AddImpulse,
+			GetAngularVelocity,
+			SetAngularVelocity,
+			AddAngularImpulse,
 			MoveKinematic,
 			Equal,
 			SpawnPrefab,
@@ -742,12 +745,18 @@ namespace Aster
 					owner.m_Physics->Synchronize();
 					if constexpr (Operation == Command::GetVelocity)
 						return PushVector(state, owner.m_Physics->GetLinearVelocity(entity));
+					else if constexpr (Operation == Command::GetAngularVelocity)
+						return PushVector(state, owner.m_Physics->GetAngularVelocity(entity));
 					else
 					{
 						if constexpr (Operation == Command::SetVelocity)
 							owner.m_Physics->SetLinearVelocity(entity, Vector(state, 2));
 						else if constexpr (Operation == Command::AddImpulse)
 							owner.m_Physics->AddImpulse(entity, Vector(state, 2));
+						else if constexpr (Operation == Command::SetAngularVelocity)
+							owner.m_Physics->SetAngularVelocity(entity, Vector(state, 2));
+						else if constexpr (Operation == Command::AddAngularImpulse)
+							owner.m_Physics->AddAngularImpulse(entity, Vector(state, 2));
 						else
 							owner.m_Physics->MoveKinematic(
 								entity, Vector(state, 2),
@@ -827,6 +836,9 @@ namespace Aster
 									 {"GetLinearVelocity", Dispatch<Command::GetVelocity>},
 									 {"SetLinearVelocity", Dispatch<Command::SetVelocity>},
 									 {"AddImpulse", Dispatch<Command::AddImpulse>},
+									 {"GetAngularVelocity", Dispatch<Command::GetAngularVelocity>},
+									 {"SetAngularVelocity", Dispatch<Command::SetAngularVelocity>},
+									 {"AddAngularImpulse", Dispatch<Command::AddAngularImpulse>},
 									 {"MoveKinematic", Dispatch<Command::MoveKinematic>},
 									 {nullptr, nullptr}};
 			luaL_setfuncs(state, methods, 0);
