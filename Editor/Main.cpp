@@ -4,6 +4,7 @@
 #include "Aster/Core/Path.h"
 #include "Aster/Editor/AgentController.h"
 #include "Aster/Editor/AgentServer.h"
+#include "Aster/Editor/ExportJob.h"
 #include "Aster/Editor/ExportPreview.h"
 #include "Aster/Editor/GuiRenderer.h"
 #include "Aster/Editor/PlaySession.h"
@@ -141,6 +142,17 @@ int main(int argc, char** argv)
 		Aster::SceneViewport sceneViewport(graphics.GetRHIDevice(), renderer);
 		Aster::TransformGizmo gizmo;
 		Aster::ExportPreview exportPreview;
+		std::unique_ptr<Aster::ExportJob> exportJob;
+		std::string exportConfigurationError;
+		try
+		{
+			exportJob = std::make_unique<Aster::ExportJob>(
+				Aster::LoadExportTools(Aster::GetExecutablePath().parent_path() / "EditorResources/ExportTools.json"));
+		}
+		catch (const std::exception& error)
+		{
+			exportConfigurationError = error.what();
+		}
 		std::string renderedSnapshot;
 		std::string viewportError;
 		std::filesystem::path renderedRoot;
@@ -200,7 +212,8 @@ int main(int argc, char** argv)
 				 renderedSnapshot.clear();
 			 },
 			 [&] { agentCloseRequested = true; }, [&] { return play.GetState() != Aster::PlayState::Stopped; },
-			 playAction});
+			 playAction},
+			exportJob.get());
 		std::unique_ptr<Aster::AgentServer> agentServer;
 		if (enableAgent)
 		{
@@ -273,6 +286,7 @@ int main(int argc, char** argv)
 				playInput.SetFocused(false);
 			if (agentServer)
 				agentServer->PumpOne([&](std::string_view request) { return agentController.Execute(request); });
+			const bool exporting = exportJob && exportJob->GetStatus().State == Aster::ExportJobState::Running;
 			try
 			{
 				if (play.GetState() == Aster::PlayState::Running)
@@ -330,7 +344,7 @@ int main(int argc, char** argv)
 			{
 				const auto state = play.GetState();
 				const std::string_view command(action);
-				const bool enabled = !document.IsTransactionActive() &&
+				const bool enabled = !document.IsTransactionActive() && !exporting &&
 									 (command == "start"						 ? state == Aster::PlayState::Stopped
 									  : command == "pause"						 ? state == Aster::PlayState::Running
 									  : command == "resume" || command == "step" ? state == Aster::PlayState::Paused
@@ -358,7 +372,8 @@ int main(int argc, char** argv)
 			}
 			ImGui::NewLine();
 			ImGui::Text("Play ticks: %llu (offline audio)", static_cast<unsigned long long>(play.GetTickCount()));
-			ImGui::BeginDisabled(document.IsTransactionActive() || play.GetState() != Aster::PlayState::Stopped);
+			ImGui::BeginDisabled(document.IsTransactionActive() || play.GetState() != Aster::PlayState::Stopped ||
+								 exporting);
 			ImGui::TextUnformatted("Aster scene document");
 			ImGui::Text("Project: %s%s", project.IsOpen() ? project.GetName().c_str() : "Untitled",
 						project.IsModified() ? " *" : "");
@@ -465,7 +480,12 @@ int main(int argc, char** argv)
 			}
 			ImGui::EndDisabled();
 			ImGui::SameLine();
-			exportPreview.Draw(project);
+			ImGui::EndDisabled();
+			exportPreview.Draw(project, exportJob.get(),
+							   document.IsTransactionActive() || play.GetState() != Aster::PlayState::Stopped,
+							   exportConfigurationError);
+			ImGui::BeginDisabled(document.IsTransactionActive() || play.GetState() != Aster::PlayState::Stopped ||
+								 exporting);
 			ImGui::BeginDisabled(!document.CanUndo());
 			if (ImGui::Button("Undo"))
 				document.Undo();
@@ -498,7 +518,8 @@ int main(int argc, char** argv)
 			ImGui::End();
 			place(0.7f, 0.25f, 0.3f, 0.55f);
 			ImGui::Begin("Inspector");
-			ImGui::BeginDisabled(document.IsTransactionActive() || play.GetState() != Aster::PlayState::Stopped);
+			ImGui::BeginDisabled(document.IsTransactionActive() || play.GetState() != Aster::PlayState::Stopped ||
+								 exporting);
 			for (size_t index = 0; index < snapshot["entities"].size(); ++index)
 			{
 				const auto& entity = snapshot["entities"][index];
@@ -943,7 +964,7 @@ int main(int argc, char** argv)
 				const auto imageStart = ImGui::GetItemRectMin();
 				try
 				{
-					if (play.GetState() == Aster::PlayState::Stopped)
+					if (play.GetState() == Aster::PlayState::Stopped && !exporting)
 						gizmo.Draw(document, selection, sceneViewport, ImGui::GetItemRectMin(), available);
 				}
 				catch (const std::exception& error)

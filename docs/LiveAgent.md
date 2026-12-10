@@ -80,6 +80,9 @@ Revisions are document identities, not authentication secrets or saved scene dat
 | `project.create` | `path` (new directory), `name`; optional `discardChanges` | Create/open a validated starter project; clear selection |
 | `project.save` | None | Save the active scene with external-edit detection |
 | `export.plan` | `recipe`: version-1 `aster.export` object; no revision required | Read-only validated file/scene lists, content byte count and current revision |
+| `export.status` | None; no revision required | Job ID, state, output, message and authoring revision |
+| `export.start` | `recipePath`, `outputPath` | Start packaging a saved project; relative paths start at the project root |
+| `export.cancel` | `expectedJobID` | Request cancellation of that job; terminal jobs are unchanged |
 | `viewport.frame` | None | Refresh assets and frame scene bounds |
 | `assets.reload` | None | Clear the asset cache for reimport |
 | `editor.close` | Optional `discardChanges` | Close after responding |
@@ -113,6 +116,19 @@ preserves selection, document revision and undo history. The result is a
 point-in-time preview, not an archive or a filesystem snapshot. Packaging still
 revalidates staged content; see `docs/Export.md`. Large projects can exceed the
 transport's execution deadline; a read-only preview can safely be retried.
+
+Export job methods are advertised only when development export tools are
+available. Start/cancel require `expectedRevision`; cancellation additionally
+requires the ID returned by export.status, rejecting a different ID with
+`stale_export_job`. Start returns promptly after preflight; poll export.status
+until `succeeded`, `failed` or `cancelled`. There is one active job, whose worker
+receives only owned file paths/configuration. Authoring writes, play controls and
+additional exports return busy while it runs. Reads and export.cancel remain
+available. Export state is independent of the document revision and undo history.
+Cancellation can race successful publication: a published archive is reported as
+succeeded and is not deleted. A terminal cancellation is idempotent. On a lost
+start response, inspect status/output before retrying; the destination is never
+overwritten. The endpoint cannot choose executables or tool configuration.
 
 ## Bounds and timeout handling
 

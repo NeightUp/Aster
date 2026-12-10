@@ -5,6 +5,7 @@
 
 namespace Aster
 {
+	class ExportJob;
 	struct AgentActions
 	{
 		std::function<void()> FrameViewport;
@@ -19,8 +20,11 @@ namespace Aster
 	class AgentController
 	{
 	public:
-		AgentController(ProjectDocument& project, std::string& selection, AgentActions actions = {})
-			: m_Project(project), m_Selection(selection), m_Actions(std::move(actions))
+		// Optional export service must outlive this controller; all dispatch stays
+		// on the editor thread. Workers never receive the project or selection.
+		AgentController(ProjectDocument& project, std::string& selection, AgentActions actions = {},
+						ExportJob* exportJob = nullptr)
+			: m_Project(project), m_Selection(selection), m_Actions(std::move(actions)), m_ExportJob(exportJob)
 		{
 			if (static_cast<bool>(m_Actions.IsPlaying) != static_cast<bool>(m_Actions.PlayAction))
 				throw std::invalid_argument("Play action and busy-state callbacks must be supplied together");
@@ -31,5 +35,6 @@ namespace Aster
 		ProjectDocument& m_Project;
 		std::string& m_Selection;
 		AgentActions m_Actions;
+		ExportJob* m_ExportJob = nullptr;
 	};
 }

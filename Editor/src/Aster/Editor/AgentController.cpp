@@ -1,6 +1,7 @@
 #include "Aster/Editor/AgentController.h"
 #include "Aster/Core/JsonDocument.h"
 #include "Aster/Core/Path.h"
+#include "Aster/Editor/ExportJob.h"
 #include "Aster/Editor/ExportPlan.h"
 #include <algorithm>
 
@@ -58,8 +59,25 @@ namespace Aster
 			const auto method = request["method"].get<std::string>();
 			const auto& parameters = request["params"];
 			auto& document = m_Project.GetDocument();
-			auto busy = [&]
-			{ return document.IsTransactionActive() || (m_Actions.IsPlaying && m_Actions.IsPlaying()); };
+			auto playing = [&] { return m_Actions.IsPlaying && m_Actions.IsPlaying(); };
+			auto exporting = [&] { return m_ExportJob && m_ExportJob->GetStatus().State == ExportJobState::Running; };
+			auto busy = [&] { return document.IsTransactionActive() || playing() || exporting(); };
+			auto exportStatus = [&]
+			{
+				const auto job = m_ExportJob->GetStatus();
+				const char* state = job.State == ExportJobState::Idle		 ? "idle"
+									: job.State == ExportJobState::Running	 ? "running"
+									: job.State == ExportJobState::Succeeded ? "succeeded"
+									: job.State == ExportJobState::Cancelled ? "cancelled"
+																			 : "failed";
+				return Json{{"format", "aster.export.job"},
+							{"version", 1},
+							{"jobID", job.ID},
+							{"state", state},
+							{"output", PathToUTF8(job.Output)},
+							{"message", job.Message},
+							{"revision", document.GetRevision().ToString()}};
+			};
 			auto status = [&]
 			{
 				Json project = nullptr;
@@ -77,6 +95,9 @@ namespace Aster
 					methods.push_back("assets.reload");
 				if (m_Actions.CloseEditor)
 					methods.push_back("editor.close");
+				if (m_ExportJob)
+					for (const char* name : {"export.status", "export.start", "export.cancel"})
+						methods.push_back(name);
 				if (m_Actions.PlayAction)
 					for (const char* name : {"play.status", "play.get", "play.start", "play.pause", "play.resume",
 											 "play.step", "play.stop"})
@@ -94,10 +115,10 @@ namespace Aster
 							{"project", project},
 							{"methods", methods}};
 			};
-			auto ready = [&](bool allowPlay = false)
+			auto ready = [&](bool allowPlay = false, bool allowExport = false)
 			{
-				if (document.IsTransactionActive() || (!allowPlay && busy()))
-					throw CommandError("busy", "A GUI gesture or play session is in progress");
+				if (document.IsTransactionActive() || (!allowPlay && playing()) || (!allowExport && exporting()))
+					throw CommandError("busy", "A GUI gesture, play session or export is in progress");
 				if (!parameters["expectedRevision"].is_string())
 					throw CommandError("invalid_params", "expectedRevision must be a UUID string");
 				if (UUID::Parse(parameters["expectedRevision"].get<std::string>()) != document.GetRevision())
@@ -179,6 +200,44 @@ namespace Aster
 				m_Actions.CloseEditor();
 				result = {{"closing", true}};
 			}
+			else if (method == "export.status" || method == "export.start" || method == "export.cancel")
+			{
+				if (method == "export.status")
+					Fields(parameters, {});
+				else if (method == "export.start")
+				{
+					Fields(parameters, {"expectedRevision", "recipePath", "outputPath"});
+					ready();
+				}
+				else
+				{
+					Fields(parameters, {"expectedRevision", "expectedJobID"});
+					ready(false, true);
+				}
+				if (!m_ExportJob)
+					throw CommandError("unavailable", "Export tools are unavailable");
+				if (method == "export.start")
+				{
+					if (m_Project.IsModified())
+						throw CommandError("unsaved_changes", "Save the scene before exporting");
+					auto path = [&](const char* field)
+					{
+						const auto text = parameters[field].get<std::string>();
+						if (text.empty() || text.size() > 4096 || text.find('\0') != std::string::npos)
+							throw CommandError("invalid_params", "Invalid export path");
+						return PathFromUTF8(text);
+					};
+					m_ExportJob->Start(m_Project, path("recipePath"), path("outputPath"));
+				}
+				else if (method == "export.cancel")
+				{
+					const auto expected = UUID::Parse(parameters["expectedJobID"].get<std::string>()).ToString();
+					if (expected != m_ExportJob->GetStatus().ID)
+						throw CommandError("stale_export_job", "Read export.status before cancelling");
+					m_ExportJob->Cancel(expected);
+				}
+				result = exportStatus();
+			}
 			else if (method == "export.plan")
 			{
 				Fields(parameters, {"recipe"});
@@ -240,7 +299,8 @@ namespace Aster
 			}
 			else
 				throw CommandError("unknown_method", "Unsupported editor method");
-			return Json{{"version", 1}, {"id", id}, {"ok", true}, {"result", result}}.dump();
+			return Json{{"version", 1}, {"id", id}, {"ok", true}, {"result", result}}.dump(
+				-1, ' ', false, Json::error_handler_t::replace);
 		}
 		catch (const CommandError& failure)
 		{

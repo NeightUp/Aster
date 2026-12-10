@@ -11,10 +11,12 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from EditorAgent import request_command
+from ExportGame import verify_package
 
 
 def main():
@@ -42,6 +44,8 @@ def main():
     token = secrets.token_hex(32)
     environment = os.environ.copy()
     environment["ASTER_AGENT_TOKEN"] = token
+    environment["DESTDIR"] = str(root / "Forbidden-install-redirect")
+    environment["CMAKE_INSTALL_MODE"] = "ABS_SYMLINK"
     command = [str(args.executable.resolve()), "--agent-port", "0", "--project", str(manifest)]
     if args.require_validation:
         command.append("--require-validation")
@@ -205,6 +209,24 @@ def main():
             raise RuntimeError("Created project has no validated starter camera")
         if not (created_root / "Game.asterproject").is_file() or not (created_root / "Game.asterexport").is_file():
             raise RuntimeError("Created project files are missing")
+        export_revision = revision()
+        export_scene = call("scene.get")["scene"]
+        exported = root / "Live-editor-\u4e2d\u6587.zip"
+        job = call("export.start", {"expectedRevision": export_revision,
+                   "recipePath": "Game.asterexport", "outputPath": str(exported)})
+        export_deadline = time.monotonic() + 40
+        while job["state"] == "running":
+            if time.monotonic() > export_deadline:
+                call("export.cancel", {"expectedRevision": export_revision, "expectedJobID": job["jobID"]})
+                raise RuntimeError("Live export did not finish")
+            time.sleep(0.05)
+            job = call("export.status")
+        if job["state"] != "succeeded" or not exported.is_file():
+            raise RuntimeError(f"Live export failed: {job}")
+        verify_package(exported)
+        if (call("scene.get")["scene"] != export_scene or revision() != export_revision or
+                list(root.glob(".aster-editor-export-*")) or (root / "Forbidden-install-redirect").exists()):
+            raise RuntimeError("Export changed authoring state or left temporary files")
         call("editor.close", {"expectedRevision": revision()})
         if process.wait(timeout=10) != 0:
             raise RuntimeError("Editor exited with an error")

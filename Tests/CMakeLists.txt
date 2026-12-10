@@ -30,6 +30,11 @@ target_link_libraries(AsterToolProcessTests PRIVATE AsterEditorCore AsterBuildOp
 set_target_properties(AsterToolProcessTests PROPERTIES CXX_EXTENSIONS OFF)
 add_test(NAME Editor.ToolProcess COMMAND AsterToolProcessTests)
 set_tests_properties(Editor.ToolProcess PROPERTIES TIMEOUT 30)
+add_executable(AsterExportJobTests ExportJobTests.cpp)
+target_link_libraries(AsterExportJobTests PRIVATE AsterEditorCore AsterBuildOptions nlohmann_json::nlohmann_json)
+set_target_properties(AsterExportJobTests PROPERTIES CXX_EXTENSIONS OFF)
+add_test(NAME Export.BackgroundJob COMMAND AsterExportJobTests ${PROJECT_BINARY_DIR}/export-job-test-output)
+set_tests_properties(Export.BackgroundJob PROPERTIES TIMEOUT 45)
 
 add_executable(AsterMathTests MathTests.cpp)
 target_link_libraries(AsterMathTests PRIVATE Aster::Aster AsterBuildOptions)

@@ -1,5 +1,43 @@
 # Validation record
 
+## Background GUI and live-agent game export — 2026-12-09
+
+The export dialog and export.start/status/cancel commands share an editor-owned
+background job. Saved-project preflight stays on the owner thread; the worker
+receives only owned paths/configuration. It stages a matching built SDK, runs the
+existing validating packager and publishes without replacing an existing output.
+RAII owns the exclusive work directory, including SDK and partial ZIP files.
+Authoring/play are blocked during packaging; revision and fresh job-ID guards
+protect agent controls. Cancellation and shutdown join the worker. Inherited
+DESTDIR/CMAKE_INSTALL_MODE are cleared for the installer child.
+
+Behavioral checks cover configuration bounds/relative paths, repeated jobs,
+relative output, nonzero tool failures/partial files, cancellation/destruction,
+stale job/revision guards, busy authoring controls and unchanged scene/history.
+A publication race creates a destination after startup and verifies its bytes
+survive. Invalid UTF-8 diagnostics initially broke successful status serialization;
+the regression now passes with replacement characters and the failed-job state.
+The live editor exports/verifies a Chinese-named ZIP with install redirects set,
+preserves authoring state and leaves neither redirected SDKs nor job directories.
+
+Windows Debug and Release configure/build and all 76 tests passed. Desktop use
+created build/Gui-export-20261209-01.zip (21,364,896 bytes, SHA-256
+ca723cd74ff9ffe19bc2a4a597b57735fe67249d52fa0de4e72bc053cebddb67).
+Independent archive verification passed for all 36 manifest files. The extracted
+validation game presented eight frames on the GTX 1660 SUPER, ran eight physics
+steps and one Lua instance, and mixed offline audio with peak 0.025.
+The editor displayed completion and closed with the project unchanged.
+
+Full diff review, formatting and whitespace checks passed. Review covered worker
+lifetime, owned cleanup, publication races, native paths, tool configuration,
+installer environment and runtime/editor isolation. A relink briefly collided
+with a still-running editor test; rebuilding after it exited succeeded. Final
+builds/tests were sequential. Cross-platform export-job CI remains pending;
+earlier preflight (24ad90d) and process-runner (d53a3c3) CI jobs all passed,
+including Unix descriptor/descendant checks and sanitizers. Synchronous preflight,
+development-tool availability, external file changes and abrupt-exit cleanup
+limits are documented in Export.md. This does not complete the full roadmap.
+
 ## Bounded editor tool processes — 2026-12-09
 
 An editor-only process adapter now launches an absolute executable with owned

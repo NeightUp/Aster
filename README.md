@@ -57,6 +57,8 @@ entity in the hierarchy or viewport to use its translation, rotation or scale gi
 undo step.
 Choose New project to create a starter scene, manifest and export recipe in a
 new directory, or use `AsterSceneTool create-project path/to/NewGame "My Game"`.
+Choose Export game to preview the saved project's recipe and create a verified
+ZIP in the background. Job status/cancellation are shared with live agents.
 
 Export the input demo with `./tools/Export.ps1 -Project Examples/Input.asterproject -Recipe Examples/Input.asterexport -Output build/exports/Input.zip`.
 The archive contains its runtime, explicitly listed content and checked hash

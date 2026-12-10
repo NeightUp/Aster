@@ -1,14 +1,40 @@
 # Game export
 
-The editor's **Export preview** opens a saved-project preflight dialog. Its recipe
+The editor's **Export game** opens a saved-project preflight and packaging dialog. Its recipe
 path defaults to the project manifest's name with the `.asterexport` extension;
 relative paths start at the project root. **Validate package** lists the selected
 files, scene documents and total content bytes, or reports validation errors.
 Save scene edits and stop play before previewing. Changing the recipe input,
 project or document revision clears the cached result. External file changes
-require another validation. This preview writes no archive; ZIP creation remains
-available through the export tools below. Live agents use the same planner via
-`export.plan` with a recipe object.
+require another validation. Preflight writes no archive. To package, enter a new
+`.zip` output path in an existing folder and click **Export ZIP**. Recipe and
+output paths are relative to the open project directory unless absolute.
+The editor stays responsive and displays job progress, completion or failure;
+**Cancel export** requests cancellation. Closing the editor also cancels/joins
+the worker. The dialog can be closed and reopened while the job continues.
+
+The worker installs the already-built runtime into an exclusively reserved
+directory beside the destination, runs the existing validating Python packager,
+then publishes the verified ZIP without replacing an existing destination. All
+SDK/staging files remain inside that owned directory and are removed on normal
+completion, failure and cancellation; cleanup errors are reported. Abrupt process
+termination/power loss can leave the hidden work directory. Authoring writes and
+play controls are disabled during export. External source changes are still
+subject to the packager's per-copy/staged validation, not a filesystem lock.
+Installer children clear DESTDIR/CMAKE_INSTALL_MODE so inherited development
+settings cannot redirect or symlink the staged SDK. Preflight validation runs
+synchronously through the editor's shared document model; packaging runs in
+the worker and each tool has a three-minute deadline.
+
+GUI export is a development-build feature: its generated ExportTools.json records
+the configured Python interpreter, CMake, source packager and build directory.
+Building AsterEditor also builds its matching runtime and scene tool. Reconfigure
+after relocating development tools or the workspace. Missing export configuration
+disables packaging while leaving scene editing available. Runtime SDKs and game
+archives contain neither this configuration nor the interpreter/editor.
+
+Live agents use `export.plan` with a recipe object and `export.start/status/cancel`
+for the same background job. The CLI tools below remain independently available.
 
 The `AsterRuntime` CMake install component creates a runtime-only installation:
 
@@ -208,6 +234,6 @@ The normal game launch needs no arguments. QA can add --smoke --silent-audio to
 exercise eight frames/ticks without opening an audio device. Explicit --scene or
 --model keeps the development preview behavior and overrides packaged startup.
 The runtime has no editor or live agent transport. Signing/notarization,
-GUI export controls and clean-machine checks
+complete clean-machine checks
 on all target systems remain pending. The hosted macOS GPU results are recorded
 above; physical-device coverage remains limited.

@@ -5,15 +5,17 @@
 
 namespace Aster
 {
-	// Main-thread UI over the shared read-only export planner. Cached results are
+	class ExportJob;
+	// Main-thread UI over the shared planner and export job. Cached previews are
 	// discarded when the recipe input, project or document revision changes.
 	class ExportPreview
 	{
 	public:
-		void Draw(const ProjectDocument& project);
+		void Draw(const ProjectDocument& project, ExportJob* job, bool busy, std::string_view unavailable);
 
 	private:
 		std::array<char, 4097> m_Recipe{};
+		std::array<char, 4097> m_Output{};
 		std::filesystem::path m_Project;
 		std::string m_Revision, m_Error;
 		std::optional<ExportPlan> m_Plan;
