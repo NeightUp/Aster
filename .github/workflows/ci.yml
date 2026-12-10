@@ -65,10 +65,12 @@ jobs:
         run: ctest --preset thread-sanitized
 
   graphics:
+    name: graphics / ${{ matrix.os }} / ${{ matrix.configuration }}
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-24.04]
+        configuration: [Debug, Release]
       max-parallel: 2
     runs-on: ${{ matrix.os }}
     steps:
@@ -88,27 +90,27 @@ jobs:
           test -n "$aster_driver"
           echo "VK_DRIVER_FILES=$aster_driver" >> "$GITHUB_ENV"
       - name: Configure
-        run: cmake -S . -B build/graphics -DCMAKE_BUILD_TYPE=Debug -DASTER_BUILD_GRAPHICS=ON
+        run: cmake -S . -B build/graphics -DCMAKE_BUILD_TYPE=${{ matrix.configuration }} -DASTER_BUILD_GRAPHICS=ON
       - name: Build
-        run: cmake --build build/graphics --config Debug --parallel 2
+        run: cmake --build build/graphics --config ${{ matrix.configuration }} --parallel 2
       - name: Agent transport
-        run: ctest --test-dir build/graphics -C Debug --output-on-failure -R "^Editor.AgentTransport$"
+        run: ctest --test-dir build/graphics -C ${{ matrix.configuration }} --output-on-failure -R "^Editor.AgentTransport$"
       - name: Editor resources and layout
-        run: ctest --test-dir build/graphics -C Debug --output-on-failure -R "^Editor.(FontAsset|Layout)$"
+        run: ctest --test-dir build/graphics -C ${{ matrix.configuration }} --output-on-failure -R "^Editor.(FontAsset|Layout)$"
       - name: Windows runtime dependencies and export
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $asterDumpbin = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find 'VC/Tools/MSVC/**/bin/Hostx64/x64/dumpbin.exe' | Select-Object -First 1
           if (-not $asterDumpbin) { throw 'MSVC dependency inspector is unavailable' }
-          foreach ($asterBinary in @('build/graphics/Debug/AsterRuntime.exe', 'build/graphics/Debug/AsterSceneTool.exe')) {
+          foreach ($asterBinary in @('build/graphics/${{ matrix.configuration }}/AsterRuntime.exe', 'build/graphics/${{ matrix.configuration }}/AsterSceneTool.exe')) {
             $asterImports = & $asterDumpbin /dependents $asterBinary
             if ($LASTEXITCODE -ne 0) { throw 'Dependency inspection failed' }
             if ($asterImports -match '(?i)^\s*(vcruntime\d[^\s]*|msvcp\d[^\s]*|msvcr\d[^\s]*|concrt\d[^\s]*|ucrtbased)\.dll\s*$') { throw 'Unexpected MSVC compiler runtime DLL dependency' }
           }
-          cmake --install build/graphics --config Debug --prefix build/runtime-sdk --component AsterRuntime
+          cmake --install build/graphics --config ${{ matrix.configuration }} --prefix build/runtime-sdk --component AsterRuntime
           if ($LASTEXITCODE -ne 0) { throw 'Runtime SDK install failed' }
-          python tools/ExportGame.py create --scene-tool build/graphics/Debug/AsterSceneTool.exe --runtime-install build/runtime-sdk --project Examples/EngineValidation.asterproject --recipe Examples/EngineValidation.asterexport --output build/EngineValidation-Windows.zip
+          python tools/ExportGame.py create --scene-tool build/graphics/${{ matrix.configuration }}/AsterSceneTool.exe --runtime-install build/runtime-sdk --project Examples/EngineValidation.asterproject --recipe Examples/EngineValidation.asterexport --output build/EngineValidation-Windows.zip
           if ($LASTEXITCODE -ne 0) { throw 'MSVC game export failed' }
           python tools/ExportGame.py verify build/EngineValidation-Windows.zip
           if ($LASTEXITCODE -ne 0) { throw 'MSVC game verification failed' }
@@ -119,15 +121,15 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           ctest --test-dir build/graphics --output-on-failure -R '^Graphics.BundledVulkanLoader$'
-          python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/export-loader-smoke-output --config Debug --loader-only
+          python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/export-loader-smoke-output --config ${{ matrix.configuration }} --loader-only
       - name: Prepare macOS validation archive
         if: runner.os == 'macOS'
-        run: cp "$(find build/export-loader-smoke-output -name Game.zip -print -quit)" "build/Aster-Validation-macOS-${{ runner.arch }}-Debug-${{ github.sha }}.zip"
+        run: cp "$(find build/export-loader-smoke-output -name Game.zip -print -quit)" "build/Aster-Validation-macOS-${{ runner.arch }}-${{ matrix.configuration }}-${{ github.sha }}.zip"
       - name: Upload macOS validation archive
         if: runner.os == 'macOS'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, MIT
         with:
-          path: build/Aster-Validation-macOS-${{ runner.arch }}-Debug-${{ github.sha }}.zip
+          path: build/Aster-Validation-macOS-${{ runner.arch }}-${{ matrix.configuration }}-${{ github.sha }}.zip
           archive: false
           if-no-files-found: error
           retention-days: 7
@@ -148,12 +150,12 @@ jobs:
           python3 Tests/AgentEditorSmoke.py ./build/graphics/AsterEditor ./build/graphics/agent-editor-test-output
       - name: macOS exported game presentation
         if: runner.os == 'macOS'
-        run: python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/export-gpu-smoke-output --config Debug
+        run: python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/export-gpu-smoke-output --config ${{ matrix.configuration }}
       - name: macOS BlockFall runtime and export
         if: runner.os == 'macOS'
         run: |
           ./build/graphics/AsterRuntime --smoke --silent-audio --scene Examples/BlockFall.aster.json
-          python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/BlockFall.asterproject Examples/BlockFall.asterexport build/export-blockfall-smoke-output --config Debug
+          python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/BlockFall.asterproject Examples/BlockFall.asterexport build/export-blockfall-smoke-output --config ${{ matrix.configuration }}
       - name: Linux validated presentation and resize
         if: runner.os == 'Linux'
         run: xvfb-run -a ./build/graphics/AsterRuntime --smoke --model Tests/Fixtures/Triangle.glb --require-validation
@@ -192,29 +194,29 @@ jobs:
         run: xvfb-run -a ./build/graphics/AsterRuntime --smoke --silent-audio --scene Examples/Input.aster.json --require-validation
       - name: Linux validated installed runtime
         if: runner.os == 'Linux'
-        run: xvfb-run -a python3 Tests/RuntimeInstallSmoke.py "$(command -v cmake)" build/graphics Examples/Input.aster.json build/runtime-install-test-output --config Debug --require-validation
+        run: xvfb-run -a python3 Tests/RuntimeInstallSmoke.py "$(command -v cmake)" build/graphics Examples/Input.aster.json build/runtime-install-test-output --config ${{ matrix.configuration }} --require-validation
       - name: Linux validated BlockFall runtime and export
         if: runner.os == 'Linux'
         run: |
           xvfb-run -a ./build/graphics/AsterRuntime --smoke --silent-audio --scene Examples/BlockFall.aster.json --require-validation
-          xvfb-run -a python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/BlockFall.asterproject Examples/BlockFall.asterexport build/export-blockfall-smoke-output --config Debug --require-validation
+          xvfb-run -a python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/BlockFall.asterproject Examples/BlockFall.asterexport build/export-blockfall-smoke-output --config ${{ matrix.configuration }} --require-validation
       - name: Linux validated exported game
         if: runner.os == 'Linux'
-        run: xvfb-run -a python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/export-game-smoke-output --config Debug --require-validation
+        run: xvfb-run -a python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/export-game-smoke-output --config ${{ matrix.configuration }} --require-validation
       - name: Linux clean runtime image
         if: runner.os == 'Linux'
         run: docker build --tag aster-runtime-check:local --file Tests/Deployment/Ubuntu24.Dockerfile Tests/Deployment
       - name: Linux exported game without build dependencies
         if: runner.os == 'Linux'
-        run: python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/clean-export-smoke-output --config Debug --require-validation --container-image aster-runtime-check:local
+        run: python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/clean-export-smoke-output --config ${{ matrix.configuration }} --require-validation --container-image aster-runtime-check:local
       - name: Prepare Linux validation archive
         if: runner.os == 'Linux'
-        run: cp "$(find build/clean-export-smoke-output -name Game.zip -print -quit)" "build/Aster-Validation-Linux-${{ runner.arch }}-Debug-${{ github.sha }}.zip"
+        run: cp "$(find build/clean-export-smoke-output -name Game.zip -print -quit)" "build/Aster-Validation-Linux-${{ runner.arch }}-${{ matrix.configuration }}-${{ github.sha }}.zip"
       - name: Upload Linux validation archive
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, MIT
         with:
-          path: build/Aster-Validation-Linux-${{ runner.arch }}-Debug-${{ github.sha }}.zip
+          path: build/Aster-Validation-Linux-${{ runner.arch }}-${{ matrix.configuration }}-${{ github.sha }}.zip
           archive: false
           if-no-files-found: error
           retention-days: 7

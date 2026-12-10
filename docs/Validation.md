@@ -1,5 +1,22 @@
 # Validation record
 
+## Configured Release graphics matrix — 2026-12-10
+
+The graphics workflow now selects Debug and Release for each of Windows, macOS
+and Ubuntu, carrying configuration through CMake, CTest, Windows multi-config
+executable paths, SDK installs, exported-game smoke and retained artifact names.
+Its six jobs retain a two-job concurrency bound and independent failures. The
+existing six headless jobs and two sanitizer jobs are unchanged. Windows hosted
+checks build/audit/package; real local Windows GPU validation is separate from
+Linux/MoltenVK hosted GPU checks. This is configured coverage, not an observed
+14-job pass. Workspace-local actionlint 1.7.12 passed with optional
+ShellCheck/Pyflakes disabled; git diff --check passed. Entire-diff review checked
+matrix enumeration, single/multi-config paths, configuration propagation,
+per-runner scratch isolation, unique artifact names, unchanged permissions and
+source-only dependency caches. The preceding engine source passed 95 tests in
+each local Debug/Release preset and all 73 headless checks; this workflow-only
+change does not claim additional local GPU/platform coverage.
+
 ## Configured LaunchServices startup check — 2026-12-10
 
 The macOS exported-game smoke now also invokes the exact extracted application

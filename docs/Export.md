@@ -137,8 +137,9 @@ Khronos validation. Local Windows GPU tests use the installed Vulkan driver.
 ## CI validation archives
 
 macOS and Linux graphics jobs upload the checked validation-game ZIP for seven
-days. Filenames identify the platform, architecture, Debug configuration and
-source commit. These are internal test builds, not signed production releases.
+days. The configured matrix covers Debug and Release; filenames identify the
+platform, architecture, selected configuration and source commit. The expanded
+Release graphics matrix awaits its first hosted result. These are internal test builds, not signed production releases.
 The macOS archive is retained after loader verification so manual graphics
 validation remains possible if the hosted runner cannot provide a suitable GPU.
 Linux uploads follow the clean-container smoke. Uploads use MIT-licensed

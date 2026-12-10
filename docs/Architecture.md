@@ -16,7 +16,12 @@ new commit starts in the same group. Branches and PR refs keep separate groups.
 Only the latest source needs a full matrix before acceptance; cancelled older
 runs remain recorded as cancelled, without inferring a test pass. Existing runs
 created before this policy are outside its group. This scheduling policy does
-not diagnose unrelated runner-side cancellations.
+not diagnose unrelated runner-side cancellations. Graphics CI now configures both
+Debug and Release for each target OS, alongside the existing headless matrix and
+two sanitizer jobs. Configuration-dependent SDK tools and artifact names follow
+the selected build. This expanded 14-job matrix is configured, with results pending;
+Windows hosted graphics jobs audit/build/package while local Windows GPU tests
+remain separate from Linux/macOS hosted presentation checks.
 
 ## Graphics bootstrap and scene math
 
