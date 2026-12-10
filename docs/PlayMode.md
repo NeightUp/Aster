@@ -45,6 +45,12 @@ ticks leave that revision stable so a pause request does not race the clock.
 Inspect tick counts or pause before requiring a stable simulation snapshot.
 
 Live agents use the same session through the commands in `docs/LiveAgent.md`.
+They can step one paused tick from an explicit input snapshot, including short
+press/release pairs, held buttons, cursor, scroll and focus. This requires the
+input service supplied to Start. The snapshot is copied for that tick and the
+service restored on success or fault; no desktop events are injected and no
+synthetic held state leaks into later physical input. Both document and play
+revision preconditions guard live requests.
 Behavioral tests cover scene isolation, fixed timing, input consumption, physics,
 offline audio, invalid state transitions, script faults and cleanup. A real
 editor integration test covers controls, stale single-step rejection and preserved

@@ -1,5 +1,6 @@
 #pragma once
 #include "Aster/Editor/ProjectDocument.h"
+#include "Aster/Input/InputState.h"
 #include <cstdint>
 #include <functional>
 #include <stdexcept>
@@ -19,6 +20,8 @@ namespace Aster
 		std::function<std::string(std::string_view)> ViewportCameraAction = {};
 		// Owner-thread GPU readback/encoding of the last completed viewport frame.
 		std::function<std::string(uint32_t)> CaptureViewport = {};
+		// One paused gameplay tick from owned input values, never desktop events.
+		std::function<std::string(const InputState&)> StepPlayInput = {};
 	};
 
 	// Main-thread command dispatcher. Transports must marshal requests onto the
@@ -34,6 +37,8 @@ namespace Aster
 		{
 			if (static_cast<bool>(m_Actions.IsPlaying) != static_cast<bool>(m_Actions.PlayAction))
 				throw std::invalid_argument("Play action and busy-state callbacks must be supplied together");
+			if (m_Actions.StepPlayInput && !m_Actions.PlayAction)
+				throw std::invalid_argument("Input steps require the play status adapter");
 		}
 		std::string Execute(std::string_view request);
 

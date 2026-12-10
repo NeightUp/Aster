@@ -111,6 +111,7 @@ Revisions are document identities, not authentication secrets or saved scene dat
 | `play.status` | None; no revision required | State, tick count, authoring revision and playRevision |
 | `play.get` | None; no revision required | Play status plus simulation scene, or null when stopped |
 | `play.start`, `play.pause`, `play.resume`, `play.step`, `play.stop` | `expectedPlayRevision` | Shared editor play controls |
+| `play.input_step` | `expectedPlayRevision`, `input` snapshot | Advance exactly one paused tick with explicit gameplay input |
 
 `project.open`, `project.create` and `editor.close` reject modified scenes unless `discardChanges`
 is explicitly true. Agent mutations return `busy` during a GUI gesture; reads can
@@ -130,6 +131,44 @@ stop play before opening/saving projects, changing selection through the agent,
 reloading assets or closing the editor. Play controls also reject active gestures.
 Simulation changes never enter authoring history. See `docs/PlayMode.md` for
 offline audio, input routing and lifecycle limitations.
+
+`play.input_step` is advertised only with its play-input adapter. It requires
+both current `expectedRevision` and `expectedPlayRevision`, rejects GUI gestures
+and exports, and returns `busy` unless play is paused. A successful tick changes
+the play revision, so replaying the old request is rejected. Script faults use
+the normal faulted session/revision behavior. The authoring document is untouched.
+
+The `input` object is a complete, independent snapshot for this tick. Omitted
+buttons are up, cursor/scroll default to zero, and focus defaults to true.
+Optional fields:
+
+| Field | Meaning and bounds |
+| --- | --- |
+| `heldKeys` | Unique supported key names, at most the number of supported keys; held without press edges |
+| `heldMouse` | Unique supported mouse names, at most eight; held without press edges |
+| `keys` | Up to 128 ordered `{ "name": "Right", "down": true }` key events |
+| `mouse` | Up to 32 ordered `{ "name": "Left", "down": true }` mouse events |
+| `cursor` | Two finite numbers within +/-1e9, using the scripting input coordinate convention |
+| `scroll` | Two finite offsets within +/-10000 |
+| `focused` | Boolean applied after events; false releases held buttons and clears press edges/scroll |
+
+Names match the case-sensitive `Aster.Input` API documented in Scripting.md.
+Unknown fields/names and malformed values are rejected before simulation runs.
+Held buttons are established first, then edges cleared, then events applied in
+array order. A press followed by release in one tick preserves both edges.
+For example, this input taps Space without leaving it held:
+
+```json
+{"keys":[{"name":"Space","down":true},{"name":"Space","down":false}]}
+```
+
+This sends values only to the paused gameplay tick. It does not inject desktop
+events, require viewport focus or retain a held key between requests. Repeat a
+name in `heldKeys` on subsequent ticks to keep it held without retriggering a
+press. The borrowed physical input service is restored even if gameplay faults;
+the supplied snapshot is neither retained nor consumed. Ordinary GUI stepping
+and running play continue to use physical input. Capture the viewport after
+stepping to inspect the resulting game image.
 
 Viewport camera selection is ephemeral view state, available only when the
 editor supplies its camera adapter. Mutations require expectedRevision and reject

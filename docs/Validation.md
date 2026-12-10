@@ -1,5 +1,32 @@
 # Validation record
 
+## Deterministic live-agent gameplay input — 2026-12-10
+
+Paused play can advance one tick from an explicit input snapshot through the
+shared PlaySession. A scoped restore preserves the borrowed physical input even
+on script faults; supplied values are copied, not retained or consumed. The
+endpoint validates bounded held/event lists, coordinates, scroll and focus
+before invoking gameplay, with document/play revision and gesture/export guards.
+
+Focused headless input-adapter and PlaySession tests passed, including short
+press/release pairs, held-only buttons, maximum event counts, malformed input,
+stale revisions, invalid play states, document preservation and fault restoration.
+The native BlockFall endpoint moved its active piece from x=4 to x=5 and then
+hard-dropped it for 36 points. Replaying either request was rejected. The captured
+game image showed the locked cells/new piece; 41 simulation entities were present,
+the authoring scene was unchanged and the editor closed cleanly.
+An initial shadowed local name failed warnings-as-errors and was corrected.
+A test initially expected CancelTransaction to preserve its revision; cancellation
+intentionally replaces scene identity. The empty gesture test now commits no
+changes and verifies the input command itself preserves revision/history.
+Windows Debug/Release configure/build and all 87 tests passed in each preset;
+the graphics-disabled build passed all 65 tests. Live editor checks verified
+input reaching Lua, exactly one tick, stale replay rejection and physical-input
+stepping afterward. Final review covered schema bounds, precondition ordering,
+snapshot/physical-input lifetime, fault restoration, callback capabilities and
+authoring preservation. C++ formatting, Python syntax and git diff --check passed.
+Hosted checks remain pending.
+
 ## Bounded live-agent viewport capture — 2026-12-10
 
 The editor thread reads the last tone-mapped viewport image through NVRHI staging,
@@ -48,7 +75,9 @@ The graphics-disabled Windows build passed all 62 tests. Five additional Release
 live-editor edit/export/close repetitions passed with LLDB attached. All 100
 ordinary Release transport repetitions and all 120 LLDB repetitions passed with
 the final implementation. This exercises 7040 waiting requests and 7040 idle
-shutdown rounds across those 220 runs. Hosted checks remain pending.
+shutdown rounds across those 220 runs. Ten hosted jobs passed for 3b87722,
+including all graphics jobs and both Linux sanitizers. Its macOS Release job was
+cancelled, so that run is not recorded as a full matrix pass.
 The earlier editor crash has the same signature but no captured caller stack;
 it must not be claimed independently diagnosed from that signature alone.
 
@@ -75,8 +104,8 @@ adapter change, Windows Debug/Release configure/build and all 83 tests passed in
 each preset, including live-editor integration and real GPU camera/gizmo checks.
 Final review covered camera ownership/validation, missing-camera fallback,
 revision/gesture/play behavior, listener/socket lifetime and fixed queue bounds.
-C++ formatting, Python syntax and git diff --check passed. Hosted checks remain
-pending.
+C++ formatting, Python syntax and git diff --check passed. Hosted outcomes are
+recorded in the listener-shutdown entry above.
 
 The exported BlockFall Release game also ran natively from a Unicode extraction
 directory, with only System32 on PATH and an unrelated working directory. Its

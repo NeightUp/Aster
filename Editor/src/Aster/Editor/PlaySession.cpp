@@ -150,6 +150,23 @@ namespace Aster
 			throw;
 		}
 	}
+	void PlaySession::Step(const InputState& input)
+	{
+		if (!m_Impl || !m_Impl->m_Paused || !m_Impl->m_Input)
+			throw std::logic_error("An input step requires paused play with an input service");
+		m_Impl->Check();
+		struct InputRestore
+		{
+			InputState& Target;
+			InputState Previous;
+			~InputRestore()
+			{
+				Target = Previous;
+			}
+		} restore{*m_Impl->m_Input, *m_Impl->m_Input};
+		*m_Impl->m_Input = input;
+		Step();
+	}
 	PlayState PlaySession::GetState() const
 	{
 		return !m_Impl			   ? PlayState::Stopped

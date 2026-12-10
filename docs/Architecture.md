@@ -109,6 +109,10 @@ GPU readback stays on the editor thread; owned image encoding also builds
 headlessly. The Python client validates and writes PNGs without another library
 or server-side filesystem writes. Capture leaves view and document state intact;
 it excludes GUI/gizmos and can return an older image while minimized.
+Paused play also accepts revision-checked, bounded input snapshots for one tick.
+The shared PlaySession temporarily supplies those values to Lua, restoring its
+borrowed input service even on faults; agent commands never synthesize desktop
+events. Scene/history ownership and physical running input remain unchanged.
 Runtime camera selection uses owned value snapshots and is refreshed after
 gameplay changes, so camera removal/replacement does not retain component
 references. With none available it keeps the last view until a camera returns.

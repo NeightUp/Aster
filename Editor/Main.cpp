@@ -273,7 +273,12 @@ int main(int argc, char** argv)
 									   {"active", sceneViewport.IsUsingSceneCamera() ? "scene" : "editor"}}
 					 .dump();
 			 },
-			 [&](uint32_t maxEdge) { return Aster::EncodeViewportImage(sceneViewport.Capture(maxEdge)); }},
+			 [&](uint32_t maxEdge) { return Aster::EncodeViewportImage(sceneViewport.Capture(maxEdge)); },
+			 [&](const Aster::InputState& input)
+			 {
+				 play.Step(input);
+				 return playAction("status");
+			 }},
 			exportJob.get());
 		std::unique_ptr<Aster::AgentServer> agentServer;
 		if (enableAgent)

@@ -5,6 +5,8 @@
 #include "Aster/Editor/ExportPlan.h"
 #include "Aster/Editor/ProjectAssets.h"
 #include <algorithm>
+#include <cmath>
+#include <set>
 
 namespace Aster
 {
@@ -32,6 +34,80 @@ namespace Aster
 					std::find(optional.begin(), optional.end(), key) == optional.end())
 					throw CommandError("invalid_params", "Unknown parameter: " + key);
 			}
+		}
+		InputState ParseInput(const Json& value)
+		{
+			if (!value.is_object())
+				throw CommandError("invalid_params", "Input must be an object");
+			Fields(value, {}, {"heldKeys", "heldMouse", "keys", "mouse", "cursor", "scroll", "focused"});
+			InputState input;
+			auto held = [&](const char* field, size_t limit, const auto& set)
+			{
+				if (!value.contains(field))
+					return;
+				const auto& names = value.at(field);
+				if (!names.is_array() || names.size() > limit)
+					throw CommandError("invalid_params", "Held input must be a bounded name array");
+				std::set<std::string> seen;
+				for (const auto& name : names)
+				{
+					if (!name.is_string() || name.get_ref<const std::string&>().size() > 32 ||
+						!seen.insert(name.get<std::string>()).second)
+						throw CommandError("invalid_params", "Held input names must be unique strings");
+					set(name.get_ref<const std::string&>(), true);
+				}
+			};
+			auto setKey = [&](std::string_view name, bool down) { input.SetKey(ParseKey(name), down); };
+			auto setMouse = [&](std::string_view name, bool down)
+			{ input.SetMouseButton(ParseMouseButton(name), down); };
+			held("heldKeys", static_cast<size_t>(Key::Count), setKey);
+			held("heldMouse", static_cast<size_t>(MouseButton::Count), setMouse);
+			input.EndTick(); // Held buttons introduce no press edges.
+			auto events = [&](const char* field, size_t limit, const auto& set)
+			{
+				if (!value.contains(field))
+					return;
+				const auto& entries = value.at(field);
+				if (!entries.is_array() || entries.size() > limit)
+					throw CommandError("invalid_params", "Input events must be a bounded array");
+				for (const auto& event : entries)
+				{
+					if (!event.is_object())
+						throw CommandError("invalid_params", "Input events must be objects");
+					Fields(event, {"name", "down"});
+					if (!event.at("name").is_string() || event.at("name").get_ref<const std::string&>().size() > 32 ||
+						!event.at("down").is_boolean())
+						throw CommandError("invalid_params", "Input events require a name and boolean down");
+					set(event.at("name").get_ref<const std::string&>(), event.at("down").get<bool>());
+				}
+			};
+			events("keys", 128, setKey);
+			events("mouse", 32, setMouse);
+			auto vector = [&](const char* field)
+			{
+				const auto& coordinates = value.at(field);
+				if (!coordinates.is_array() || coordinates.size() != 2 || !coordinates[0].is_number() ||
+					!coordinates[1].is_number())
+					throw CommandError("invalid_params", "Input coordinates must contain two numbers");
+				return glm::dvec2(coordinates[0].get<double>(), coordinates[1].get<double>());
+			};
+			if (value.contains("cursor"))
+				input.SetCursorPosition(vector("cursor"));
+			if (value.contains("scroll"))
+			{
+				const auto scroll = vector("scroll");
+				if (!std::isfinite(scroll.x) || !std::isfinite(scroll.y) || std::abs(scroll.x) > 10000 ||
+					std::abs(scroll.y) > 10000)
+					throw CommandError("invalid_params", "Scroll must be finite and within +/-10000");
+				input.AddScroll(scroll);
+			}
+			if (value.contains("focused"))
+			{
+				if (!value.at("focused").is_boolean())
+					throw CommandError("invalid_params", "Input focused must be boolean");
+				input.SetFocused(value.at("focused").get<bool>());
+			}
+			return input;
 		}
 	}
 
@@ -94,6 +170,8 @@ namespace Aster
 					methods.push_back("viewport.frame");
 				if (m_Actions.CaptureViewport)
 					methods.push_back("viewport.capture");
+				if (m_Actions.StepPlayInput)
+					methods.push_back("play.input_step");
 				if (m_Actions.ViewportCameraAction)
 				{
 					methods.push_back("viewport.status");
@@ -328,6 +406,23 @@ namespace Aster
 					throw CommandError("unavailable", "This editor action is unavailable");
 				action();
 				result = status();
+			}
+			else if (method == "play.input_step")
+			{
+				Fields(parameters, {"expectedRevision", "expectedPlayRevision", "input"});
+				ready(true);
+				if (!m_Actions.StepPlayInput)
+					throw CommandError("unavailable", "Gameplay input steps are unavailable");
+				if (!parameters["expectedPlayRevision"].is_string())
+					throw CommandError("invalid_params", "expectedPlayRevision must be a UUID string");
+				const auto current = Json::parse(m_Actions.PlayAction("status"));
+				if (UUID::Parse(parameters["expectedPlayRevision"].get<std::string>()) !=
+					UUID::Parse(current.at("playRevision").get<std::string>()))
+					throw CommandError("stale_play_revision", "Read play status before stepping input");
+				if (current.at("state") != "paused")
+					throw CommandError("busy", "Gameplay input steps require paused play");
+				const auto snapshot = ParseInput(parameters.at("input"));
+				result = Json::parse(m_Actions.StepPlayInput(snapshot));
 			}
 			else if (method == "play.status" || method == "play.get" || method == "play.start" ||
 					 method == "play.pause" || method == "play.resume" || method == "play.step" ||

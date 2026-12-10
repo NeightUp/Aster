@@ -46,7 +46,7 @@ def main():
                                    "name": "Agent smoke", "startScene": "Scene.json"}), encoding="utf-8")
     shutil.copyfile(Path(__file__).parent / "Fixtures" / "Triangle.glb", root / "Triangle.glb")
     shutil.copyfile(Path(__file__).parent / "Fixtures" / "Tone.wav", root / "Tone.wav")
-    (root / "Behavior.lua").write_text("return {OnUpdate = function(self) local x,y,z = self:GetPosition(); self:SetPosition(x+1,y,z); self:SetName('Playing') end}", encoding="utf-8")
+    (root / "Behavior.lua").write_text("return {OnUpdate = function(self) local x,y,z = self:GetPosition(); self:SetPosition(x+1,y,z); self:SetName(Aster.Input.WasKeyPressed('Space') and 'Input step' or 'Playing') end}", encoding="utf-8")
     (root / "Studio.hdr").write_bytes(b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n" + bytes([128, 64, 32, 131]))
     token = secrets.token_hex(32)
     environment = os.environ.copy()
@@ -280,6 +280,16 @@ def main():
         call("export.plan", {"recipe": export_recipe}, "busy")
         call("editor.close", {"expectedRevision": authored_revision}, "busy")
         paused = control("pause")
+        input_step = call("play.input_step", {"expectedRevision": authored_revision,
+                          "expectedPlayRevision": paused["playRevision"],
+                          "input": {"keys": [{"name": "Space", "down": True},
+                                              {"name": "Space", "down": False}]}})
+        if (input_step["ticks"] != paused["ticks"] + 1
+                or call("play.get")["scene"]["entities"][0]["components"]["Tag"]["name"] != "Input step"):
+            raise RuntimeError("Explicit input step did not reach gameplay Lua")
+        call("play.input_step", {"expectedRevision": authored_revision,
+             "expectedPlayRevision": paused["playRevision"], "input": {}}, "stale_play_revision")
+        paused = call("play.status")
         stepped = control("step")
         if stepped["state"] != "paused" or stepped["ticks"] != paused["ticks"] + 1:
             raise RuntimeError("Paused single step failed")

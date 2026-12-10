@@ -28,6 +28,10 @@ namespace Aster
 		void SetPaused(bool paused);
 		FixedStepResult Advance(double elapsed);
 		void Step(); // Exactly one tick, only while paused.
+		// One paused tick with an explicit input snapshot. Requires the input
+		// service supplied to Start. Restores that service even if gameplay faults;
+		// the caller's snapshot is copied and never retained or consumed.
+		void Step(const InputState& input);
 		PlayState GetState() const;
 		const Scene* GetScene() const; // Expires on Stop/destruction; requery handles by UUID.
 		uint64_t GetTickCount() const;
