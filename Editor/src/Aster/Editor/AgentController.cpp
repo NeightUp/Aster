@@ -3,6 +3,7 @@
 #include "Aster/Core/Path.h"
 #include "Aster/Editor/ExportJob.h"
 #include "Aster/Editor/ExportPlan.h"
+#include "Aster/Editor/ProjectAssets.h"
 #include <algorithm>
 
 namespace Aster
@@ -86,9 +87,9 @@ namespace Aster
 							   {"file", PathToUTF8(m_Project.GetProjectFile())},
 							   {"root", PathToUTF8(m_Project.GetRoot())},
 							   {"startScene", m_Project.GetScenePath()}};
-				Json methods =
-					Json::array({"editor.status", "scene.get", "scene.apply", "scene.undo", "scene.redo",
-								 "editor.select", "project.open", "project.create", "project.save", "export.plan"});
+				Json methods = Json::array({"editor.status", "scene.get", "scene.apply", "scene.undo", "scene.redo",
+											"editor.select", "project.open", "project.create", "project.save",
+											"export.plan", "assets.list"});
 				if (m_Actions.FrameViewport)
 					methods.push_back("viewport.frame");
 				if (m_Actions.ReloadAssets)
@@ -129,6 +130,18 @@ namespace Aster
 			{
 				Fields(parameters, {});
 				result = status();
+			}
+			else if (method == "assets.list")
+			{
+				Fields(parameters, {}, {"directory"});
+				const auto listing = ListProjectAssets(m_Project, parameters.value("directory", std::string{}));
+				auto entries = Json::array();
+				for (const auto& entry : listing.Entries)
+					entries.push_back({{"path", entry.Path}, {"directory", entry.Directory}, {"bytes", entry.Bytes}});
+				result = {{"directory", listing.Directory},
+						  {"entries", std::move(entries)},
+						  {"skipped", listing.Skipped},
+						  {"revision", document.GetRevision().ToString()}};
 			}
 			else if (method == "scene.get")
 			{

@@ -4,6 +4,7 @@
 #include "Aster/Core/Path.h"
 #include "Aster/Editor/AgentController.h"
 #include "Aster/Editor/AgentServer.h"
+#include "Aster/Editor/AssetBrowser.h"
 #include "Aster/Editor/EditorLayout.h"
 #include "Aster/Editor/EditorWorkspace.h"
 #include "Aster/Editor/ExportJob.h"
@@ -295,6 +296,7 @@ int main(int argc, char** argv)
 		std::string audioDraftEntity, audioDraftSource;
 		std::string status = "Ready";
 		bool resetWorkspace = false;
+		Aster::AssetBrowser assetBrowser;
 		std::string cameraDraftEntity, cameraDraftSource;
 		Aster::CameraComponent cameraDraft;
 		unsigned frame = 0;
@@ -557,6 +559,8 @@ int main(int argc, char** argv)
 			if (ImGui::Button("Reset workspace"))
 				resetWorkspace = true;
 			ImGui::EndDisabled();
+			ImGui::SameLine();
+			assetBrowser.Draw(project);
 			ImGui::End();
 			auto snapshot = nlohmann::json::parse(play.GetScene() ? Aster::SceneSerializer::Serialize(*play.GetScene())
 																  : document.Save());

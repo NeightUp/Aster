@@ -62,10 +62,17 @@ int main(int argc, char** argv)
 			{"format", "aster.export"}, {"version", 1}, {"assets", Json::array()}, {"scenes", Json::array()}};
 		Check(call("export.plan", {{"recipe", exportRecipe}})["error"]["code"] == "operation_failed");
 		Check(call("scene.get")["result"]["scene"]["entities"].empty());
+		Check(call("assets.list")["error"]["code"] == "operation_failed");
 		const auto initialRevision = revision();
 		Check(call("project.open", {{"expectedRevision", initialRevision},
 									{"path", (root / "Game.asterproject").string()}})["ok"] == true);
 		const auto loadedRevision = revision();
+		const auto assets = call("assets.list");
+		Check(assets["ok"] == true && assets["result"]["directory"] == "" && assets["result"]["entries"].size() == 2 &&
+			  assets["result"]["skipped"] == 0 && assets["result"]["revision"] == loadedRevision);
+		Check(call("assets.list", {{"directory", ".."}})["error"]["code"] == "invalid_params");
+		Check(call("assets.list", {{"directory", 1}})["error"]["code"] == "invalid_params");
+		Check(call("assets.list", {{"unexpected", true}})["error"]["code"] == "invalid_params");
 		Check(call("editor.status")["result"]["project"]["startScene"] == "Scene.json");
 		Check(project.GetProjectFile() == std::filesystem::canonical(root / "Game.asterproject"));
 		Check(loadedRevision != initialRevision);

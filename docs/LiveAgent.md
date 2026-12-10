@@ -72,6 +72,7 @@ Revisions are document identities, not authentication secrets or saved scene dat
 | Method | Parameters beyond expectedRevision | Result / behavior |
 | --- | --- | --- |
 | `editor.status` | None; no revision required | Current editor/document status |
+| `assets.list` | Optional `directory` string; no revision required | Project-relative directory, sorted entries (`path`, `directory`, `bytes`), `skipped` count and current revision |
 | `scene.get` | None; no revision required | Scene, revision and busy flag |
 | `scene.apply` | `commands` | Apply a version-1 `aster.commands` object atomically; return changed/revision |
 | `scene.undo`, `scene.redo` | None | Shared GUI history; return changed/revision |

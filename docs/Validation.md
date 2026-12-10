@@ -1,6 +1,45 @@
 # Validation record
 
+## Shared GUI and live-agent project asset browsing — 2026-12-09
+
+ProjectAssets provides a read-only, owner-thread directory snapshot for the
+dockable Assets window and assets.list agent command. It lists folders first,
+then files, with portable UTF-8 project-relative paths and byte sizes. Navigation
+rejects traversal and symlink directories. Listings skip/report symlinks, special
+files and nonportable names. Directory entry/path-byte limits reject the whole
+listing instead of returning partial results. Normal asset resolution remains
+required when files are subsequently used; concurrent filesystem changes are
+not locked out. The UI supports navigation, explicit refresh and copying paths.
+
+CPU tests cover native Unicode paths, file sizes/order, empty directories,
+traversal/missing paths/file-as-directory errors, the 1024/1025 entry boundary,
+unchanged scene/revision/history, plus Unix symlink and invalid-name cases.
+Agent checks cover parameter errors, metadata and unchanged document;
+the real editor HTTP smoke verifies all six fixture files before scene editing.
+Windows Debug and Release configure/build and all 78 tests passed. Desktop
+inspection opened EngineValidation, navigated into Scripts, selected the Lua
+validation script, verified its byte-size tooltip and relative path, copied that
+path and pasted it into a draft field and the existing script inspector field.
+Up returned to the project root and cleared selection. The project closed
+without a modified-scene prompt. Review replaced filename-derived ImGui IDs with
+bounded row IDs so names containing ### cannot override widget identity; the
+final suite results are recorded below. No new runtime dependency or
+engine component was introduced. Cross-platform results for this increment
+remain pending.
+
+All 60 tests passed in the Windows headless build. Final Windows Debug and
+Release configure/build and all 78 tests passed in each preset after review.
+Full diff review, repository formatting and git diff --check passed. Review
+covered path confinement, bounded listings, owner-thread access, error cleanup,
+filename/widget identity, shared agent semantics and runtime/editor separation.
+
 ## Headless layout validation boundary — 2026-12-09
+
+After restarting the repaired editor, all three docked tabs were visible.
+The user physically undocked/redocked Hierarchy and Inspector, moved Inspector
+into the center group with Viewport, then returned it to its original group.
+Both panels remained visible and usable throughout. This closes the requested
+physical docking regression check.
 
 Layout persistence/workspace code now lives in AsterEditorPreferences, linked
 by the UI and CPU-only layout tests. Headless test builds compile pinned ImGui
@@ -9,7 +48,7 @@ graph contains none of those dependencies. A fresh Windows headless configure,
 target build and Editor.Layout check passed. Boundary regressions accept 256
 dock nodes and 32 levels, and reject 257 nodes and 33 levels while preserving
 the rejected file. The Linux sanitizer preset now includes the adapter and
-instrumented ImGui core; its actual result remains pending hosted CI.
+instrumented ImGui core; the sanitizer job for f5516a0 passed hosted CI.
 
 All 59 tests passed in the fresh Windows headless build. Windows Debug and
 Release configure/build and all 77 tests passed in each graphics preset after
@@ -49,7 +88,8 @@ passed. Full diff review covers persistence publication, context lifetime, pinne
 format validation, docking migration/reset, test isolation and runtime boundaries.
 At 5003fd6, layout checks ran in graphics builds without creating a window or GPU;
 the subsequent target split above adds them to headless sanitizer builds.
-Cross-platform CI for this change remains pending.
+All ten CI jobs for f5516a0 subsequently passed, including Linux sanitizers,
+Windows/macOS/Linux graphics, native packaging and clean Linux runtime startup.
 
 ## Background GUI and live-agent game export — 2026-12-09
 

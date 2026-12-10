@@ -87,6 +87,12 @@ def main():
         if Path(status["project"]["root"]).resolve() != root or "editor.close" not in status["methods"]:
             raise RuntimeError("Incomplete editor project/capability status")
         initial_revision = original["revision"]
+        assets = call("assets.list")
+        if (assets["revision"] != initial_revision or assets["skipped"] != 0 or
+                {entry["path"] for entry in assets["entries"]} !=
+                {"Game.asterproject", "Scene.json", "Triangle.glb", "Studio.hdr", "Tone.wav", "Behavior.lua"} or
+                call("scene.get") != original):
+            raise RuntimeError("Asset browsing changed the document or omitted project files")
         export_recipe = {"format": "aster.export", "version": 1, "scenes": [],
                          "assets": ["Triangle.glb", "Studio.hdr", "Tone.wav", "Behavior.lua"]}
         export_preview = call("export.plan", {"recipe": export_recipe})

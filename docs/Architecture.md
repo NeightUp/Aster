@@ -179,6 +179,13 @@ The separate AsterEditorPreferences target uses ImGui core without GLFW/Vulkan
 in headless builds, allowing the same layout checks in the sanitizer preset.
 It is not linked into Aster or the shipping runtime.
 Broader authoring polish remains; this is not the finished editor.
+The dockable Assets window and read-only assets.list command share the owner-thread
+ProjectAssets directory listing API. It returns portable UTF-8 paths and byte
+sizes, directories first, without touching scene/history or reading asset contents.
+Navigation stays within the open project and rejects symlinks. Listings bound
+directory entries/path bytes, report skipped unsupported names/file types, and
+reject incomplete reads. The UI refreshes explicitly and copies selected paths
+for inspector fields. These are filesystem snapshots, not asset imports or locks.
 `AsterEditor --smoke` exercises rendering, document history and window resize.
 Its pinned OFL-licensed Noto Sans CJK font remains editor data in adjacent
 EditorResources, excluded from runtime installs. The editor owns the font bytes
