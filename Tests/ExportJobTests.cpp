@@ -2,10 +2,13 @@
 #include "Aster/Core/Path.h"
 #include "Aster/Editor/AgentController.h"
 #include "Aster/Editor/ExportJob.h"
+#include <algorithm>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <nlohmann/json.hpp>
 #include <source_location>
+#include <vector>
 
 namespace
 {
@@ -85,7 +88,9 @@ int main(int argc, char** argv)
 					std::this_thread::sleep_for(std::chrono::milliseconds(5));
 			}
 			Check(arguments[arguments.size() - 2] == "--output");
-			Write(Aster::PathFromUTF8(arguments.back()), "opaque package fixture; real packager tested separately");
+			Write(Aster::PathFromUTF8(arguments.back()),
+				  mode == "options" ? nlohmann::json(arguments).dump()
+									: "opaque package fixture; real packager tested separately");
 			return 0;
 		}
 		Check(arguments.size() == 2);
@@ -97,7 +102,7 @@ int main(int argc, char** argv)
 		const auto snapshot = project.GetDocument().Save();
 		const auto revision = project.GetDocument().GetRevision();
 		const auto executable = std::filesystem::absolute(Aster::PathFromUTF8(arguments[0]));
-		for (const char* name : {"success", "fail", "wait", "race"})
+		for (const char* name : {"success", "fail", "wait", "race", "options"})
 			Write(root / name, "exporter fixture");
 		Aster::ExportTools tools{executable, executable, root / "success", executable, root, "Debug"};
 		std::filesystem::create_directory(root / "Resources");
@@ -156,6 +161,66 @@ int main(int argc, char** argv)
 		const auto relative = Wait(job);
 		Check(relative.State == Aster::ExportJobState::Succeeded &&
 			  relative.Output == project.GetRoot() / "Relative.zip" && relative.ID != completed.ID);
+		for (const std::string invalid : {"", "single", "com..Game", "com.example/game", "com.example. Bad"})
+			Reject([&] { job.Start(project, "Game.asterexport", root / "Invalid.zip", {invalid, {}}); });
+		for (const std::string invalid : {"", "0.0.0", "1", "1.2", "1.2.3.4", "10000.0.0", "1.100.0", "1.01.0"})
+			Reject([&] { job.Start(project, "Game.asterexport", root / "Invalid.zip", {{}, invalid}); });
+		Reject([&] { job.Start(project, "Game.asterexport", root / "Invalid.zip", {std::string(256, 'a'), {}}); });
+		Reject([&] { job.Start(project, "Game.asterexport", root / "Invalid.zip", {"com.\xE4\xB8\xAD", {}}); });
+		Reject([&] { job.Start(project, "Game.asterexport", root / "Invalid.zip", {std::string("com.A\0B", 7), {}}); });
+		Check(job.GetStatus().ID == relative.ID && !std::filesystem::exists(root / "Invalid.zip"));
+		for (const auto& invalid :
+			 {nlohmann::json(nullptr), nlohmann::json(true), nlohmann::json(1), nlohmann::json("")})
+			for (const char* field : {"bundleIdentifier", "bundleVersion"})
+				Check(call(controller, "export.start",
+						   {{"expectedRevision", revision.ToString()},
+							{"recipePath", "Game.asterexport"},
+							{"outputPath", "Invalid.zip"},
+							{field, invalid}})["error"]["code"] == "invalid_params");
+		Check(job.GetStatus().ID == relative.ID);
+		tools.Exporter = root / "options";
+		Aster::ExportJob configuredJob(tools);
+		Aster::ExportOptions options{"com.example.Owned", "9999.99.99"};
+		configuredJob.Start(project, "Game.asterexport", root / "Options.zip", options);
+		options.BundleIdentifier = "changed.after.start";
+		options.BundleVersion = "2.0.0";
+		Check(Wait(configuredJob).State == Aster::ExportJobState::Succeeded);
+		auto readArguments = [&](const std::filesystem::path& path)
+		{
+			std::ifstream input(path, std::ios::binary);
+			return nlohmann::json::parse(input).get<std::vector<std::string>>();
+		};
+		auto optionValue = [](const std::vector<std::string>& arguments, std::string_view flag)
+		{
+			const auto found = std::find(arguments.begin(), arguments.end(), flag);
+			Check(found != arguments.end() && std::next(found) != arguments.end());
+			return *std::next(found);
+		};
+		const auto owned = readArguments(root / "Options.zip");
+		Check(optionValue(owned, "--bundle-id") == "com.example.Owned" &&
+			  optionValue(owned, "--bundle-version") == "9999.99.99");
+		configuredJob.Start(project, "Game.asterexport", root / "IdentifierOnly.zip",
+							{"a." + std::string(253, 'b'), {}});
+		Check(Wait(configuredJob).State == Aster::ExportJobState::Succeeded);
+		const auto identifierOnly = readArguments(root / "IdentifierOnly.zip");
+		Check(optionValue(identifierOnly, "--bundle-id").size() == 255 &&
+			  std::find(identifierOnly.begin(), identifierOnly.end(), "--bundle-version") == identifierOnly.end());
+		configuredJob.Start(project, "Game.asterexport", root / "VersionOnly.zip", {{}, "1.0.0"});
+		Check(Wait(configuredJob).State == Aster::ExportJobState::Succeeded);
+		const auto versionOnly = readArguments(root / "VersionOnly.zip");
+		Check(optionValue(versionOnly, "--bundle-version") == "1.0.0" &&
+			  std::find(versionOnly.begin(), versionOnly.end(), "--bundle-id") == versionOnly.end());
+		Aster::AgentController configuredController(project, selection, {}, &configuredJob);
+		Check(call(configuredController, "export.start",
+				   {{"expectedRevision", revision.ToString()},
+					{"recipePath", "Game.asterexport"},
+					{"outputPath", "AgentOptions.zip"},
+					{"bundleIdentifier", "com.example.Agent"},
+					{"bundleVersion", "42.7.9"}})["ok"] == true);
+		Check(Wait(configuredJob).State == Aster::ExportJobState::Succeeded);
+		const auto agentArguments = readArguments(project.GetRoot() / "AgentOptions.zip");
+		Check(optionValue(agentArguments, "--bundle-id") == "com.example.Agent" &&
+			  optionValue(agentArguments, "--bundle-version") == "42.7.9");
 		tools.Exporter = root / "fail";
 		Aster::ExportJob failing(tools);
 		failing.Start(project, "Game.asterexport", root / "Failed.zip");

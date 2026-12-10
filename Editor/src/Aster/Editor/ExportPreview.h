@@ -16,6 +16,10 @@ namespace Aster
 	private:
 		std::array<char, 4097> m_Recipe{};
 		std::array<char, 4097> m_Output{};
+#ifdef __APPLE__
+		std::array<char, 256> m_BundleIdentifier{};
+		std::array<char, 11> m_BundleVersion{};
+#endif
 		std::filesystem::path m_Project;
 		std::string m_Revision, m_Error;
 		std::optional<ExportPlan> m_Plan;

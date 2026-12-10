@@ -5,6 +5,7 @@
 #include "Aster/Editor/ToolProcess.h"
 #include <fstream>
 #include <memory>
+#include <regex>
 #include <system_error>
 #ifdef _WIN32
 #define NOMINMAX
@@ -109,10 +110,22 @@ namespace Aster
 		return true;
 	}
 	void ExportJob::Start(const ProjectDocument& project, const std::filesystem::path& recipe,
-						  const std::filesystem::path& output)
+						  const std::filesystem::path& output, const ExportOptions& options)
 	{
 		if (GetStatus().State == ExportJobState::Running)
 			throw std::logic_error("An export is already running");
+		if (options.BundleIdentifier)
+		{
+			static const std::regex pattern("[A-Za-z][A-Za-z0-9-]*(\\.[A-Za-z0-9][A-Za-z0-9-]*)+");
+			if (options.BundleIdentifier->size() > 255 || !std::regex_match(*options.BundleIdentifier, pattern))
+				throw std::invalid_argument("Bundle identifier must use reverse-DNS ASCII letters, digits and hyphens");
+		}
+		if (options.BundleVersion)
+		{
+			static const std::regex pattern("[1-9][0-9]{0,3}\\.(0|[1-9][0-9]?)\\.(0|[1-9][0-9]?)");
+			if (options.BundleVersion->size() > 10 || !std::regex_match(*options.BundleVersion, pattern))
+				throw std::invalid_argument("Bundle version must have three numeric components: 1-9999.0-99.0-99");
+		}
 		(void)BuildExportPlanFromFile(project, recipe);
 		for (const auto& path : {m_Tools.Python, m_Tools.CMake, m_Tools.Exporter, m_Tools.SceneTool})
 			if (!path.is_absolute() || PathToUTF8(path).find('\0') != std::string::npos ||
@@ -144,7 +157,7 @@ namespace Aster
 		try
 		{
 			m_Worker = std::jthread(
-				[this, tools, projectFile, recipeFile, destination, root, id](std::stop_token stop)
+				[this, tools, projectFile, recipeFile, destination, root, id, options](std::stop_token stop)
 				{
 					ExportJobStatus result{ExportJobState::Failed, id, {}, destination};
 					std::unique_ptr<WorkDirectory> work;
@@ -168,10 +181,22 @@ namespace Aster
 							std::lock_guard lock(m_Mutex);
 							m_Status.Message = "Validating and packaging saved game files";
 						}
-						run(tools.Python,
-							{PathToUTF8(tools.Exporter), "create", "--scene-tool", PathToUTF8(tools.SceneTool),
-							 "--runtime-install", PathToUTF8(root / "sdk"), "--project", PathToUTF8(projectFile),
-							 "--recipe", PathToUTF8(recipeFile), "--output", PathToUTF8(root / "Game.zip")});
+						std::vector<std::string> arguments = {PathToUTF8(tools.Exporter),
+															  "create",
+															  "--scene-tool",
+															  PathToUTF8(tools.SceneTool),
+															  "--runtime-install",
+															  PathToUTF8(root / "sdk"),
+															  "--project",
+															  PathToUTF8(projectFile),
+															  "--recipe",
+															  PathToUTF8(recipeFile)};
+						if (options.BundleIdentifier)
+							arguments.insert(arguments.end(), {"--bundle-id", *options.BundleIdentifier});
+						if (options.BundleVersion)
+							arguments.insert(arguments.end(), {"--bundle-version", *options.BundleVersion});
+						arguments.insert(arguments.end(), {"--output", PathToUTF8(root / "Game.zip")});
+						run(tools.Python, arguments);
 						if (stop.stop_requested())
 							throw std::runtime_error("Export cancelled");
 #ifdef _WIN32

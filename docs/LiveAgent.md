@@ -102,7 +102,7 @@ Revisions are document identities, not authentication secrets or saved scene dat
 | `prefab.instantiate` | `asset`: project-relative prefab path; optional three-number `offset` | Append fresh UUIDs in one undoable edit; select/return created entities |
 | `export.plan` | `recipe`: version-1 `aster.export` object; no revision required | Read-only validated file/scene lists, content byte count and current revision |
 | `export.status` | None; no revision required | Job ID, state, output, message and authoring revision |
-| `export.start` | `recipePath`, `outputPath` | Start packaging a saved project; relative paths start at the project root |
+| `export.start` | `recipePath`, `outputPath`; optional string `bundleIdentifier`, `bundleVersion` | Start packaging a saved project; relative paths start at the project root; bundle fields configure supported macOS SDKs |
 | `export.cancel` | `expectedJobID` | Request cancellation of that job; terminal jobs are unchanged |
 | `viewport.frame` | None | Refresh assets and frame scene bounds |
 | `viewport.status` | None; no revision required | Requested `mode`, `active` camera (`editor`/`scene`) and document revision |

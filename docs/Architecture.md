@@ -453,7 +453,8 @@ macOS Vulkan provider requires the confined Frameworks library rather than
 falling back to a system provider for a broken application. Flat SDK/package
 startup is preserved. New macOS SDKs advertise appBundleVersion 1 and export
 version-2 ZIPs with MacOS/Resources/Frameworks roles and a canonical unsigned
-Info.plist. Identifiers/versions are configurable through the exporter CLI;
+Info.plist. Identifiers/versions are configurable through the exporter CLI,
+macOS export dialog and revision-checked live export.start;
 old SDKs retain flat version-1 exports. Verification checks layout, bounded plist
 metadata and SDK-bound executable/library hashes. Portable opaque archive tests
 are separate from the configured actual macOS exported loader/game checks;

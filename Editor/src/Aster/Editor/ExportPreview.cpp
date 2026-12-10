@@ -17,6 +17,10 @@ namespace Aster
 			m_Project = project.GetProjectFile();
 			m_Recipe.fill(0);
 			m_Output.fill(0);
+#ifdef __APPLE__
+			m_BundleIdentifier.fill(0);
+			m_BundleVersion.fill(0);
+#endif
 			auto recipe = m_Project.filename();
 			recipe.replace_extension(".asterexport");
 			const auto text = PathToUTF8(recipe);
@@ -75,13 +79,29 @@ namespace Aster
 			ImGui::SetNextItemWidth(480);
 			if (ImGui::InputText("Output ZIP", m_Output.data(), m_Output.size()))
 				m_Error.clear();
+#ifdef __APPLE__
+			ImGui::TextUnformatted("Application metadata (optional; blank uses defaults)");
+			ImGui::SetNextItemWidth(480);
+			if (ImGui::InputText("Bundle identifier", m_BundleIdentifier.data(), m_BundleIdentifier.size()))
+				m_Error.clear();
+			ImGui::SetNextItemWidth(160);
+			if (ImGui::InputText("Bundle version", m_BundleVersion.data(), m_BundleVersion.size()))
+				m_Error.clear();
+#endif
 			ImGui::BeginDisabled(!job || !m_Output[0] || project.IsModified());
 			if (ImGui::Button("Export ZIP"))
 			{
 				m_Error.clear();
 				try
 				{
-					job->Start(project, PathFromUTF8(m_Recipe.data()), PathFromUTF8(m_Output.data()));
+					ExportOptions options;
+#ifdef __APPLE__
+					if (m_BundleIdentifier[0])
+						options.BundleIdentifier = m_BundleIdentifier.data();
+					if (m_BundleVersion[0])
+						options.BundleVersion = m_BundleVersion.data();
+#endif
+					job->Start(project, PathFromUTF8(m_Recipe.data()), PathFromUTF8(m_Output.data()), options);
 				}
 				catch (const std::exception& error)
 				{

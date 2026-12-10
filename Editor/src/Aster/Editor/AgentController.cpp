@@ -317,7 +317,8 @@ namespace Aster
 					Fields(parameters, {});
 				else if (method == "export.start")
 				{
-					Fields(parameters, {"expectedRevision", "recipePath", "outputPath"});
+					Fields(parameters, {"expectedRevision", "recipePath", "outputPath"},
+						   {"bundleIdentifier", "bundleVersion"});
 					ready();
 				}
 				else
@@ -338,7 +339,12 @@ namespace Aster
 							throw CommandError("invalid_params", "Invalid export path");
 						return PathFromUTF8(text);
 					};
-					m_ExportJob->Start(m_Project, path("recipePath"), path("outputPath"));
+					ExportOptions options;
+					if (parameters.contains("bundleIdentifier"))
+						options.BundleIdentifier = parameters["bundleIdentifier"].get<std::string>();
+					if (parameters.contains("bundleVersion"))
+						options.BundleVersion = parameters["bundleVersion"].get<std::string>();
+					m_ExportJob->Start(m_Project, path("recipePath"), path("outputPath"), options);
 				}
 				else if (method == "export.cancel")
 				{

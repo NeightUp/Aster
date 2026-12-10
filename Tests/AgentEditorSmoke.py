@@ -6,6 +6,7 @@ import json
 import math
 import os
 from pathlib import Path
+import plistlib
 import queue
 import re
 import secrets
@@ -15,6 +16,7 @@ import sys
 import threading
 import time
 import uuid
+import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from EditorAgent import request_command
@@ -389,8 +391,13 @@ def main():
         export_revision = revision()
         export_scene = call("scene.get")["scene"]
         exported = root / "Live-editor-\u4e2d\u6587.zip"
+        for field, value in (("bundleIdentifier", "bad/identifier"), ("bundleVersion", "0.0.0"),
+                             ("bundleIdentifier", True), ("bundleVersion", None)):
+            call("export.start", {"expectedRevision": export_revision, "recipePath": "Game.asterexport",
+                                  "outputPath": str(exported), field: value}, "invalid_params")
+        export_options = {"bundleIdentifier": "com.example.AsterAgent", "bundleVersion": "42.7.9"} if sys.platform == "darwin" else {}
         job = call("export.start", {"expectedRevision": export_revision,
-                   "recipePath": "Game.asterexport", "outputPath": str(exported)})
+                   "recipePath": "Game.asterexport", "outputPath": str(exported), **export_options})
         export_deadline = time.monotonic() + 40
         while job["state"] == "running":
             if time.monotonic() > export_deadline:
@@ -401,6 +408,11 @@ def main():
         if job["state"] != "succeeded" or not exported.is_file():
             raise RuntimeError(f"Live export failed: {job}")
         verify_package(exported)
+        if sys.platform == "darwin":
+            with zipfile.ZipFile(exported) as archive:
+                plist = plistlib.loads(archive.read("AsterGame.app/Contents/Info.plist"))
+                if plist["CFBundleIdentifier"] != export_options["bundleIdentifier"] or plist["CFBundleVersion"] != export_options["bundleVersion"]:
+                    raise RuntimeError("Live export lost custom bundle metadata")
         if (call("scene.get")["scene"] != export_scene or revision() != export_revision or
                 list(root.glob(".aster-editor-export-*")) or (root / "Forbidden-install-redirect").exists()):
             raise RuntimeError("Export changed authoring state or left temporary files")

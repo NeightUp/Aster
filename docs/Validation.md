@@ -1,5 +1,29 @@
 # Validation record
 
+## Editor and agent bundle export options — 2026-12-10
+
+The shared export job accepts optional owned bundle identifier/version values,
+validates bounded ASCII syntax before starting a worker and passes explicit argv
+to the packager. Omitted values keep existing defaults. The macOS export dialog
+provides session fields, reset on project changes, without altering project or
+recipe files. Revision-checked live export.start exposes the same options and
+retains existing play/gesture/export guards. SDK capability is checked by the
+packager; valid syntax does not imply a compatible target SDK.
+
+Behavior checks cover invalid syntax/types/bounds, unchanged job identity/output
+on rejection, exact argv forwarding, caller option changes after Start, agent
+forwarding and unchanged document/history. The real editor smoke rejects invalid
+options and, on macOS, exports/verifies explicit plist identity/version values.
+Windows Debug/Release configure/build and all 95 tests passed in each preset;
+the graphics-disabled build passed all 73 tests. Expanded identifier-only,
+version-only and maximum-identifier checks were recompiled/rechecked in all three
+builds. The live editor test passed with invalid-option rejection. Entire-diff
+review covered schema/revision ordering, bounded matching, optional-value reset,
+worker copies, explicit argv, project/history isolation and disabled GUI inputs.
+C++ formatting, Python syntax and git diff --check passed. This Windows host
+cannot establish the macOS-only input fields; hosted custom-option checks await
+the next source push.
+
 ## macOS application ZIP assembly — 2026-12-10
 
 New Darwin SDK metadata advertises application layout version 1 and its configured
@@ -22,8 +46,14 @@ graphics-disabled build passed all 73 tests. The expanded application test was
 rechecked in each build after adding external-asset coverage. Review covered
 layout version compatibility, metadata/canonical plist bounds and types, SDK hash
 binding, staging confinement, no-overwrite publication and editor default export
-integration. Python syntax, C++ formatting and git diff --check passed. Native
-macOS application execution awaits hosted checks for this increment. Existing real export checks now
+integration. Python syntax, C++ formatting and git diff --check passed.
+The macOS graphics job for 142dbea passed: bundled loader verification, actual
+exported validation-game/BlockFall presentation, readback and live editor checks
+all succeeded. Windows graphics, Windows Debug/Release, macOS Debug and the thread
+sanitizer also passed at this observation; the remaining jobs are still running.
+This is not yet a full matrix pass, and direct executable launches do not establish
+LaunchServices, quarantine or publisher signing behavior. Existing real export
+checks now
 require version 2 on macOS and launch the archive's actual executable directly
 from a Unicode extraction path and unrelated CWD.
 

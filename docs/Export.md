@@ -226,8 +226,14 @@ present. The default identifier is org.example.aster.game- followed by a stable
 identity/version through create --bundle-id com.example.MyGame --bundle-version
 1.2.3. Identifiers require dot-separated ASCII letters/digits/hyphens with an
 initial letter; versions use three numeric components (1-9999, 0-99, 0-99).
-Bundle options are rejected for SDKs without this capability. The editor uses
-the defaults. These options do not sign or notarize the game.
+Bundle options are rejected for SDKs without this capability. The macOS editor
+export dialog offers optional Bundle identifier and Bundle version fields;
+blank uses defaults. These session inputs reset when the project changes and do
+not modify project/recipe files. Live export.start accepts bundleIdentifier and
+bundleVersion strings independently. Syntax is checked on the editor thread
+before a job starts; copied options reach the packaging worker without borrowing
+scene/UI data. Unsupported SDK capability is reported by the packager. These
+options do not sign or notarize the game.
 
 The manifest records file byte counts, SHA-256 hashes and executable permissions. Publication is atomic
 without replacing an existing destination: Windows rename or same-filesystem

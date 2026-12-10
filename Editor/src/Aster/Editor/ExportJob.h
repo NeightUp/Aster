@@ -1,6 +1,7 @@
 #pragma once
 #include "Aster/Editor/ProjectDocument.h"
 #include <mutex>
+#include <optional>
 #include <thread>
 
 namespace Aster
@@ -26,6 +27,12 @@ namespace Aster
 		std::string ID, Message;
 		std::filesystem::path Output;
 	};
+	struct ExportOptions
+	{
+		// Omitted values retain SDK/exporter defaults. Values are copied before
+		// starting the worker; they never modify the project or export recipe.
+		std::optional<std::string> BundleIdentifier, BundleVersion;
+	};
 	// Start/Cancel belong to the editor thread. GetStatus is thread-safe. The worker
 	// receives only owned paths/configuration, never a scene/document or UI pointer.
 	// Destruction requests cancellation and joins before releasing shared state.
@@ -36,7 +43,7 @@ namespace Aster
 		{
 		}
 		void Start(const ProjectDocument& project, const std::filesystem::path& recipe,
-				   const std::filesystem::path& output);
+				   const std::filesystem::path& output, const ExportOptions& options = {});
 		bool Cancel(std::string_view expectedID);
 		ExportJobStatus GetStatus() const;
 		ExportJob(const ExportJob&) = delete;
