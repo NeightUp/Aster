@@ -126,16 +126,20 @@ if(ASTER_BUILD_GRAPHICS OR BUILD_TESTING)
         target_compile_definitions(httplib PUBLIC _WIN32_WINNT=0x0A00 WINVER=0x0A00)
     endif()
 endif()
-if(ASTER_BUILD_GRAPHICS)
+if(ASTER_BUILD_GRAPHICS OR BUILD_TESTING)
     aster_dependency(imgui https://github.com/ocornut/imgui.git c1e71618a602b32b56e00cd2924775acd0f4f512)
     add_library(AsterImGui STATIC
         "${PROJECT_SOURCE_DIR}/.cache/upstream/imgui/imgui.cpp"
         "${PROJECT_SOURCE_DIR}/.cache/upstream/imgui/imgui_draw.cpp"
         "${PROJECT_SOURCE_DIR}/.cache/upstream/imgui/imgui_tables.cpp"
-        "${PROJECT_SOURCE_DIR}/.cache/upstream/imgui/imgui_widgets.cpp"
-        "${PROJECT_SOURCE_DIR}/.cache/upstream/imgui/backends/imgui_impl_glfw.cpp")
+        "${PROJECT_SOURCE_DIR}/.cache/upstream/imgui/imgui_widgets.cpp")
     target_include_directories(AsterImGui SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/.cache/upstream/imgui" "${PROJECT_SOURCE_DIR}/.cache/upstream/imgui/backends")
-    target_compile_definitions(AsterImGui PRIVATE GLFW_INCLUDE_NONE PUBLIC IMGUI_USE_WCHAR32)
+    target_compile_definitions(AsterImGui PUBLIC IMGUI_USE_WCHAR32)
+    target_link_libraries(AsterImGui PRIVATE AsterSanitizers)
+endif()
+if(ASTER_BUILD_GRAPHICS)
+    target_sources(AsterImGui PRIVATE "${PROJECT_SOURCE_DIR}/.cache/upstream/imgui/backends/imgui_impl_glfw.cpp")
+    target_compile_definitions(AsterImGui PRIVATE GLFW_INCLUDE_NONE)
     set(IMGUIZMO_BUILD_EXAMPLE OFF CACHE BOOL "" FORCE)
     aster_dependency(imguizmo https://github.com/CedricGuillemet/ImGuizmo.git 5b473bc30438dc128520b90b688745bca85c4a91)
     target_link_libraries(imguizmo PUBLIC AsterImGui)
@@ -164,5 +168,5 @@ if(ASTER_BUILD_GRAPHICS)
     aster_dependency(nvrhi https://github.com/NVIDIA-RTX/NVRHI.git 648f745142a929a1a61c91799a3be1f6969bbcf8)
     # Model the backend's real dependency, including one-pass Unix static linkers.
     target_link_libraries(nvrhi_vk PUBLIC nvrhi)
-    target_link_libraries(AsterImGui PRIVATE glfw AsterSanitizers)
+    target_link_libraries(AsterImGui PRIVATE glfw)
 endif()

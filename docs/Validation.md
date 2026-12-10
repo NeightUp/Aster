@@ -1,5 +1,22 @@
 # Validation record
 
+## Headless layout validation boundary — 2026-12-09
+
+Layout persistence/workspace code now lives in AsterEditorPreferences, linked
+by the UI and CPU-only layout tests. Headless test builds compile pinned ImGui
+core without the GLFW backend, NVRHI or Vulkan; the generated headless build
+graph contains none of those dependencies. A fresh Windows headless configure,
+target build and Editor.Layout check passed. Boundary regressions accept 256
+dock nodes and 32 levels, and reject 257 nodes and 33 levels while preserving
+the rejected file. The Linux sanitizer preset now includes the adapter and
+instrumented ImGui core; its actual result remains pending hosted CI.
+
+All 59 tests passed in the fresh Windows headless build. Windows Debug and
+Release configure/build and all 77 tests passed in each graphics preset after
+the target split, including GPU/editor/export/live-agent checks. Full diff
+review, repository formatting and git diff --check passed. Runtime dependency
+and installed-component checks passed; editor preferences remain excluded.
+
 ## Persistent layout and visible docking recovery — 2026-12-09
 
 The user confirmed physical panel dragging worked, then reported that docking
@@ -30,8 +47,8 @@ Windows Debug and Release configure/build and all 77 tests passed in each preset
 including the GPU/editor/live-agent/export checks. Formatting and git diff --check
 passed. Full diff review covers persistence publication, context lifetime, pinned ImGui
 format validation, docking migration/reset, test isolation and runtime boundaries.
-Layout checks currently run in graphics builds without creating a window or GPU;
-the headless sanitizer preset does not yet include this preferences adapter.
+At 5003fd6, layout checks ran in graphics builds without creating a window or GPU;
+the subsequent target split above adds them to headless sanitizer builds.
 Cross-platform CI for this change remains pending.
 
 ## Background GUI and live-agent game export — 2026-12-09

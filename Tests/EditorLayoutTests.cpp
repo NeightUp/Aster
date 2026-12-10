@@ -3,6 +3,7 @@
 #include "Aster/Core/UUID.h"
 #include "Aster/Editor/EditorLayout.h"
 #include "Aster/Editor/EditorWorkspace.h"
+#include <cstdio>
 #include <fstream>
 #include <imgui.h>
 #include <iostream>
@@ -187,6 +188,51 @@ int main(int argc, char** argv)
 		const std::string dockRoot = "[Docking][Data]\nDockSpace ID=0x00000001 Pos=0,0 Size=800,600";
 		const std::string left = "\nDockNode ID=0x00000002 Parent=0x00000001 SizeRef=400,600";
 		const std::string right = "\nDockNode ID=0x00000003 Parent=0x00000001 SizeRef=400,600";
+		auto identifier = [](unsigned value)
+		{
+			char text[11];
+			std::snprintf(text, sizeof(text), "0x%08X", value);
+			return std::string(text);
+		};
+		auto roots = [&](unsigned count)
+		{
+			std::string ini = "[Docking][Data]\n";
+			for (unsigned index = 1; index <= count; ++index)
+				ini += "DockSpace ID=" + identifier(index) + " Pos=0,0 Size=800,600\n";
+			return ini;
+		};
+		auto chain = [&](unsigned depth)
+		{
+			std::string ini = dockRoot + " Split=X\n";
+			for (unsigned level = 1; level <= depth; ++level)
+			{
+				const auto parent = identifier(level * 2 - 1);
+				ini += "DockNode ID=" + identifier(level * 2) + " Parent=" + parent + " SizeRef=400,600\n";
+				ini += "DockNode ID=" + identifier(level * 2 + 1) + " Parent=" + parent + " SizeRef=400,600";
+				ini += level < depth ? " Split=X\n" : "\n";
+			}
+			return ini;
+		};
+		for (const auto& ini : {roots(256), chain(31)})
+		{
+			auto boundary = valid;
+			boundary["ini"] = ini;
+			Write(file, boundary.dump());
+			Context context;
+			Aster::EditorLayout layout(file);
+			layout.Load();
+			layout.Save();
+		}
+		for (const auto& ini : {roots(257), chain(32)})
+		{
+			auto excessive = valid;
+			excessive["ini"] = ini;
+			Write(file, excessive.dump());
+			Context context;
+			Aster::EditorLayout layout(file);
+			Reject([&] { layout.Load(); });
+			Check(Read(file) == excessive.dump());
+		}
 		{
 			auto split = valid;
 			split["ini"] = dockRoot + " Split=X" + left + right + "\n";

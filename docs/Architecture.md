@@ -175,6 +175,9 @@ old host identity when migrating saved layouts. Reset workspace restores the
 Hierarchy/Viewport/Inspector split without changing project history. CPU tests
 cover restored/resized/reset panel bounds; Windows desktop inspection confirmed
 previously hidden docked headers reappear and the reset restores all three tabs.
+The separate AsterEditorPreferences target uses ImGui core without GLFW/Vulkan
+in headless builds, allowing the same layout checks in the sanitizer preset.
+It is not linked into Aster or the shipping runtime.
 Broader authoring polish remains; this is not the finished editor.
 `AsterEditor --smoke` exercises rendering, document history and window resize.
 Its pinned OFL-licensed Noto Sans CJK font remains editor data in adjacent
