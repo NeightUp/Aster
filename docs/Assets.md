@@ -61,15 +61,22 @@ tangent-space +Y, normal scale, and transform handedness; double-sided back face
 reverse the basis. CPU-authored normal-mapped meshes must provide tangents (use
 `GenerateTangents`); glTF import generates them when necessary.
 The pass applies GGX/Smith/Schlick direct lighting and supports opaque,
-alpha-masked, unlit, double-sided and mirrored instances. Mesh output is linear
-RGBA16F, bounded to its finite range [0,65504]; a separate `ToneMapper` pass applies
+alpha-masked, alpha-blended, unlit, double-sided and mirrored instances. Mesh
+output is linear RGBA16F, bounded to its finite range [0,65504]; a separate `ToneMapper` pass applies
 exposure, the fitted filmic curve and sRGB conversion to a distinct UNORM display
 target. The API accepts exposure in stops [-16,16]; the viewport/runtime currently
 use zero stops. The display pass follows all scene meshes and precedes editor UI.
 Unlit materials use base color only and receive the same display transform.
-Blended transparency remains explicitly rejected pending correct composition.
+Blended primitives render after opaque/masked geometry, back-to-front by their
+bounds-center clip depth across all scene models. Standard source-over blending
+uses vertex, base-color-factor and texture alpha, without depth writes; opaque
+depth still rejects hidden fragments. Opaque alpha is ignored and mask survivors
+remain fully opaque, following [glTF alpha coverage](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#alpha-coverage).
+Equal-depth blended centers retain scene order. Intersecting/self-overlapping
+transparent triangles are not split or order-independent; their composition may
+be imperfect. Blended surfaces do not cast shadows or contribute SSAO depth.
 Occlusion affects the simple ambient term only; emission is added in HDR.
-IBL, shadows and SSAO remain under development. GPU readback tests
+IBL, shadows and SSAO are described in their dedicated documents. GPU readback tests
 cover material channels, shared color/data images, normal directions and mirrored
 bases, zero normal scale, ambient-only occlusion, emission and per-map UV transforms.
 They also measure radiance 4.0 in the HDR target before display conversion and

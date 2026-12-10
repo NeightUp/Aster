@@ -155,6 +155,36 @@
           "autoPlay": false
         }
       }
+    },
+    {
+      "id": "0b4d5bb5-54e8-4e7d-9e00-000000000601",
+      "components": {
+        "Tag": {
+          "name": "Transparent overlap cards"
+        },
+        "Transform": {
+          "position": [
+            0,
+            0,
+            2
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "MeshRenderer": {
+          "asset": "Assets/Transparency.gltf",
+          "mesh": 0
+        }
+      }
     }
   ]
 }

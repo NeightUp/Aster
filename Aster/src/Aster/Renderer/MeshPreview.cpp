@@ -1,6 +1,7 @@
 #include "Aster/Renderer/MeshPreview.h"
 #include "Aster/Assets/ImageMipChain.h"
 #include "Aster/Renderer/CommandRecording.h"
+#include "Aster/Renderer/DrawOrder.h"
 #include "Aster/Renderer/EnvironmentTextures.h"
 #include "Aster/Scene/CameraComponent.h"
 
@@ -267,8 +268,6 @@ namespace Aster
 					if (!std::isfinite(primitive.Material.BaseColor[channel]))
 						throw std::invalid_argument("Mesh preview material color must be finite");
 				primitive.Material.Validate();
-				if (primitive.Material.AlphaMode == MaterialAlphaMode::Blend)
-					throw std::invalid_argument("Blended transparency is not supported in the preview pass yet");
 				const auto& material = primitive.Material;
 				if (material.NormalTexture && !material.Unlit && !source.HasTangents)
 					throw std::invalid_argument("Normal-mapped preview geometry requires tangents");
@@ -278,8 +277,7 @@ namespace Aster
 									  material.NormalTexture ? 1.0f : 0.0f};
 				constants.EmissiveNormalScale = {material.Emissive,
 												 material.NormalTexture ? material.NormalTexture->Scale : 1.0f};
-				constants.AlphaOcclusion = {material.AlphaCutoff,
-											material.AlphaMode == MaterialAlphaMode::Mask ? 1.0f : 0.0f,
+				constants.AlphaOcclusion = {material.AlphaCutoff, static_cast<float>(material.AlphaMode),
 											material.DoubleSided ? 1.0f : 0.0f,
 											material.OcclusionTexture ? material.OcclusionTexture->Scale : 1.0f};
 				primitive.Constants =
@@ -608,7 +606,12 @@ namespace Aster
 	void MeshPreview::Draw(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
 						   const glm::mat4& viewProjection, glm::vec3 cameraPosition)
 	{
-		DrawInstances(commands, framebuffer, viewProjection, cameraPosition, m_Instances);
+		auto items = m_Instances;
+		DescribeDrawItems(items, viewProjection);
+		std::stable_sort(
+			items.begin(), items.end(), [](const auto& left, const auto& right)
+			{ return left.Blended != right.Blended ? !left.Blended : left.Blended && left.Depth > right.Depth; });
+		DrawItems(commands, framebuffer, items, viewProjection, cameraPosition);
 	}
 
 	void MeshPreview::DrawMesh(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer, size_t meshIndex,
@@ -640,7 +643,18 @@ namespace Aster
 									std::span<const MeshInstance> meshes, const glm::mat4& viewProjection,
 									glm::vec3 cameraPosition, bool shadow, bool depthBias)
 	{
-		std::vector<Instance> instances;
+		auto instances = CollectDrawItems(meshes, viewProjection);
+		if (!shadow)
+			std::stable_sort(
+				instances.begin(), instances.end(), [](const auto& left, const auto& right)
+				{ return left.Blended != right.Blended ? !left.Blended : left.Blended && left.Depth > right.Depth; });
+		DrawInstances(commands, framebuffer, viewProjection, cameraPosition, instances, shadow, depthBias);
+	}
+
+	std::vector<MeshPreview::DrawItem> MeshPreview::CollectDrawItems(std::span<const MeshInstance> meshes,
+																	 const glm::mat4& viewProjection) const
+	{
+		std::vector<DrawItem> instances;
 		for (const auto& mesh : meshes)
 		{
 			if (mesh.MeshIndex >= m_MeshOffsets.size() - 1)
@@ -652,7 +666,27 @@ namespace Aster
 				instances.push_back({index, mesh.World});
 			}
 		}
-		DrawInstances(commands, framebuffer, viewProjection, cameraPosition, instances, shadow, depthBias);
+		DescribeDrawItems(instances, viewProjection);
+		return instances;
+	}
+
+	void MeshPreview::DescribeDrawItems(std::span<DrawItem> items, const glm::mat4& viewProjection) const
+	{
+		for (auto& item : items)
+		{
+			const auto& primitive = m_Primitives.at(item.PrimitiveIndex);
+			item.Depth = GetPrimitiveDrawDepth(primitive.Minimum, primitive.Maximum, item.World, viewProjection);
+			item.Blended = primitive.Material.AlphaMode == MaterialAlphaMode::Blend;
+		}
+	}
+
+	void MeshPreview::DrawItems(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
+								std::span<const DrawItem> items, const glm::mat4& viewProjection,
+								glm::vec3 cameraPosition)
+	{
+		if (items.size() > 100000)
+			throw std::invalid_argument("Scene draw budget exceeded");
+		DrawInstances(commands, framebuffer, viewProjection, cameraPosition, items);
 	}
 
 	void MeshPreview::DrawInstances(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
@@ -701,10 +735,14 @@ namespace Aster
 				for (int row = 0; row < 4; ++row)
 					if (!std::isfinite(instance.World[column][row]))
 						throw std::invalid_argument("Scene world transform must be finite");
-			const auto& primitive = m_Primitives[instance.PrimitiveIndex];
+			const auto& primitive = m_Primitives.at(instance.PrimitiveIndex);
 			const auto& material = primitive.Material;
+			const bool blended = material.AlphaMode == MaterialAlphaMode::Blend;
+			if (shadow && blended)
+				continue; // Transparent surfaces do not occlude shadow or SSAO depth.
 			bool mirrored = glm::determinant(glm::mat3(instance.World)) < 0;
-			auto& pipeline = m_Pipelines[{format, depthFormat, material.DoubleSided, mirrored, shadow && depthBias}];
+			auto& pipeline =
+				m_Pipelines[{format, depthFormat, material.DoubleSided, mirrored, shadow && depthBias, blended}];
 			if (!pipeline)
 			{
 				nvrhi::GraphicsPipelineDesc desc;
@@ -719,7 +757,14 @@ namespace Aster
 				if (shadow && depthBias)
 					desc.renderState.rasterState.setDepthBias(1).setSlopeScaleDepthBias(1.5f);
 				desc.renderState.depthStencilState.setDepthTestEnable(depthFormat != nvrhi::Format::UNKNOWN)
-					.setDepthWriteEnable(depthFormat != nvrhi::Format::UNKNOWN);
+					.setDepthWriteEnable(depthFormat != nvrhi::Format::UNKNOWN && !blended);
+				if (blended)
+					desc.renderState.blendState.targets[0]
+						.setBlendEnable(true)
+						.setSrcBlend(nvrhi::BlendFactor::SrcAlpha)
+						.setDestBlend(nvrhi::BlendFactor::InvSrcAlpha)
+						.setSrcBlendAlpha(nvrhi::BlendFactor::One)
+						.setDestBlendAlpha(nvrhi::BlendFactor::InvSrcAlpha);
 				pipeline = m_Device->createGraphicsPipeline(desc, framebuffer->getFramebufferInfo());
 				if (!pipeline)
 					throw std::runtime_error("Mesh preview graphics pipeline creation failed");

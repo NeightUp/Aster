@@ -9,9 +9,12 @@ closer depth derivative on each axis to reduce silhouette artifacts.
 
 The shared scene renderer uses this path in both editor and runtime. The
 prepass reuses the alpha-mask, UV and mirrored-culling rules of mesh rendering,
-with a separate pipeline that omits shadow raster bias. Its private D32 texture
-is not the active material-pass depth attachment. Raw and filtered outputs are
-distinct R8 textures; their bindings avoid sampled/attachment feedback.
+with a separate pipeline that omits shadow raster bias. Blended transparent
+surfaces are excluded, avoiding opaque occlusion from those cards.
+Transparent materials sample the same opaque-depth visibility approximation.
+Its private D32 texture is not the active material-pass depth attachment. Raw
+and filtered outputs are distinct R8 textures; their bindings avoid
+sampled/attachment feedback.
 
 The material pass multiplies only ambient illumination, including diffuse and
 specular IBL, by screen visibility and material occlusion. Direct lighting,

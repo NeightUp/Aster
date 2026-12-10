@@ -1,5 +1,46 @@
 # Validation record
 
+## Sorted glTF alpha blending — 2026-12-09
+
+BLEND materials now compose in the linear HDR pass after opaque/masked geometry.
+Owned primitive metadata carries preview-local indices, transforms and finite
+bounds-center clip-depth keys; scene-wide stable sorting spans different model
+assets. GPU pipeline state comes from retained validated materials, not advisory
+sort metadata. Transparent fragments depth-test without writing depth, use
+source-over color/alpha blending and skip shadow/SSAO depth. Opaque alpha remains
+ignored and mask survivors remain opaque. Center sorting does not solve
+intersecting/self-overlapping transparent triangles or translucent shadows.
+
+CPU checks cover perspective/orthographic depth ordering, off-axis centers,
+behind-eye centers, large finite arithmetic and invalid bounds/transforms. GPU
+readbacks cover both model creation orders and near/far color swaps, opaque
+background/foreground occlusion, mixed primitives in a single model and both
+preview draw entry points. Alpha zero/one for all three modes, combined material/
+vertex/texture alpha and exclusion from both depth passes are checked explicitly.
+The focused Debug CPU/GPU transparency checks passed on Windows without device
+errors. Final Windows Debug and Release configure/build and all 80 tests passed
+in each preset, including export/relaunch of the extended validation scene.
+All 61 headless tests passed. Repository formatting and git diff --check passed.
+Full review covered global ordering, finite sort keys, retained preview ownership,
+material-derived pipeline state, depth/shadow behavior, bounds and runtime export.
+Desktop inspection showed both colored cards composited over the sphere and
+background with the sphere still visible through them. All five authored
+entities and the three editor panel headers were visible; the project closed
+without a modified-scene prompt.
+
+The integrated validation scene now adds Aster-owned overlapping cards generated
+by GenerateTransparency.py, includes the glTF in its export recipe, and retains
+all eleven component and all 63 Lua API checks with five authored entities.
+Linux/macOS graphics CI explicitly runs the new pixel test. Cross-platform
+transparency results remain pending.
+
+CI for the preceding asset browser (8ef1509) exposed a test-fixture portability
+failure in macOS Debug/Release: malformed UTF-8 names cannot be created there.
+The fixture now accepts only EILSEQ/EINVAL rejection by the filesystem, still
+checks skipped names when creation is supported, and keeps all four other
+symlink/nonportable-name checks. Unexpected creation/write failures remain fatal.
+The macOS correction still requires its hosted result.
+
 ## Shared GUI and live-agent project asset browsing — 2026-12-09
 
 ProjectAssets provides a read-only, owner-thread directory snapshot for the

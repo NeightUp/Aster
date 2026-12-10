@@ -117,8 +117,9 @@ its independent navigation camera.
 
 Click a mesh in Viewport to select it, or click empty space to clear selection.
 Gizmo handles take priority over picking. Selection uses triangle geometry and
-respects depth, camera clipping, culling and mirrored transforms. Alpha-mask
-texel holes are not sampled. Picking rejects queries that exceed three million
+respects depth, camera clipping, culling and mirrored transforms. Mask/blended
+coverage is not sampled; even fully transparent triangles can be picked.
+Picking rejects queries that exceed three million
 triangle tests rather than returning a partial result.
 
 Choose **Browse assets** in Scene to open the dockable Assets window. Click a

@@ -34,9 +34,9 @@ int main(int argc, char** argv)
 		Check(static_cast<bool>(input));
 		const std::string recipe((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
 		const auto plan = Aster::BuildExportPlan(project, recipe);
-		Check(plan.Scenes.size() == 2 && plan.Files.size() == 8);
+		Check(plan.Scenes.size() == 2 && plan.Files.size() == 9);
 		Aster::SceneAssets assets(root);
-		Check(assets.Prepare(project.GetDocument().GetScene()).size() == 2);
+		Check(assets.Prepare(project.GetDocument().GetScene()).size() == 3);
 		Check(assets.PrepareEnvironment(project.GetDocument().GetScene()).has_value());
 		Aster::InputState controls;
 		Aster::PlaySession play;
@@ -50,12 +50,12 @@ int main(int argc, char** argv)
 			controls.AddScroll({0, 1});
 			play.Step();
 			Check(play.GetTickCount() == static_cast<uint64_t>(tick + 1));
-			Check(assets.Prepare(*play.GetScene()).size() == 2);
+			Check(assets.Prepare(*play.GetScene()).size() == 3);
 			Check(assets.PrepareEnvironment(*play.GetScene()).has_value());
 		}
 		const auto* scene = play.GetScene();
 		const auto controller = scene->FindEntity(Aster::UUID::Parse("0b4d5bb5-54e8-4e7d-9e00-000000000600"));
-		Check(scene->GetEntityCount() == 4 &&
+		Check(scene->GetEntityCount() == 5 &&
 			  scene->GetComponent<Aster::TagComponent>(controller).Tag == "Validation tick 8");
 		Check(Aster::SceneSerializer::Serialize(*scene) != baseline);
 		play.Stop();

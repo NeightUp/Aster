@@ -8,7 +8,7 @@ local function boolean(value) assert(type(value) == 'boolean') end
 return {
     OnCreate = function(self)
         assert(self:IsAlive() and Aster.FindEntity(self:GetUUID()) == self)
-        assert(#Aster.GetEntities() == 4)
+        assert(#Aster.GetEntities() == 5)
         runtimeCamera = Aster.FindEntity('0b4d5bb5-54e8-4e7d-9e00-000000000300')
         cameraFov,cameraNear,cameraFar = runtimeCamera:GetCamera()
         local temp = Aster.CreateEntity('Validation temporary')

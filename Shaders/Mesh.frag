@@ -87,9 +87,9 @@ float shadowVisibility(int index, float nl)
 void main()
 {
     vec4 base = v_Color * texture(sampler2D(u_BaseColor, u_BaseSampler), materialUV(0));
-    if (u_Material.AlphaOcclusion.y > 0.5 && base.a < u_Material.AlphaOcclusion.x)
+    if (u_Material.AlphaOcclusion.y > 0.5 && u_Material.AlphaOcclusion.y < 1.5 && base.a < u_Material.AlphaOcclusion.x)
         discard;
-    base.a = 1.0; // Opaque and mask passes do not blend coverage alpha.
+    base.a = u_Material.AlphaOcclusion.y > 1.5 ? clamp(base.a, 0.0, 1.0) : 1.0;
     if (u_Material.Material.z > 0.5)
     {
         o_Color = vec4(clamp(base.rgb, vec3(0), vec3(65504)), base.a);

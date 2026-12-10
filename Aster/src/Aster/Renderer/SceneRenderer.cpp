@@ -1,5 +1,6 @@
 #include "Aster/Renderer/SceneRenderer.h"
 #include "Aster/Scene/ShadowCamera.h"
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
@@ -135,8 +136,29 @@ namespace Aster
 			m_SkyRenderer.Draw(commands, framebuffer, m_CurrentEnvironment->GetRadiance(), viewProjection, eye,
 							   m_EnvironmentIntensity, m_EnvironmentRotation);
 		std::map<const ModelAsset*, std::vector<MeshPreview::MeshInstance>> batches;
+		std::map<MeshPreview*, std::vector<MeshPreview::DrawItem>> opaque;
+		struct TransparentItem
+		{
+			MeshPreview* Preview;
+			MeshPreview::DrawItem Item;
+		};
+		std::vector<TransparentItem> transparent;
+		size_t drawCount = 0;
 		for (const auto& mesh : m_Meshes)
-			batches[mesh.Model.get()].push_back({mesh.MeshIndex, mesh.World});
+		{
+			const MeshPreview::MeshInstance instance{mesh.MeshIndex, mesh.World};
+			batches[mesh.Model.get()].push_back(instance);
+			auto* preview = m_Models.at(mesh.Model.get()).get();
+			auto items = preview->CollectDrawItems(std::span(&instance, 1), viewProjection);
+			drawCount += items.size();
+			if (drawCount > 100000)
+				throw std::invalid_argument("Scene draw budget exceeded");
+			for (auto& item : items)
+				if (item.Blended)
+					transparent.push_back({preview, std::move(item)});
+				else
+					opaque[preview].push_back(std::move(item));
+		}
 		if (!m_ShadowMatrices.empty())
 		{
 			commands->clearDepthStencilTexture(m_Shadows, nvrhi::AllSubresources, true, 1, false, 0);
@@ -168,7 +190,12 @@ namespace Aster
 				(void)instances;
 				m_Models.at(model)->SetAmbientOcclusion(nullptr);
 			}
-		for (const auto& [model, instances] : batches)
-			m_Models.at(model)->DrawMeshes(commands, framebuffer, instances, viewProjection, eye);
+		for (const auto& [preview, items] : opaque)
+			preview->DrawItems(commands, framebuffer, items, viewProjection, eye);
+		// Preserve scene order for equal-depth centers, including across model assets.
+		std::stable_sort(transparent.begin(), transparent.end(),
+						 [](const auto& left, const auto& right) { return left.Item.Depth > right.Item.Depth; });
+		for (const auto& entry : transparent)
+			entry.Preview->DrawItems(commands, framebuffer, std::span(&entry.Item, 1), viewProjection, eye);
 	}
 }

@@ -10,8 +10,9 @@ bindings exclude the sampled shadow array, preventing attachment feedback.
 The depth pass uses the same geometry, mirrored/double-sided culling, vertex and
 material alpha, base-color UV set/transform, and alpha cutoff as the material
 pass. Opaque surfaces cast full coverage; alpha masks discard depth. Unlit
-surfaces cast shadows but do not receive lighting. Blended transparency remains
-unsupported and is rejected during upload.
+surfaces cast shadows but do not receive lighting. Blended transparent primitives
+are excluded from shadow depth; colored/translucent shadow transmission is not
+implemented. They can still receive opaque-surface shadows in the color pass.
 
 `FitDirectionalShadow` is GPU-independent. It fits all world mesh bounds in
 double precision, handles vertical lights and degenerate bounds, includes a

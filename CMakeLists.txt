@@ -67,6 +67,7 @@ add_library(Aster STATIC
     Aster/src/Aster/Scene/Prefab.cpp
     Aster/src/Aster/Scene/SceneLighting.cpp
     Aster/src/Aster/Scene/ShadowCamera.cpp
+    Aster/src/Aster/Renderer/DrawOrder.cpp
     Aster/src/Aster/Physics/PhysicsScene.cpp
     Aster/src/Aster/Physics/PhysicsWorld.cpp
     Aster/src/Aster/Scripting/ScriptWorld.cpp

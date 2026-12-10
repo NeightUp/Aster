@@ -5,6 +5,9 @@ serialized component: Tag, Transform, Camera, MeshRenderer, Environment,
 DirectionalLight, RenderSettings, RigidBody, Collider, Script and AudioSource.
 It uses the shared material gallery, Poly Haven HDRI, Aster tone fixture and
 sphere prefab, with retained asset provenance.
+Two overlapping transparent cards sit in front of the sphere, exercising glTF
+BLEND materials and compositing against opaque geometry and the HDR sky. Generate
+the Aster-owned card asset with tools/GenerateTransparency.py.
 
 `Scripts/EngineValidation.lua` exercises the public gameplay API with assertions:
 entity identity/find/snapshots/create/destroy; transform defaults and writes;

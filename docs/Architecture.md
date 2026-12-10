@@ -31,7 +31,7 @@
 
 Rendering includes an indexed-mesh preview with all five glTF material maps,
 color-space-correct texture mips, tangent-space normals, vertex/material factors,
-metallic/roughness direct lighting, alpha masking, and
+metallic/roughness direct lighting, alpha masking/blending, and
 D32 depth testing. Scene meshes render linear radiance into RGBA16F with D32 depth;
 a separate fullscreen tone/exposure pass writes the display image before UI
 composition. The editor viewport and runtime preview share this path.
@@ -43,6 +43,10 @@ Frames are serialized with device-idle waits for lifecycle correctness. Frame
 pipelining remains performance work; the delivered lighting passes and their
 limits are described below. One Vulkan context
 is supported per process because the static NVRHI backend uses a global dispatcher.
+Blended primitives are ordered globally by bounds-center clip depth after the
+opaque pass, using source-over composition and depth testing without depth writes.
+They are excluded from shadow/SSAO depth. Equal-depth centers retain scene order;
+intersecting/self-overlapping transparent geometry remains a sorting limitation.
 The window must outlive its context, and all window operations use the main thread.
 Khronos validation is enabled when available; `--require-validation` fails clearly
 if it is absent. NVRHI validation is always enabled.
@@ -160,7 +164,7 @@ changes only its own transform field. Scaling preserves existing axis signs;
 zero axes remain zero. Pinned ImGuizmo and `AsterEditorUI` are editor-only.
 Viewport clicks select the nearest triangle within the camera clip range and
 clear selection on empty space. Picking accounts for face culling and mirrored
-transforms; alpha-mask texel holes are not sampled. Queries are bounded to three
+transforms; mask/blended alpha coverage is not sampled. Queries are bounded to three
 million triangles, with world bounds used for rejection and nearest-first pruning.
 Camera projection authoring and adding/removing Tag/Transform components share
 the inspector's validated history model. Physics dependencies reject removing
@@ -347,7 +351,7 @@ content. See `docs/EngineValidation.md` for coverage and its limits.
 | --- | --- | --- |
 | C++/CMake core and scene data | C++20 static Aster, opaque entities and eleven component codecs | Debug/Release behavior suites; headless sanitizer CI |
 | Standalone editor and AI control | Hierarchy/inspector, viewport/picking/gizmos, persistent layout, history/project creation, isolated play, background export and authenticated owner-thread commands | Windows hardware and Linux/macOS graphics checks; broader authoring polish remains |
-| Requested renderer | Static glTF PBR, HDR/display transform, HDRI diffuse/specular IBL, filtered shadows and SSAO | Pixel/readback checks on Windows, Mesa Vulkan and macOS MoltenVK; no skinning/animation or alpha blending |
+| Requested renderer | Static glTF PBR, HDR/display transform, HDRI diffuse/specular IBL, filtered shadows, SSAO and sorted alpha blending | Pixel/readback checks on Windows, Mesa Vulkan and macOS MoltenVK; alpha blending cross-platform checks pending; no skinning/animation |
 | Physics | Jolt bodies/colliders, fixed steps, authoring and Lua body/velocity/impulse/kinematic/ray control | Headless behavior and runtime checks; contacts/joints/shape queries are additional work |
 | Gameplay | Lua lifecycle, entities/components, creation/destruction, prefabs and input | Integrated game exercises all 63 registered names, including entity equality; dedicated error/ownership tests |
 | Audio | miniaudio, authored sources and Lua controls | Offline tests on all three OSes and confirmed Windows device output; other physical devices remain unverified |

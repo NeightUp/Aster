@@ -25,6 +25,22 @@ namespace Aster
 			size_t MeshIndex = 0;
 			glm::mat4 World{1};
 		};
+		struct DrawItem
+		{
+			size_t PrimitiveIndex = 0;
+			glm::mat4 World{1};
+			double Depth = 0;
+			bool Blended = false;
+		};
+		// Owned CPU draw metadata with preview-local primitive indices. Collect on
+		// the renderer thread; this preview must outlive DrawItems. Sort metadata is
+		// advisory: actual material/pipeline state is always taken from the preview.
+		std::vector<DrawItem> CollectDrawItems(std::span<const MeshInstance> meshes,
+											   const glm::mat4& viewProjection) const;
+		// Color pass in supplied order. Caller draws opaque first and blended items
+		// back-to-front across previews. No sorting or depth writes for blended items.
+		void DrawItems(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer, std::span<const DrawItem> items,
+					   const glm::mat4& viewProjection, glm::vec3 cameraPosition);
 		MeshPreview(nvrhi::IDevice* device, const ModelAsset& model, bool useAssetHierarchy = true);
 		void SetDirectionalLights(std::span<const DirectionalLight> lights);
 		// Retains the D32 array and copies up to four public camera matrices in
@@ -59,11 +75,8 @@ namespace Aster
 			nvrhi::BindingSetHandle Bindings, ShadowBindings;
 			glm::vec3 Minimum{0}, Maximum{0};
 		};
-		struct Instance
-		{
-			size_t PrimitiveIndex = 0;
-			glm::mat4 World{1};
-		};
+		using Instance = DrawItem;
+		void DescribeDrawItems(std::span<DrawItem> items, const glm::mat4& viewProjection) const;
 		void DrawInstances(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer,
 						   const glm::mat4& viewProjection, glm::vec3 cameraPosition,
 						   std::span<const Instance> instances, bool shadow = false, bool depthBias = true);
@@ -89,7 +102,8 @@ namespace Aster
 		std::array<glm::vec4, 9> m_Diffuse{};
 		std::vector<nvrhi::TextureHandle> m_Textures;
 		std::vector<nvrhi::SamplerHandle> m_Samplers;
-		std::map<std::tuple<nvrhi::Format, nvrhi::Format, bool, bool, bool>, nvrhi::GraphicsPipelineHandle> m_Pipelines;
+		std::map<std::tuple<nvrhi::Format, nvrhi::Format, bool, bool, bool, bool>, nvrhi::GraphicsPipelineHandle>
+			m_Pipelines;
 		std::vector<Primitive> m_Primitives;
 		std::vector<size_t> m_MeshOffsets;
 		std::vector<Instance> m_Instances;

@@ -2,6 +2,7 @@
 #include "Aster/Core/Path.h"
 #include "Aster/Editor/ProjectAssets.h"
 #include "Aster/Editor/ProjectDocument.h"
+#include <cerrno>
 #include <fstream>
 #include <iostream>
 #include <source_location>
@@ -71,9 +72,22 @@ int main(int argc, char** argv)
 		std::filesystem::create_directory_symlink(root / "Assets", root / "Internal");
 		std::filesystem::create_symlink(root / "Z.bin", root / "FileLink");
 		Write(root / "Bad:Name", "not portable");
-		Write(root / std::filesystem::path(std::string("Invalid-") + static_cast<char>(0xff)), "invalid UTF-8");
+		size_t expectedSkipped = 4;
+		const auto invalidName = root / std::filesystem::path(std::string("Invalid-") + static_cast<char>(0xff));
+		errno = 0;
+		std::ofstream invalidOutput(invalidName, std::ios::binary);
+		if (invalidOutput)
+		{
+			invalidOutput << "invalid UTF-8";
+			invalidOutput.close();
+			Check(static_cast<bool>(invalidOutput));
+			++expectedSkipped;
+		}
+		else
+			// APFS rejects malformed UTF-8 at creation, before a browser can list it.
+			Check(errno == EILSEQ || errno == EINVAL);
 		const auto skipped = Aster::ListProjectAssets(project);
-		Check(skipped.Skipped == 5 && skipped.Entries.size() == 6);
+		Check(skipped.Skipped == expectedSkipped && skipped.Entries.size() == 6);
 		Reject([&] { Aster::ListProjectAssets(project, "Escape"); });
 		Reject([&] { Aster::ListProjectAssets(project, "Internal"); });
 #endif

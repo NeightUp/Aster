@@ -117,6 +117,7 @@ jobs:
         run: |
           ./build/graphics/AsterRuntime --gpu-test
           ./build/graphics/Tests/AsterSceneRendererTests Examples
+          ./build/graphics/Tests/AsterTransparencyTests Tests/Fixtures build/graphics/transparency-test-output
           ./build/graphics/Tests/AsterAmbientOcclusionTests
       - name: macOS editor and live controls
         if: runner.os == 'macOS'
@@ -140,6 +141,9 @@ jobs:
       - name: Linux validated ambient occlusion
         if: runner.os == 'Linux'
         run: ./build/graphics/Tests/AsterAmbientOcclusionTests --require-validation
+      - name: Linux validated alpha blending
+        if: runner.os == 'Linux'
+        run: ./build/graphics/Tests/AsterTransparencyTests Tests/Fixtures build/graphics/transparency-test-output --require-validation
       - name: Linux validated runtime scene and resize
         if: runner.os == 'Linux'
         run: xvfb-run -a ./build/graphics/AsterRuntime --smoke --scene Examples/Graphics.aster.json --require-validation

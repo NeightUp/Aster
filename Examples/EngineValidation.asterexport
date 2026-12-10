@@ -9,6 +9,7 @@
     "Assets/MaterialGallery.glb",
     "Assets/StudioSmall09_1k.hdr",
     "Assets/Tone.wav",
+    "Assets/Transparency.gltf",
     "Scripts/EngineValidation.lua",
     "Scripts/Bounce.lua"
   ]
