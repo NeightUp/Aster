@@ -5,7 +5,10 @@
 #include "Aster/Renderer/VulkanContext.h"
 #include "Aster/Scene/MeshRendererComponent.h"
 #include <iostream>
+#include <memory>
 #include <source_location>
+#include <stdexcept>
+#include <string_view>
 
 namespace
 {
@@ -14,16 +17,35 @@ namespace
 		if (!condition)
 			throw std::runtime_error("Viewport capture check failed at line " + std::to_string(location.line()));
 	}
+	template <typename Exception, typename Operation>
+	void Rejected(Operation&& operation, std::string_view message)
+	{
+		try
+		{
+			operation();
+		}
+		catch (const Exception& error)
+		{
+			Check(std::string_view(error.what()).find(message) != std::string_view::npos);
+			return;
+		}
+		throw std::runtime_error("Expected GUI ownership/input rejection");
+	}
 	struct GuiSession
 	{
-		GuiSession()
+		GuiSession() : Previous(ImGui::GetCurrentContext()), Context(ImGui::CreateContext())
 		{
-			ImGui::CreateContext();
+			ImGui::SetCurrentContext(Context);
 		}
 		~GuiSession()
 		{
-			ImGui::DestroyContext();
+			ImGui::DestroyContext(Context);
+			ImGui::SetCurrentContext(Previous);
 		}
+		GuiSession(const GuiSession&) = delete;
+		GuiSession& operator=(const GuiSession&) = delete;
+		ImGuiContext* Previous;
+		ImGuiContext* Context;
 	};
 }
 
@@ -37,9 +59,40 @@ int main(int argc, char** argv)
 			throw std::invalid_argument("Usage: AsterViewportCaptureTests <example-root> [--require-validation]");
 		Aster::VulkanContext context(nullptr, {arguments.size() == 3});
 		auto* device = context.GetRHIDevice();
+		Check(ImGui::GetCurrentContext() == nullptr);
+		Rejected<std::invalid_argument>([] { Aster::GuiRenderer invalid(nullptr); }, "graphics device");
+		Rejected<std::logic_error>([&] { Aster::GuiRenderer invalid(device); }, "current ImGui context");
 		GuiSession session;
 		ImGui::GetIO().IniFilename = nullptr;
+		{
+			auto owned = std::make_unique<Aster::GuiRenderer>(device);
+			Rejected<std::logic_error>([&] { Aster::GuiRenderer duplicate(device); }, "already has a renderer");
+			{
+				GuiSession other;
+				ImGui::GetIO().IniFilename = nullptr;
+				ImDrawData unused;
+				Rejected<std::logic_error>([&] { owned->Draw(nullptr, nullptr, unused); }, "owning ImGui context");
+				Rejected<std::logic_error>([&] { owned->PrepareReadback(); }, "owning ImGui context");
+				Rejected<std::logic_error>([&] { owned->VerifyReadback({}); }, "owning ImGui context");
+				owned.reset();
+				Check(ImGui::GetCurrentContext() == other.Context);
+				Check(ImGui::GetIO().BackendRendererName == nullptr && ImGui::GetIO().BackendFlags == 0);
+			}
+			Check(ImGui::GetCurrentContext() == session.Context);
+			Check(ImGui::GetIO().BackendRendererName == nullptr && ImGui::GetIO().BackendFlags == 0);
+		}
+		{
+			auto owned = std::make_unique<Aster::GuiRenderer>(device);
+			ImGui::SetCurrentContext(nullptr);
+			Rejected<std::logic_error>([&] { owned->PrepareReadback(); }, "owning ImGui context");
+			owned.reset();
+			Check(ImGui::GetCurrentContext() == nullptr);
+			ImGui::SetCurrentContext(session.Context);
+			Check(ImGui::GetIO().BackendRendererName == nullptr && ImGui::GetIO().BackendFlags == 0);
+		}
 		Aster::GuiRenderer gui(device);
+		ImDrawData unused;
+		Rejected<std::invalid_argument>([&] { gui.Draw(nullptr, nullptr, unused); }, "command list and framebuffer");
 		Aster::SceneViewport viewport(device, gui);
 		auto unavailable = [&]
 		{

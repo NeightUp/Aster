@@ -1,5 +1,26 @@
 # Validation record
 
+## GUI renderer context ownership — 2026-12-11
+
+GuiRenderer now rejects construction without a current ImGui context or when
+that context already has a renderer. Draw/readback operations require the
+captured owning context, and Draw rejects missing command/framebuffer pointers.
+These checks throw in Release, before ImGui assertions or pointer access.
+Destruction selects the still-live owning ImGui context, clears only its renderer
+state, and restores the caller's previous context. Both the graphics device and
+ImGui context must outlive the renderer; scene/GUI access remains on its owner
+thread and graphics frames remain serialized.
+
+The viewport GPU test now exercises missing/duplicate contexts, wrong-context
+draw/readback rejection, destruction while a second or no context is current,
+preserved foreign-context state and normal rendering after cleanup. Debug and
+Release configure/build and all 102 tests passed in each preset; the final
+null-context case additionally passed a focused Debug rebuild/recheck. All used
+the local GTX 1660 SUPER with NVRHI validation; Khronos layers remain unavailable.
+Whole-diff review, repository C++ formatting and git diff --check passed. Native
+Linux/macOS coverage is pending the next matrix. This is an independent API
+ownership fix, not a diagnosis of the earlier intermittent Windows editor failure.
+
 ## Observed presentation native matrix — 2026-12-11
 
 All 14 jobs for [0d5dac6](https://github.com/NeightUp/Aster/actions/runs/48775365222)

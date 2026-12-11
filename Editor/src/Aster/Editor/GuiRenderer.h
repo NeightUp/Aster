@@ -14,7 +14,11 @@ namespace Aster
 		bool UnicodeFont = false;
 	};
 
-	// Main-thread renderer. The owning context serializes frames and outlives this object.
+	// Main-thread renderer; the caller serializes graphics frames. The graphics
+	// device and the ImGui context current at construction must outlive this object.
+	// Draw/readback require that ImGui context to be current. Destruction selects
+	// the owning context temporarily and restores the caller's previous context.
+	// Only one renderer may be attached to each ImGui context.
 	class GuiRenderer
 	{
 	public:
@@ -31,12 +35,14 @@ namespace Aster
 		void UnregisterTexture(ImTextureRef texture);
 
 	private:
+		void CheckContext() const;
 		struct Texture
 		{
 			nvrhi::TextureHandle Image;
 			nvrhi::BindingSetHandle Bindings;
 		};
 		nvrhi::IDevice* m_Device;
+		ImGuiContext* m_Context;
 		nvrhi::ShaderHandle m_VertexShader, m_PixelShader;
 		nvrhi::InputLayoutHandle m_InputLayout;
 		nvrhi::BindingLayoutHandle m_BindingLayout;

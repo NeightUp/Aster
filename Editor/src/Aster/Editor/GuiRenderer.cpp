@@ -35,6 +35,7 @@ namespace Aster
 
 	GuiReadbackTest GuiRenderer::PrepareReadback(bool verifyUnicodeFont)
 	{
+		CheckContext();
 		if (!ImGui::GetCurrentContext() || !ImGui::GetFont() || !ImGui::GetFontBaked())
 			throw std::logic_error("GUI text verification requires an active ImGui font/frame");
 		if (verifyUnicodeFont)
@@ -63,6 +64,7 @@ namespace Aster
 
 	void GuiRenderer::VerifyReadback(const GuiReadbackTest& test)
 	{
+		CheckContext();
 		if (!ImGui::GetCurrentContext() || !test.Commands)
 			throw std::invalid_argument("GUI verification requires prepared geometry and its owning context");
 		nvrhi::TextureDesc desc;
@@ -117,10 +119,14 @@ namespace Aster
 			throw std::runtime_error("GUI clipping/texture/blending readback failed");
 	}
 
-	GuiRenderer::GuiRenderer(nvrhi::IDevice* device) : m_Device(device)
+	GuiRenderer::GuiRenderer(nvrhi::IDevice* device) : m_Device(device), m_Context(ImGui::GetCurrentContext())
 	{
 		if (!device)
 			throw std::invalid_argument("GUI requires a graphics device");
+		if (!m_Context)
+			throw std::logic_error("GUI renderer requires a current ImGui context");
+		if (ImGui::GetIO().BackendRendererName || ImGui::GetIO().BackendRendererUserData)
+			throw std::logic_error("ImGui context already has a renderer");
 		m_VertexShader = device->createShader(nvrhi::ShaderDesc().setShaderType(nvrhi::ShaderType::Vertex),
 											  AsterGuiVertexShader, sizeof(AsterGuiVertexShader));
 		m_PixelShader = device->createShader(nvrhi::ShaderDesc().setShaderType(nvrhi::ShaderType::Pixel),
@@ -157,6 +163,8 @@ namespace Aster
 
 	GuiRenderer::~GuiRenderer()
 	{
+		auto* previous = ImGui::GetCurrentContext();
+		ImGui::SetCurrentContext(m_Context);
 		for (auto* texture : ImGui::GetPlatformIO().Textures)
 			if (m_Textures.contains(texture->GetTexID()))
 			{
@@ -166,10 +174,19 @@ namespace Aster
 		auto& io = ImGui::GetIO();
 		io.BackendRendererName = nullptr;
 		io.BackendFlags &= ~(ImGuiBackendFlags_RendererHasVtxOffset | ImGuiBackendFlags_RendererHasTextures);
+		ImGui::SetCurrentContext(previous);
+	}
+	void GuiRenderer::CheckContext() const
+	{
+		if (ImGui::GetCurrentContext() != m_Context)
+			throw std::logic_error("GUI renderer requires its owning ImGui context to be current");
 	}
 
 	void GuiRenderer::Draw(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer, ImDrawData& data)
 	{
+		CheckContext();
+		if (!commands || !framebuffer)
+			throw std::invalid_argument("GUI drawing requires a command list and framebuffer");
 		if (data.Textures)
 			for (auto* texture : *data.Textures)
 			{

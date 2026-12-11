@@ -79,6 +79,14 @@ Minimized/out-of-date resize handling remains recoverable. Interrupted command
 recordings still submit/wait/collect before teardown; frame scheduling remains
 serialized. Graphics.PresentationFailure covers these paths with real WSI/GPU work.
 
+The editor GUI renderer captures its owning ImGui context at construction,
+rejects missing/duplicate renderer attachment and requires that context for
+Draw/readback. Destruction temporarily selects the owner and restores the
+caller's previous context, including a null selection. The graphics device and
+ImGui context must outlive the renderer, and the caller still serializes graphics
+frames. Viewport GPU tests cover context rejection, cleanup isolation and normal
+rendering afterward; this does not diagnose the earlier intermittent editor crash.
+
 Khronos validation is enabled when available; `--require-validation` fails clearly
 if it is absent. NVRHI validation is always enabled.
 
