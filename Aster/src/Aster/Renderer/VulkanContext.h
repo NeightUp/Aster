@@ -41,6 +41,11 @@ namespace Aster
 		// before tone mapping and the display overlay. Mutually exclusive with a model preview.
 		using FrameScene = FrameOverlay;
 		// Overlay resources must outlive submission; Present waits for GPU completion.
+		// Parameter-only validation errors are recoverable. A failure during GPU
+		// work or a frame callback faults presentation: later calls throw without
+		// acquiring images or invoking callbacks. Destroy/recreate the context.
+		// Recursive Present calls are rejected before GPU work; a callback may
+		// catch that logic_error and finish its original frame normally.
 		bool Present(const std::array<float, 4>& color, const FrameOverlay& overlay = {}, const FrameScene& scene = {},
 					 float exposure = 0);
 		nvrhi::IDevice* GetRHIDevice() const;

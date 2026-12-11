@@ -406,6 +406,10 @@ namespace Aster
 		{
 			if (!m_Window)
 				throw std::logic_error("Cannot present without a window");
+			if (m_PresentationFaulted)
+				throw std::logic_error("Presentation failed earlier; recreate the Vulkan context");
+			if (m_Presenting)
+				throw std::logic_error("Cannot present recursively from a frame callback");
 			if (scene && m_Preview)
 				throw std::invalid_argument("Choose a scene renderer or a model preview");
 			if (!std::isfinite(exposure) || exposure < -16 || exposure > 16)
@@ -413,6 +417,24 @@ namespace Aster
 			for (float channel : color)
 				if (!std::isfinite(channel))
 					throw std::invalid_argument("Clear color must be finite");
+			try
+			{
+				m_Presenting = true;
+				const bool presented = PresentFrame(color, overlay, scene, exposure);
+				m_Presenting = false;
+				return presented;
+			}
+			catch (...)
+			{
+				m_Presenting = false;
+				m_PresentationFaulted = true;
+				throw;
+			}
+		}
+
+		bool PresentFrame(const std::array<float, 4>& color, const FrameOverlay& overlay, const FrameScene& scene,
+						  float exposure)
+		{
 			auto size = m_Window->GetFramebufferSize();
 			if (size.first == 0 || size.second == 0)
 				return false;
@@ -972,6 +994,8 @@ namespace Aster
 
 	private:
 		ContextLease m_Lease;
+		bool m_PresentationFaulted = false;
+		bool m_Presenting = false;
 		vk::detail::DynamicLoader m_Loader;
 		Window* m_Window;
 		vk::UniqueInstance m_Instance;

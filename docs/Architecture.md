@@ -62,6 +62,15 @@ opaque pass, using source-over composition and depth testing without depth write
 They are excluded from shadow/SSAO depth. Equal-depth centers retain scene order;
 intersecting/self-overlapping transparent geometry remains a sorting limitation.
 The window must outlive its context, and all window operations use the main thread.
+Present rejects recursive calls before acquiring an image. A callback may catch
+that logic error and finish the original frame. Parameter-only validation errors
+leave presentation usable; exceptions during native/frame work fault further
+presentation until context destruction/recreation, preventing retries from
+retaining more unpresented images. Original exception types are preserved.
+Minimized/out-of-date resize handling remains recoverable. Interrupted command
+recordings still submit/wait/collect before teardown; frame scheduling remains
+serialized. Graphics.PresentationFailure covers these paths with real WSI/GPU work.
+
 Khronos validation is enabled when available; `--require-validation` fails clearly
 if it is absent. NVRHI validation is always enabled.
 

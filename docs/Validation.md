@@ -1,5 +1,43 @@
 # Validation record
 
+## Observed escaped-asset native matrix — 2026-12-11
+
+All 14 jobs for [470a390](https://github.com/NeightUp/Aster/actions/runs/48702839379)
+passed, including both sanitizer jobs, native Debug/Release builds, Windows
+packaging-only escaped-asset checks and Linux/macOS exported GPU startup.
+Presentation failure protection below has separate pending hosted validation.
+
+## Presentation failure and recursive calls — 2026-12-11
+
+An acquired swapchain image was retained when a frame callback threw, without a
+guard against repeated Present attempts. The new regression failed against the
+previous code at its retry-rejection assertion. Presentation now enters a fault
+state on native/frame exceptions and rejects subsequent calls before acquisition
+or callbacks. Input-only validation remains repairable. Recursive Present calls
+are rejected before native work; callers may catch that logic error within the
+original callback and complete normally. Original std/non-std exception types are
+re-thrown. Minimized/out-of-date handling and serialized scheduling are unchanged.
+
+The hidden-window GPU test exercises scene/overlay failures, bounded retries,
+recursive calls in both callback roles, input recovery, clean context recreation
+on the same window and resize. Its parent captures diagnostics through process
+exit, including errors emitted during teardown. The interrupted recording path
+still closes/submits/waits/collects before context destruction. This follows the
+[Khronos swapchain lifetime rule](https://docs.vulkan.org/refpages/latest/refpages/source/vkDestroySwapchainKHR.html)
+requiring outstanding acquired-image operations to complete before destruction.
+It does not diagnose the earlier intermittent editor failure or add pipelining.
+
+Debug configure/build and all 101 tests passed; the strengthened final callback
+cases then passed a focused Debug recheck. NVRHI validation ran on the local GTX
+1660 SUPER; local Khronos layers remain unavailable. Release configure/build and
+all 101 tests passed. The final stricter teardown wrapper passed in both presets
+with the workspace toolchain environment. A direct invocation without that PATH
+exited with STATUS_DLL_NOT_FOUND (0xC0000135): import inspection confirmed the
+development test needs libc++.dll/libunwind.dll. Restoring the toolchain PATH
+resolved it; this was not a reproduced native graphics crash.
+The unchanged core previously passed 76 headless tests. Linux strict-Khronos and
+macOS native checks are configured separately; hosted results are pending.
+
 ## Exported escaped-asset validation — 2026-12-10
 
 A dedicated private project now exercises escaped glTF property/extension keys,

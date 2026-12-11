@@ -145,6 +145,7 @@ jobs:
           ./build/graphics/Tests/AsterSceneRendererTests Examples
           ./build/graphics/Tests/AsterTransparencyTests Tests/Fixtures build/graphics/transparency-test-output
           ./build/graphics/Tests/AsterAmbientOcclusionTests
+          python3 Tests/PresentationFailureSmoke.py ./build/graphics/Tests/AsterPresentationTests
       - name: macOS editor and live controls
         if: runner.os == 'macOS'
         run: |
@@ -167,6 +168,9 @@ jobs:
       - name: Linux validated presentation and resize
         if: runner.os == 'Linux'
         run: xvfb-run -a ./build/graphics/AsterRuntime --smoke --model Tests/Fixtures/Triangle.glb --require-validation
+      - name: Linux validated presentation failure cleanup
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python3 Tests/PresentationFailureSmoke.py ./build/graphics/Tests/AsterPresentationTests --require-validation
       - name: Linux validated editor and resize
         if: runner.os == 'Linux'
         run: xvfb-run -a ./build/graphics/AsterEditor --smoke --project Examples/Graphics.asterproject --require-validation
