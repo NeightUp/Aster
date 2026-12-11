@@ -1,5 +1,27 @@
 # Validation record
 
+## Graphics submission completion — 2026-12-11
+
+Present now waits for the exact NVRHI graphics submission value using the
+backend-owned Vulkan timeline semaphore. The pinned backend signals that value
+in the same submission as the command buffers. A zero submission, missing
+semaphore or unsuccessful native wait throws in Release as well as Debug.
+The public callback-resource completion contract remains synchronous, while
+queued presentation no longer requires a device-wide idle on every frame.
+Per-image presentation semaphores, graphics-completed acquire semaphore reuse,
+and device-idle resize/shutdown/interrupted-recording cleanup are preserved.
+This does not introduce overlapping graphics frames or establish a speedup.
+
+The presentation GPU test now runs 96 frames and polls an NVRHI completion query
+immediately after each Present, without an additional wait. Existing exception,
+retry, context recreation and resize checks remain in the same captured process.
+Debug configure/build and all 101 tests passed on the local GTX 1660 SUPER with
+NVRHI validation; local Khronos layers remain unavailable. Release configure/build
+and all 101 tests also passed. Whole-diff review covered submission identity,
+callback resource lifetime, semaphore reuse, failure propagation and teardown.
+Repository C++ formatting and git diff --check passed. The headless core is
+unchanged; Linux/macOS strict/native checks and sanitizers remain pending CI.
+
 ## Observed escaped-asset native matrix — 2026-12-11
 
 All 14 jobs for [470a390](https://github.com/NeightUp/Aster/actions/runs/48702839379)

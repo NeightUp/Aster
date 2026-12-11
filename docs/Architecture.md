@@ -21,7 +21,9 @@ Debug and Release for each target OS, alongside the existing headless matrix and
 two sanitizer jobs. Configuration-dependent SDK tools and artifact names follow
 the selected build. The expanded 14-job matrix passed for 376a52e, 33d4ab7 and
 5e1d5bb, including Windows manifest/deep project checks and portable UTF-8
-validation. Later glTF decoding changes have separate pending hosted coverage.
+validation. The 470a390 matrix also passed all 14 jobs, including escaped glTF
+assets through native exported startup on Linux/macOS. Later presentation
+changes have separate pending hosted coverage.
 Windows hosted graphics jobs audit/build/package while local Windows GPU tests
 remain separate from Linux/macOS hosted presentation checks.
 
@@ -53,8 +55,12 @@ composition. The editor viewport and runtime preview share this path.
 mesh drawing without editor dependencies. `AsterRuntime --scene` loads authored
 scene meshes, HDR environments and cameras through it. Unlit
 materials skip lighting but receive the same global display transform.
-Frames are serialized with device-idle waits for lifecycle correctness. Frame
-pipelining remains performance work; the delivered lighting passes and their
+Graphics submissions remain synchronous: Present waits on NVRHI's graphics
+timeline at the exact submitted value, then collects completed command resources.
+It does not drain queued presentation every frame. Acquire semaphore reuse is
+protected by graphics completion; presentation semaphores remain per-image.
+Resize, shutdown and interrupted-recording cleanup still wait for device idle.
+Frame pipelining remains performance work; the delivered lighting passes and their
 limits are described below. One Vulkan context
 is supported per process because the static NVRHI backend uses a global dispatcher.
 Blended primitives are ordered globally by bounds-center clip depth after the

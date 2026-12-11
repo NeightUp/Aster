@@ -40,12 +40,14 @@ namespace Aster
 			m_Commands->close();
 			m_Closed = true;
 		}
-		void Submit()
+		// Returns NVRHI's queue-local submission ID for completion tracking.
+		uint64_t Submit()
 		{
 			if (!m_Closed)
 				Close();
-			m_Device->executeCommandList(m_Commands);
+			const uint64_t submission = m_Device->executeCommandList(m_Commands);
 			m_Active = false;
+			return submission;
 		}
 
 	private:

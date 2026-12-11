@@ -40,7 +40,8 @@ namespace Aster
 		// Optional scene callback draws into cleared linear HDR + D32 attachments
 		// before tone mapping and the display overlay. Mutually exclusive with a model preview.
 		using FrameScene = FrameOverlay;
-		// Overlay resources must outlive submission; Present waits for GPU completion.
+		// Overlay resources must outlive submission; Present waits for its graphics
+		// submission to complete, without waiting for the display to consume the image.
 		// Parameter-only validation errors are recoverable. A failure during GPU
 		// work or a frame callback faults presentation: later calls throw without
 		// acquiring images or invoking callbacks. Destroy/recreate the context.

@@ -479,13 +479,25 @@ namespace Aster
 			commands->commitBarriers();
 			recording.Close();
 			m_Backend->queueSignalSemaphore(nvrhi::CommandQueue::Graphics, *m_Finished[index], 0);
-			recording.Submit();
+			const uint64_t submission = recording.Submit();
+			if (submission == 0)
+				throw std::runtime_error("Graphics submission returned no completion value");
 			m_Initialized[index] = true;
 			vk::PresentInfoKHR present;
 			present.setWaitSemaphores(*m_Finished[index]).setSwapchains(*m_Swapchain).setImageIndices(index);
 			auto result = m_Queue.presentKHR(&present);
-			// Serialized bootstrap frames prioritize lifetime correctness; pipelining comes with the renderer.
-			m_Device->waitIdle();
+			// NVRHI signals its graphics tracking timeline with the returned submission
+			// ID. Finish callback resources and consume the acquire semaphore before
+			// returning, without also draining the presentation operation. Presentation
+			// semaphores remain per-image; resize and shutdown still drain the device.
+			const vk::Semaphore completion = m_Backend->getQueueSemaphore(nvrhi::CommandQueue::Graphics);
+			if (!completion)
+				throw std::runtime_error("Graphics queue has no completion semaphore");
+			vk::SemaphoreWaitInfo wait;
+			wait.setSemaphores(completion).setValues(submission);
+			const auto waited = m_Device->waitSemaphores(&wait, std::numeric_limits<uint64_t>::max());
+			if (waited != vk::Result::eSuccess)
+				throw std::runtime_error("Graphics completion wait failed: " + vk::to_string(waited));
 			m_RHI->runGarbageCollection();
 			if (result == vk::Result::eErrorOutOfDateKHR || result == vk::Result::eSuboptimalKHR ||
 				acquired == vk::Result::eSuboptimalKHR)

@@ -4,6 +4,7 @@
 #include <array>
 #include <iostream>
 #include <limits>
+#include <nvrhi/nvrhi.h>
 #include <source_location>
 #include <stdexcept>
 #include <string_view>
@@ -117,10 +118,18 @@ int main(int argc, char** argv)
 		// images. The same window can host a new context and a resized swapchain.
 		{
 			Aster::VulkanContext context(&window, settings);
-			for (size_t frame = 0; frame < 4; ++frame)
+			auto* device = context.GetRHIDevice();
+			auto completed = device->createEventQuery();
+			Check(completed != nullptr);
+			// Enough frames to reuse every swapchain image and its semaphore many
+			// times. Polling must succeed immediately, without a second GPU wait.
+			for (size_t frame = 0; frame < 96; ++frame)
 			{
 				window.PollEvents();
 				Check(context.Present(clear));
+				device->setEventQuery(completed, nvrhi::CommandQueue::Graphics);
+				Check(device->pollEventQuery(completed));
+				device->resetEventQuery(completed);
 			}
 			window.Resize(160, 112);
 			window.PollEvents();
