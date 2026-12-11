@@ -117,6 +117,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'MSVC game export failed' }
           python tools/ExportGame.py verify build/EngineValidation-Windows.zip
           if ($LASTEXITCODE -ne 0) { throw 'MSVC game verification failed' }
+          python Tests/EscapedAssetSmoke.py (Get-Command cmake).Source build/graphics build/graphics/${{ matrix.configuration }}/AsterSceneTool.exe build/export-escaped-smoke-output --config ${{ matrix.configuration }} --package-only
+          if ($LASTEXITCODE -ne 0) { throw 'MSVC escaped asset export check failed' }
       - name: Linux validated GPU readback
         if: runner.os == 'Linux'
         run: ./build/graphics/AsterRuntime --gpu-test --require-validation
@@ -159,6 +161,9 @@ jobs:
         run: |
           ./build/graphics/AsterRuntime --smoke --silent-audio --scene Examples/BlockFall.aster.json
           python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/BlockFall.asterproject Examples/BlockFall.asterexport build/export-blockfall-smoke-output --config ${{ matrix.configuration }}
+      - name: macOS escaped asset export and presentation
+        if: runner.os == 'macOS'
+        run: python3 Tests/EscapedAssetSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool build/export-escaped-smoke-output --config ${{ matrix.configuration }}
       - name: Linux validated presentation and resize
         if: runner.os == 'Linux'
         run: xvfb-run -a ./build/graphics/AsterRuntime --smoke --model Tests/Fixtures/Triangle.glb --require-validation
@@ -206,6 +211,9 @@ jobs:
       - name: Linux validated exported game
         if: runner.os == 'Linux'
         run: xvfb-run -a python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/export-game-smoke-output --config ${{ matrix.configuration }} --require-validation
+      - name: Linux validated escaped asset export and presentation
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python3 Tests/EscapedAssetSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool build/export-escaped-smoke-output --config ${{ matrix.configuration }} --require-validation
       - name: Linux clean runtime image
         if: runner.os == 'Linux'
         run: docker build --tag aster-runtime-check:local --file Tests/Deployment/Ubuntu24.Dockerfile Tests/Deployment

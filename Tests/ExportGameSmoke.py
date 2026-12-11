@@ -27,18 +27,21 @@ def run(command, **options):
     return result
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     for argument in ("cmake", "build", "scene_tool", "project", "recipe", "scratch"):
         parser.add_argument(argument, type=Path)
     parser.add_argument("--config", default="Release")
     parser.add_argument("--require-validation", action="store_true")
     parser.add_argument("--loader-only", action="store_true")
+    parser.add_argument("--package-only", action="store_true", help="Validate the archive without launching a runtime")
     parser.add_argument("--deep-paths", action="store_true", help="Exercise Windows runtime file I/O beyond MAX_PATH")
     parser.add_argument("--container-image", help="Run the game in a prebuilt Linux runtime-only Docker image")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.loader_only and args.require_validation:
         parser.error("Loader-only checks do not perform GPU validation")
+    if args.package_only and (args.loader_only or args.require_validation or args.container_image or args.deep_paths):
+        parser.error("Package-only checks do not launch a loader, GPU or container")
     if args.container_image and (sys.platform != "linux" or args.loader_only):
         parser.error("Container checks require a Linux game and full game smoke mode")
     if args.deep_paths:
@@ -86,6 +89,9 @@ def main():
          "--runtime-install", str(sdk), "--project", str(project), "--recipe", str(recipe),
          "--output", str(archive)], env=environment, timeout=120)
     run([sys.executable, str(exporter), "verify", str(archive)], env=environment, timeout=60)
+    if args.package_only:
+        print("Verified exported archive (runtime not launched):", archive)
+        return
     game = root / "extracted-\u00e9-\u4e2d\u6587"
     with zipfile.ZipFile(archive) as package:
         manifest = json.loads(package.read("AsterManifest.json"))

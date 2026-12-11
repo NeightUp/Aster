@@ -324,3 +324,22 @@ The runtime has no editor or live agent transport. Signing/notarization,
 complete clean-machine checks
 on all target systems remain pending. The hosted macOS GPU results are recorded
 above; physical-device coverage remains limited.
+
+
+## Escaped asset validation fixture
+
+Tests/EscapedAssetSmoke.py creates a private project through AsterSceneTool,
+authors its scene through validated document commands, and exports it using the
+normal shared engine plan and staged checks. Its glTF source contains escaped
+property/extension keys, names, BMP/astral resource filenames and escaped slashes.
+The full mode reuses standalone startup, Unicode extraction, unrelated-CWD and
+macOS LaunchServices checks; a Lua script asserts its Unicode mesh reference.
+Original source bytes must remain unchanged.
+
+Runtime.ExportedEscapedAssets is an explicit GPU CTest. Hosted Linux/macOS
+Debug/Release workflows invoke the same fixture with their graphics checks.
+Windows hosted CI uses --package-only, which builds/verifies the archive and
+returns before runtime extraction/launch, without requiring a Vulkan provider.
+--loader-only is a separate provider check and does not execute gameplay. Both
+modes reject --require-validation instead of implying a GPU check. Native results
+are recorded in Validation.md after observation.

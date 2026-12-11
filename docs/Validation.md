@@ -1,5 +1,37 @@
 # Validation record
 
+## Exported escaped-asset validation — 2026-12-10
+
+A dedicated private project now exercises escaped glTF property/extension keys,
+quoted names and Unicode/surrogate resource filenames through export planning,
+staged decode, ZIP verification and standalone runtime startup. Scene creation
+and edits use AsterSceneTool's shared document model. Its Lua OnCreate/OnUpdate
+assert the UTF-8 mesh reference/index, and source bytes must stay unchanged.
+The reusable export smoke accepts explicit argv without changing normal CLI use.
+Package-only checks return after archive verification, and loader-only checks do
+not run gameplay; both reject GPU-validation requests. Hosted Windows uses the
+provider-independent packaging mode; Linux/macOS full presentation is configured
+in both configurations. This configuration is not an observed native pass.
+
+The focused Debug exported game passed, including the flat application-layout
+fixture and unrelated-CWD startup. Debug and Release configure/build and all 100 tests passed in each preset.
+Package-only and loader-only modes passed, followed by a focused final Debug GPU
+recheck. Six invalid mode combinations returned status 2 before fixture creation.
+The preceding engine source passed all 76 headless tests. Python syntax,
+actionlint and git diff --check passed. Entire-diff review covered shared-model
+authoring, source ownership, mode/validation separation, reused launch cleanup,
+per-platform CI capability and Debug/Release path propagation.
+
+## Observed portable UTF-8/export matrix — 2026-12-10
+
+All 14 jobs for [5e1d5bb](https://github.com/NeightUp/Aster/actions/runs/48697635326)
+passed, including Debug/Release graphics on all three OSes, Linux clean runtime
+startup and both sanitizers. This includes the portable UTF-8 validator, export
+startup envelope checks and PNG watchdog. The preceding 62e6d81 run was
+superseded/cancelled by the newer commit; its partial results are not a full pass.
+The later glTF URI/JSON decoding and escaped export fixture changes have separate
+pending hosted checks.
+
 ## glTF JSON string decoding — 2026-12-10
 
 The pinned cgltf parser retains raw JSON escapes in its string fields/property

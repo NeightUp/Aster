@@ -19,8 +19,9 @@ created before this policy are outside its group. This scheduling policy does
 not diagnose unrelated runner-side cancellations. Graphics CI now configures both
 Debug and Release for each target OS, alongside the existing headless matrix and
 two sanitizer jobs. Configuration-dependent SDK tools and artifact names follow
-the selected build. The expanded 14-job matrix passed for 376a52e and
-33d4ab7, including Windows manifest/deep project checks in both configurations.
+the selected build. The expanded 14-job matrix passed for 376a52e, 33d4ab7 and
+5e1d5bb, including Windows manifest/deep project checks and portable UTF-8
+validation. Later glTF decoding changes have separate pending hosted coverage.
 Windows hosted graphics jobs audit/build/package while local Windows GPU tests
 remain separate from Linux/macOS hosted presentation checks.
 
@@ -312,6 +313,10 @@ escaped keys, names, resource URIs and surrogate pairs, preserving GLB binary
 chunks while updating JSON/header lengths. It rejects malformed text, NUL strings
 and JSON depth beyond 256; source/output remain bounded to 64 MiB. Owned normalized
 input outlives parser/BIN views and stays within the cgltf allocation budget.
+An owned escaped-asset project uses shared document commands and validated export
+planning; its opt-in GPU check runs the extracted runtime and Lua references.
+Hosted Windows coverage is packaging-only; Linux/macOS GPU coverage is configured
+separately and recorded after observation.
 HDR float decoding is also available for later IBL work.
 `MeshRendererComponent` references a model path/mesh index and participates in
 scene validation, serialization and agent inspection. GPU mesh upload and an unlit
