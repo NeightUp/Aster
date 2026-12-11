@@ -19,8 +19,8 @@ created before this policy are outside its group. This scheduling policy does
 not diagnose unrelated runner-side cancellations. Graphics CI now configures both
 Debug and Release for each target OS, alongside the existing headless matrix and
 two sanitizer jobs. Configuration-dependent SDK tools and artifact names follow
-the selected build. The expanded 14-job matrix passed for 376a52e; subsequent
-Windows manifest changes have separate pending hosted checks.
+the selected build. The expanded 14-job matrix passed for 376a52e and
+33d4ab7, including Windows manifest/deep project checks in both configurations.
 Windows hosted graphics jobs audit/build/package while local Windows GPU tests
 remain separate from Linux/macOS hosted presentation checks.
 
@@ -458,8 +458,11 @@ MinGW compiles an owned RT_MANIFEST resource. C/C++ warning options are scoped
 away from RC compilation. The static library does not set process-wide policy.
 Actual deep-path project/export tests are distinct from optional GPU checks.
 Windows graphics executable paths currently remain below 260 UTF-16 code units:
-a longer native binary location triggered fail-fast during Vulkan startup on the
-local stack, so the provider adapter rejects it before loading Vulkan. Asset and
+a longer native binary location triggered fail-fast in the NVIDIA ICD during
+headless vkCreateInstance on the local stack, including a child-only run with
+implicit layers disabled (confirmed by loader logging). The precise private
+driver failure remains unknown;
+the provider adapter rejects this path before loading Vulkan. Asset and
 project paths remain eligible for long file I/O; no machine settings are changed.
 
 ## Original specification acceptance map
@@ -474,11 +477,15 @@ version-2 ZIPs with MacOS/Resources/Frameworks roles and a canonical unsigned
 Info.plist. Identifiers/versions are configurable through the exporter CLI,
 macOS export dialog and revision-checked live export.start;
 old SDKs retain flat version-1 exports. Verification checks layout, bounded plist
-metadata and SDK-bound executable/library hashes. Portable opaque archive tests
+metadata and SDK-bound executable/library hashes. Both package versions verify
+bounded UTF-8 startup metadata and the exact start-scene entry in Content, and
+reject file/directory ancestor conflicts before extraction. Scene/asset decoding
+remains in the shared engine-backed creation path. Portable opaque archive tests
 are separate from the configured actual macOS exported loader/game checks;
 native results are recorded only after observation. A further LaunchServices
 open/log check passed macOS Debug graphics for 4712e3a, including custom live
-export metadata. Release coverage awaits the expanded matrix. Download quarantine,
+export metadata. Both macOS graphics configurations subsequently passed in the 376a52e and
+33d4ab7 matrices, including exported presentation. Download quarantine,
 signing and notarization remain distribution work.
 
 | Requirement | Delivered implementation | Validation / remaining limit |

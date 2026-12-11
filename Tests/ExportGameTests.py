@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from PackageStartupChecks import check_startup_metadata
 
 
 def main():
@@ -83,6 +84,7 @@ def main():
     if exporter.verify_package(output) != manifest or scene_path.read_text(encoding="utf-8") != json.dumps(scene):
         raise RuntimeError("Package verification or source preservation failed")
     original = output.read_bytes()
+    check_startup_metadata(exporter, output, root)
     try:
         exporter.export_game(args.scene_tool, sdk, project, recipe, output)
     except FileExistsError:

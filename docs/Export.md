@@ -265,13 +265,17 @@ without replacing an existing destination: Windows rename or same-filesystem
 POSIX hard-link publication. Filesystems without the needed operation report an
 error. Reserved staging is cleaned on success/failure. Archive entries are regular
 files. Verification rejects symlink entries, unsafe paths, Unicode-normalized case
-collisions and unlisted entries.
+collisions, file/directory ancestor conflicts and unlisted entries.
 Permission checks include rejection of set-user-ID, set-group-ID and sticky bits.
 Archive limits are 16384 entries, 1 GiB uncompressed data and a 4 MiB manifest;
 the asset plan's stricter limits still apply.
 
 Verify checks archive paths, recorded sizes/hashes/permissions and SDK/binary
-consistency. Version-2 verification also requires canonical XML plist data
+consistency. Both package versions require bounded UTF-8 version-1 game metadata,
+its exact fields and types, a valid name and portable start-scene path, and an
+exact matching start-scene entry beneath Content. These envelope/path checks do
+not decode scenes or assets; create retains shared engine validation of the
+source and staged project. Version-2 verification also requires canonical XML plist data
 bounded to 64 KiB, checks its fields against game/SDK metadata, and rejects files
 outside the application roles. This intentionally excludes plist modifications and signing-specific files;
 a future signing workflow must define its own final-package verification.

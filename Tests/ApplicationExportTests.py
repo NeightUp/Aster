@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from PackageStartupChecks import check_startup_metadata
 
 
 def reject(function):
@@ -69,6 +70,7 @@ def main():
     if manifest["version"] != 2 or manifest["runtime"] != exporter.BUNDLE_CONTENTS + "MacOS/AsterRuntime" or exporter.verify_package(output) != manifest:
         raise RuntimeError("Application layout or round trip failed")
     resources = exporter.BUNDLE_CONTENTS + "Resources/"
+    check_startup_metadata(exporter, output, root)
     plist_path = exporter.BUNDLE_CONTENTS + "Info.plist"
     library_path = exporter.BUNDLE_CONTENTS + "Frameworks/libMoltenVK.dylib"
     with zipfile.ZipFile(output) as package:

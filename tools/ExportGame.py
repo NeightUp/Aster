@@ -129,6 +129,20 @@ def application_plist(info, name, runtime, bundle_id=None, bundle_version=None):
     return plistlib.dumps(result, fmt=plistlib.FMT_XML, sort_keys=True)
 
 
+def game_metadata(data):
+    """Check the startup envelope without executing or decoding scene content."""
+    if len(data) > 65536:
+        raise ValueError("Game metadata exceeds limit")
+    game = read_json(data.decode("utf-8-sig"))
+    if (not isinstance(game, dict) or set(game) != {"format", "version", "name", "startScene"}
+            or game["format"] != "aster.game" or type(game["version"]) is not int or game["version"] != 1
+            or not isinstance(game["name"], str) or not 1 <= len(game["name"].encode("utf-8")) <= 256
+            or any(ord(c) < 32 or ord(c) == 127 for c in game["name"])):
+        raise ValueError("Invalid game startup metadata")
+    relative_path(game["startScene"])
+    return game
+
+
 def verify_package(archive):
     with zipfile.ZipFile(archive) as package:
         entries = package.infolist()
@@ -141,6 +155,10 @@ def verify_package(archive):
             if entry.is_dir() or mode not in (0, stat.S_IFREG) or ((entry.external_attr >> 16) & 0o7000) or path_key(entry.filename) in names:
                 raise ValueError("Package contains duplicate/nonregular entries or special permission bits")
             names[path_key(entry.filename)] = entry
+        for entry in entries:
+            for parent in PurePosixPath(entry.filename).parents:
+                if str(parent) != "." and path_key(str(parent)) in names:
+                    raise ValueError("Package file conflicts with an ancestor directory")
         manifest_entry = package.getinfo("AsterManifest.json")
         if manifest_entry.file_size > 4 * 1024 * 1024:
             raise ValueError("Package manifest exceeds limit")
@@ -178,6 +196,12 @@ def verify_package(archive):
             hashes[name] = record["sha256"]
         if expected != {entry.filename for entry in entries} or runtime not in expected or resources + "AsterGame.json" not in expected or resources + "AsterRuntimeInfo.json" not in expected:
             raise ValueError("Package contents do not match manifest")
+        game_entry = package.getinfo(resources + "AsterGame.json")
+        if game_entry.file_size > 65536:
+            raise ValueError("Game metadata exceeds limit")
+        game = game_metadata(package.read(game_entry))
+        if resources + "Content/" + game["startScene"] not in hashes:
+            raise ValueError("Game start scene is missing from package content")
         if package.getinfo(resources + "AsterRuntimeInfo.json").file_size > 65536:
             raise ValueError("Runtime SDK metadata exceeds limit")
         info = runtime_metadata(package.read(resources + "AsterRuntimeInfo.json"), runtime_path.name)
@@ -196,10 +220,6 @@ def verify_package(archive):
             plist = plistlib.loads(data)
             if not isinstance(plist, dict) or not isinstance(plist.get("CFBundleIdentifier"), str) or not isinstance(plist.get("CFBundleVersion"), str):
                 raise ValueError("Invalid application plist")
-            game_entry = package.getinfo(resources + "AsterGame.json")
-            if game_entry.file_size > 65536:
-                raise ValueError("Game metadata exceeds limit")
-            game = read_json(package.read(game_entry))
             if data != application_plist(info, game["name"], runtime_path.name, plist["CFBundleIdentifier"], plist["CFBundleVersion"]):
                 raise ValueError("Application plist does not match canonical package metadata")
             allowed = {runtime, plist_path, resources + "AsterGame.json", resources + "AsterRuntimeInfo.json"}

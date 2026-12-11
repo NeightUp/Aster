@@ -1,5 +1,29 @@
 # Validation record
 
+## Export startup metadata verification — 2026-12-10
+
+A regression control confirmed the previous flat-package verifier accepted a
+hash-consistent archive with AsterGame.json equal to an empty array. Verification
+now checks the bounded UTF-8 startup envelope for both package versions: exact
+fields, integer version, name byte/control limits, portable start-scene path and
+an exact entry beneath Content. It also rejects file/directory ancestor conflicts
+using the same Unicode-normalized case key as duplicate-file checks. These checks
+do not deserialize scenes/assets; creation retains shared engine validation of
+both source and staged content, without bypassing document ownership/history.
+
+Shared flat/application tests build 70 tampered archives with recomputed hashes,
+covering field/type/version errors, duplicate JSON keys, UTF-16/invalid UTF-8,
+Unicode name byte limits, oversized metadata, missing/escaping/case-mismatched
+start scenes and ancestor conflicts. Rejected archives remain byte-for-byte
+unchanged. Valid UTF-8 BOM input, 256-byte names and exactly 64 KiB metadata are
+also checked. Debug and Release configure/build and all 97 tests passed in each
+preset; all 74 headless tests passed. Both export tests were rechecked in
+Debug/headless after adding valid boundary cases; Release included them in its
+full pass. Hosted coverage for this change is pending. Python syntax, repository C++ formatting and git diff --check passed.
+Entire-diff review covered bounded reads, strict JSON types, UTF-8 byte limits,
+exact content membership, both package layouts, immutable verification and the
+unchanged engine-backed create path.
+
 ## PNG client timeout diagnostics — 2026-12-10
 
 The unchanged PNG client passed its hosted Windows Release retry, leaving the
@@ -33,7 +57,16 @@ GTX 1660 SUPER, with silent/offline audio.
 
 A separate attempt to run the graphics binary itself from an overlong extraction
 path failed with 0xC0000409 after window creation and before Vulkan readiness.
-The exact external failure is not isolated. The Vulkan provider adapter now
+An owned LLDB headless reproduction stopped at the same 0xC0000409 in
+`nvoglv64.dll` during `vkCreateInstance`, without creating a window. Its stack
+also included the Vulkan loader and capture hooks; private driver symbols were
+unavailable. A separate child-only run with `VK_LOADER_LAYERS_DISABLE=~implicit~`
+still exited with 0xC0000409. A logged control confirmed the loader disabled
+implicit layers and set up the application/loader/driver chain without layers.
+The filter follows the [Khronos loader documentation](https://github.com/KhronosGroup/Vulkan-Loader/blob/main/docs/LoaderLayerInterface.md).
+This does not identify the precise private driver
+failure or establish behavior on other drivers. No system settings were changed.
+The Vulkan provider adapter now
 rejects Windows executable pathnames of 260 or more UTF-16 code units before
 loading the provider; the CPU native test checks that controlled diagnostic with
 --loader-test. File-I/O support is separate from this graphics constraint and
@@ -46,8 +79,13 @@ explicit FreeLibrary result check. Entire-diff review covered application opt-in
 CMake 3.25 manifest handling, RC/compiler-option scoping, shared document/export
 validation, guarded Vulkan startup, explicit native executable selection and
 owned test fixtures. C++ formatting, Python syntax, actionlint and git diff --check
-passed. Hosted MSVC manifest merging/resource inspection and other platform
-regressions await the next push; the host policy is queried without modification.
+passed. Hosted MSVC manifest merging/resource inspection and actual deep project/export
+checks passed in Windows Debug and Release for 33d4ab7, including both graphics
+configurations. All 14 jobs for
+[33d4ab7](https://github.com/NeightUp/Aster/actions/runs/48693259357) subsequently
+passed, including both Linux/macOS graphics configurations, clean Linux runtime
+checks and both sanitizers. These results precede the new startup-verifier checks.
+The host policy is queried without modification.
 
 ## Debugger and PNG-client follow-up — 2026-12-10
 
@@ -74,7 +112,7 @@ both retries succeeded. All 14 hosted jobs for
 [376a52e](https://github.com/NeightUp/Aster/actions/runs/48659145691) passed, including
 Debug/Release graphics on all three OSes, Linux clean runtime checks and both
 sanitizers. The original timeout remains unexplained; the retry is not a claimed
-fix. The Windows manifest/path changes above have separate pending hosted checks.
+fix. The Windows manifest/path changes subsequently passed all 14 jobs for 33d4ab7.
 
 ## GCC export-test shadow warning — 2026-12-10
 
