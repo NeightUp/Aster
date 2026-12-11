@@ -1,5 +1,43 @@
 # Validation record
 
+## macOS ad-hoc signing compatibility — 2026-12-11
+
+The export smoke has an explicit macOS-only ad-hoc signing mode, configured
+for both loader-only and full-game startup in Debug/Release graphics CI.
+It signs a detached application copy inside out, verifies nested code strictly,
+requires a changed AsterGame.json resource to fail verification with status 1,
+restores its bytes, re-verifies and launches directly and via LaunchServices.
+The original export ZIP is reverified and remains unsigned/SDK-bound.
+This validates packaging compatibility only, without identity credentials,
+notarization, quarantine checks or publisher signing support.
+
+Portable orchestration checks passed for copy ownership, no-overwrite behavior,
+command ordering, metadata restoration after verifier failures/timeouts and
+rejection of status 0/2 as a claimed tamper failure. Windows rejected the explicit
+mode before filesystem changes. Python syntax, actionlint and git diff --check
+passed. Debug and Release configure/build and all 102 CTest entries passed in
+each preset. Whole-diff review covered copy ownership, native command order,
+exception restoration, explicit mode validation and unchanged archive publication.
+Actual macOS signing remains pending hosted validation; portable mocks do not
+establish signature or native startup correctness.
+
+## Interactive BlockFall review — 2026-12-11
+
+The Release runtime from 0d5dac6 launched the authored BlockFall scene without
+the development toolchain PATH, using offline audio on the GTX 1660 SUPER.
+Computer-use screenshots confirmed the board, landing ghost, next-piece preview,
+score and instructions at the initial size and maximized. P displayed the pause
+panel, R restored the seeded starting game, and Space locked a piece and visibly
+updated the score. This review did not establish physical arrow-key behavior.
+The Release editor also opened this project without saved layout preferences;
+its authored camera, isolated Play, Pause, one-tick Step (989 to 990) and Stop
+were checked through the GUI. Stop restored the original 25-entity authoring
+scene. The editor exited with status 0 and empty stderr.
+The runtime process exited normally after 2,267 presented frames and 3,670 fixed
+steps, with empty stderr. A separate --loader-test also returned success without
+the toolchain environment. These local observations do not replace native
+Linux/macOS or downloaded-package Gatekeeper/signing validation.
+
 ## Graphics submission completion — 2026-12-11
 
 Present now waits for the exact NVRHI graphics submission value using the

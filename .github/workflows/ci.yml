@@ -126,7 +126,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           ctest --test-dir build/graphics --output-on-failure -R '^Graphics.BundledVulkanLoader$'
-          python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/export-loader-smoke-output --config ${{ matrix.configuration }} --loader-only
+          python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/export-loader-smoke-output --config ${{ matrix.configuration }} --loader-only --adhoc-sign
       - name: Prepare macOS validation archive
         if: runner.os == 'macOS'
         run: cp "$(find build/export-loader-smoke-output -name Game.zip -print -quit)" "build/Aster-Validation-macOS-${{ runner.arch }}-${{ matrix.configuration }}-${{ github.sha }}.zip"
@@ -156,7 +156,7 @@ jobs:
           python3 Tests/AgentEditorSmoke.py ./build/graphics/AsterEditor ./build/graphics/agent-editor-test-output
       - name: macOS exported game presentation
         if: runner.os == 'macOS'
-        run: python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/export-gpu-smoke-output --config ${{ matrix.configuration }}
+        run: python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/export-gpu-smoke-output --config ${{ matrix.configuration }} --adhoc-sign
       - name: macOS BlockFall runtime and export
         if: runner.os == 'macOS'
         run: |

@@ -343,3 +343,23 @@ returns before runtime extraction/launch, without requiring a Vulkan provider.
 --loader-only is a separate provider check and does not execute gameplay. Both
 modes reject --require-validation instead of implying a GPU check. Native results
 are recorded in Validation.md after observation.
+
+## macOS signing compatibility check
+
+ExportGameSmoke.py --adhoc-sign is an explicit macOS-only validation mode.
+It copies the extracted application to a private Unicode-named test bundle,
+signs each nested native library and then the application with an ad-hoc identity,
+and verifies the bundle with codesign --verify --deep --strict. A deliberate
+metadata-resource change must fail verification; the original bytes are restored
+and verification must pass again before direct and LaunchServices startup.
+Both loader-only and full game modes are configured in macOS Debug/Release CI.
+Portable orchestration tests check ownership and rollback, without establishing
+native signature validity. Actual hosted results are recorded separately.
+
+This follows Apple's [inside-out signing and deep verification guidance](https://developer.apple.com/library/archive/technotes/tn2206/).
+The SDK-bound export ZIP remains unchanged and is verified again afterward.
+The signed test copy is not a distributable Aster archive: code signing changes
+binary hashes and adds resource-seal files outside the current archive schema.
+Publisher identity, hardened-runtime policy, notarization, quarantine and a signed
+distribution format remain separate work; this check uses no certificate,
+account, network submission or machine security changes.

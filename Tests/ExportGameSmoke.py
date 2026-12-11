@@ -27,6 +27,33 @@ def run(command, **options):
     return result
 
 
+def prepare_adhoc_application(executable, root):
+    """Copy an already verified v2 application; never modify its SDK-bound archive."""
+    application = executable.parents[2]
+    signed = root / "ad-hoc-\u00e9-\u4e2d\u6587.app"
+    shutil.copytree(application, signed)
+    contents = signed / "Contents"
+    for library in sorted((contents / "Frameworks").iterdir()):
+        run(["/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none", str(library)], timeout=30)
+    # Sign nested libraries individually, then the outer application. --deep
+    # belongs on verification, not on signing commands.
+    run(["/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none", str(signed)], timeout=30)
+    verify = ["/usr/bin/codesign", "--verify", "--deep", "--strict", str(signed)]
+    run(verify, timeout=30)
+    metadata = contents / "Resources" / "AsterGame.json"
+    original = metadata.read_bytes()
+    try:
+        metadata.write_bytes(original + b"\n")
+        rejected = subprocess.run(verify, capture_output=True, timeout=30)
+        if rejected.returncode != 1:
+            raise RuntimeError(f"Expected a sealed-resource signature rejection, got {rejected.returncode}: "
+                               + rejected.stderr.decode("utf-8", errors="replace"))
+    finally:
+        metadata.write_bytes(original)
+    run(verify, timeout=30)
+    return contents / "MacOS" / executable.name
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     for argument in ("cmake", "build", "scene_tool", "project", "recipe", "scratch"):
@@ -35,9 +62,12 @@ def main(argv=None):
     parser.add_argument("--require-validation", action="store_true")
     parser.add_argument("--loader-only", action="store_true")
     parser.add_argument("--package-only", action="store_true", help="Validate the archive without launching a runtime")
+    parser.add_argument("--adhoc-sign", action="store_true", help="Check a disposable macOS ad-hoc signed application")
     parser.add_argument("--deep-paths", action="store_true", help="Exercise Windows runtime file I/O beyond MAX_PATH")
     parser.add_argument("--container-image", help="Run the game in a prebuilt Linux runtime-only Docker image")
     args = parser.parse_args(argv)
+    if args.adhoc_sign and (sys.platform != "darwin" or args.package_only):
+        parser.error("Ad-hoc signing checks require macOS and an application launch")
     if args.loader_only and args.require_validation:
         parser.error("Loader-only checks do not perform GPU validation")
     if args.package_only and (args.loader_only or args.require_validation or args.container_image or args.deep_paths):
@@ -126,6 +156,13 @@ def main(argv=None):
     if sys.platform == "darwin" and manifest["version"] != 2:
         raise RuntimeError("Installed macOS SDK did not export an application bundle")
     if sys.platform == "darwin":
+        if args.adhoc_sign:
+            executable = prepare_adhoc_application(executable, root)
+            command = [str(executable), *command[1:]]
+            signed_result = run(command, cwd=unrelated, env=environment, timeout=45)
+            marker = "Vulkan loader version " if args.loader_only else "Presented 8 frames"
+            if marker not in signed_result.stdout or (not args.loader_only and "Updated 1 script instances" not in signed_result.stdout):
+                raise RuntimeError("Ad-hoc signed startup did not complete: " + signed_result.stdout + signed_result.stderr)
         # Launch the exact extracted application through LaunchServices as well.
         # open's exit code is not the game's exit code: require its own completion
         # markers from separate logs, in addition to the direct launch above.
@@ -157,6 +194,9 @@ def main(argv=None):
         marker = "Vulkan loader version " if args.loader_only else "Presented 8 frames"
         if marker not in launched_stdout or "Aster: " in launched_stderr or (not args.loader_only and "Updated 1 script instances" not in launched_stdout):
             raise RuntimeError("LaunchServices startup did not complete: " + launched_stdout + launched_stderr)
+        if args.adhoc_sign:
+            run([sys.executable, str(exporter), "verify", str(archive)], env=environment, timeout=60)
+            print("Ad-hoc signature, sealed-resource rejection, direct and LaunchServices startup passed")
     if not args.container_image and manifest["version"] == 1:
         # Exercise the native layout adapter on flat-package hosts as well.
         # All hosts exercise resource bootstrap; macOS also loads Frameworks.

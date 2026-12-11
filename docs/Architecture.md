@@ -519,6 +519,14 @@ export metadata. Both macOS graphics configurations subsequently passed in the 3
 33d4ab7 matrices, including exported presentation. Download quarantine,
 signing and notarization remain distribution work.
 
+An explicit macOS export smoke mode now prepares a disposable ad-hoc signed
+application, signs nested libraries before the outer bundle, verifies its seal,
+requires resource-tamper rejection and restores the resource before native startup.
+The original SDK-bound archive remains unchanged. Portable orchestration checks
+exercise copy ownership and rollback; actual macOS signing/startup is configured
+in both graphics CI configurations, with results pending observation. This is
+signing compatibility validation, not publisher-signed distribution support.
+
 | Requirement | Delivered implementation | Validation / remaining limit |
 | --- | --- | --- |
 | C++/CMake core and scene data | C++20 static Aster, opaque entities and eleven component codecs | Debug/Release behavior suites; headless sanitizer CI |
