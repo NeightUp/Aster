@@ -1,5 +1,41 @@
 # Validation record
 
+## Signed macOS archive format — 2026-12-11
+
+Version-3 application archives now preserve original SDK binary provenance,
+record final signed payload hashes and include the native resource seal.
+CLI signing is explicit and macOS-only; unsigned formats remain unchanged.
+Ad-hoc QA is offline. Developer ID creation requests secure timestamps and
+hardened runtime, then tests Apple Developer ID certificate-chain and Team ID
+requirements on the application and libraries. Native verification uses a
+bounded private copy, validates before extraction, and optionally pins a
+publisher Team ID. It does not launch the application or submit notarization.
+
+Portable application fixtures passed signed round trips, unchanged source SDK/
+unsigned archives, provenance/metadata tampering, native-verification extraction
+cleanup, expected-publisher rejection and failure after staged binary changes.
+Mocked command checks cover inside-out order, timestamp/runtime policy and
+explicit Apple-chain/Team-ID requirements. These mocks establish no signature
+validity. The actual signed-ZIP/restore/direct/LaunchServices check is configured
+for macOS Debug/Release; native results remain pending. Debug and Release
+configure/build and all 102 local CTest entries passed in each preset, followed
+by final focused application-export checks against both builds. Python syntax,
+actionlint and git diff --check passed. Review covered source provenance,
+signature policy, private-copy ownership, extraction validation, final hashes,
+no-overwrite publication and temporary-resource removal before sealing.
+Signed universal binaries are explicitly rejected until every slice has policy
+checks; this does not affect unsigned export compatibility. Actual Developer ID
+execution and notarization require a publisher setup and remain unverified.
+
+## Observed signing compatibility matrix — 2026-12-11
+
+All 14 jobs for [3c4a322](https://github.com/NeightUp/Aster/actions/runs/48779208757)
+passed, including both sanitizer jobs, all headless configurations, Windows
+packaging, Linux strict graphics/clean container and macOS Debug/Release.
+Both macOS jobs passed disposable-copy ad-hoc signing, resource-tamper rejection,
+restoration, direct loader/game startup and LaunchServices. This does not validate
+the later version-3 archive implementation or GUI context ownership changes.
+
 ## GUI renderer context ownership — 2026-12-11
 
 GuiRenderer now rejects construction without a current ImGui context or when

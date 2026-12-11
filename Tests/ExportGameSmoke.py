@@ -28,7 +28,7 @@ def run(command, **options):
 
 
 def prepare_adhoc_application(executable, root):
-    """Copy an already verified v2 application; never modify its SDK-bound archive."""
+    """Copy an already verified application; never modify its SDK-bound archive."""
     application = executable.parents[2]
     signed = root / "ad-hoc-\u00e9-\u4e2d\u6587.app"
     shutil.copytree(application, signed)
@@ -38,9 +38,14 @@ def prepare_adhoc_application(executable, root):
     # Sign nested libraries individually, then the outer application. --deep
     # belongs on verification, not on signing commands.
     run(["/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none", str(signed)], timeout=30)
-    verify = ["/usr/bin/codesign", "--verify", "--deep", "--strict", str(signed)]
+    check_resource_seal(signed)
+    return contents / "MacOS" / executable.name
+
+
+def check_resource_seal(application):
+    verify = ["/usr/bin/codesign", "--verify", "--deep", "--strict", str(application)]
     run(verify, timeout=30)
-    metadata = contents / "Resources" / "AsterGame.json"
+    metadata = application / "Contents" / "Resources" / "AsterGame.json"
     original = metadata.read_bytes()
     try:
         metadata.write_bytes(original + b"\n")
@@ -51,7 +56,6 @@ def prepare_adhoc_application(executable, root):
     finally:
         metadata.write_bytes(original)
     run(verify, timeout=30)
-    return contents / "MacOS" / executable.name
 
 
 def main(argv=None):
@@ -63,11 +67,14 @@ def main(argv=None):
     parser.add_argument("--loader-only", action="store_true")
     parser.add_argument("--package-only", action="store_true", help="Validate the archive without launching a runtime")
     parser.add_argument("--adhoc-sign", action="store_true", help="Check a disposable macOS ad-hoc signed application")
+    parser.add_argument("--signed-package", action="store_true", help="Export and check a version-3 ad-hoc signed macOS ZIP")
     parser.add_argument("--deep-paths", action="store_true", help="Exercise Windows runtime file I/O beyond MAX_PATH")
     parser.add_argument("--container-image", help="Run the game in a prebuilt Linux runtime-only Docker image")
     args = parser.parse_args(argv)
     if args.adhoc_sign and (sys.platform != "darwin" or args.package_only):
         parser.error("Ad-hoc signing checks require macOS and an application launch")
+    if args.signed_package and (sys.platform != "darwin" or args.adhoc_sign):
+        parser.error("Signed-package checks require macOS and cannot combine with disposable-copy signing")
     if args.loader_only and args.require_validation:
         parser.error("Loader-only checks do not perform GPU validation")
     if args.package_only and (args.loader_only or args.require_validation or args.container_image or args.deep_paths):
@@ -115,10 +122,16 @@ def main(argv=None):
         project.write_text(json.dumps({"format": "aster.project", "version": 1, "name": plan["name"],
                                       "startScene": start.relative_to(source).as_posix()}), encoding="utf-8")
         recipe.write_bytes(recipe_bytes)
-    run([sys.executable, str(exporter), "create", "--scene-tool", str(args.scene_tool.resolve()),
+    create = [sys.executable, str(exporter), "create", "--scene-tool", str(args.scene_tool.resolve()),
          "--runtime-install", str(sdk), "--project", str(project), "--recipe", str(recipe),
-         "--output", str(archive)], env=environment, timeout=120)
-    run([sys.executable, str(exporter), "verify", str(archive)], env=environment, timeout=60)
+         "--output", str(archive)]
+    if args.signed_package:
+        create += ["--macos-sign-identity", "-"]
+    run(create, env=environment, timeout=120)
+    verify = [sys.executable, str(exporter), "verify", str(archive)]
+    if args.signed_package:
+        verify.append("--native-signature")
+    run(verify, env=environment, timeout=60)
     if args.package_only:
         print("Verified exported archive (runtime not launched):", archive)
         return
@@ -128,6 +141,10 @@ def main(argv=None):
         package.extractall(game)
     executable = game / manifest["runtime"]
     executable.chmod(0o755)
+    if args.signed_package:
+        if manifest["version"] != 3:
+            raise RuntimeError("Signed export did not produce a version-3 archive")
+        check_resource_seal(executable.parents[2])
     unrelated = root / "unrelated-working-directory"
     unrelated.mkdir()
     command = [str(executable), "--loader-test"] if args.loader_only else [str(executable), "--smoke", "--silent-audio"]
@@ -153,7 +170,7 @@ def main(argv=None):
             raise RuntimeError("Packaged loader check did not complete: " + result.stdout + result.stderr)
     elif "Presented 8 frames" not in result.stdout or "Updated 1 script instances" not in result.stdout:
         raise RuntimeError("Packaged startup did not run the game: " + result.stdout + result.stderr)
-    if sys.platform == "darwin" and manifest["version"] != 2:
+    if sys.platform == "darwin" and manifest["version"] not in (2, 3):
         raise RuntimeError("Installed macOS SDK did not export an application bundle")
     if sys.platform == "darwin":
         if args.adhoc_sign:
@@ -197,6 +214,10 @@ def main(argv=None):
         if args.adhoc_sign:
             run([sys.executable, str(exporter), "verify", str(archive)], env=environment, timeout=60)
             print("Ad-hoc signature, sealed-resource rejection, direct and LaunchServices startup passed")
+        if args.signed_package:
+            run(verify, env=environment, timeout=60)
+            run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(application)], timeout=30)
+            print("Signed version-3 archive, sealed-resource rejection, direct and LaunchServices startup passed")
     if not args.container_image and manifest["version"] == 1:
         # Exercise the native layout adapter on flat-package hosts as well.
         # All hosts exercise resource bootstrap; macOS also loads Frameworks.

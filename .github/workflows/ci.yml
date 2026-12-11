@@ -156,7 +156,7 @@ jobs:
           python3 Tests/AgentEditorSmoke.py ./build/graphics/AsterEditor ./build/graphics/agent-editor-test-output
       - name: macOS exported game presentation
         if: runner.os == 'macOS'
-        run: python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/export-gpu-smoke-output --config ${{ matrix.configuration }} --adhoc-sign
+        run: python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/export-gpu-smoke-output --config ${{ matrix.configuration }} --signed-package
       - name: macOS BlockFall runtime and export
         if: runner.os == 'macOS'
         run: |

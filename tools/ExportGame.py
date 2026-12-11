@@ -18,6 +18,7 @@ import zipfile
 MAX_BYTES = 1024 * 1024 * 1024
 MAX_FILES = 16384
 BUNDLE_CONTENTS = "AsterGame.app/Contents/"
+SIGNATURE_RESOURCE = BUNDLE_CONTENTS + "_CodeSignature/CodeResources"
 
 
 def path_key(name):
@@ -143,6 +144,81 @@ def game_metadata(data):
     return game
 
 
+def signing_metadata(value, sources):
+    if (not isinstance(value, dict) or set(value) != {"format", "version", "kind", "teamIdentifier", "hardenedRuntime", "sourceBinaries"}
+            or value["format"] != "aster.macos.signature" or type(value["version"]) is not int or value["version"] != 1
+            or value["kind"] not in ("adhoc", "developer-id") or value["sourceBinaries"] != sources):
+        raise ValueError("Invalid signed application provenance")
+    if value["kind"] == "adhoc":
+        if value["teamIdentifier"] is not None or value["hardenedRuntime"] is not False:
+            raise ValueError("Invalid ad-hoc signature metadata")
+    elif (not isinstance(value["teamIdentifier"], str) or not re.fullmatch(r"[A-Z0-9]{10}", value["teamIdentifier"])
+          or value["hardenedRuntime"] is not True):
+        raise ValueError("Developer ID signing requires a Team ID and hardened runtime")
+    return value
+
+
+def codesign(arguments):
+    result = subprocess.run(["/usr/bin/codesign", *map(str, arguments)], capture_output=True, timeout=60)
+    output = result.stdout + result.stderr
+    if result.returncode or len(output) > 4 * 1024 * 1024:
+        raise RuntimeError("macOS code signing failed: " + output[:65536].decode("utf-8", errors="replace"))
+    return output.decode("utf-8", errors="replace")
+
+
+def mac_signature(application):
+    display = codesign(["--display", "--verbose=4", application])
+    formats = re.findall(r"^Format=(.*)$", display, re.MULTILINE)
+    if len(formats) != 1 or not re.search(r"\bMach-O thin \([A-Za-z0-9_]+\)$", formats[0]):
+        raise ValueError("Signed archive verification currently requires a single-architecture Mach-O application")
+    teams = re.findall(r"^TeamIdentifier=(.*)$", display, re.MULTILINE)
+    flags = re.findall(r"^CodeDirectory\b[^\r\n]*\bflags=0x([0-9a-fA-F]+)", display, re.MULTILINE)
+    if len(teams) != 1 or len(flags) != 1:
+        raise ValueError("Cannot inspect application signature identity/flags")
+    adhoc = re.search(r"^Signature=adhoc$", display, re.MULTILINE) is not None
+    if adhoc and teams[0].strip() not in ("not set", "notset"):
+        raise ValueError("Ad-hoc signature unexpectedly has a Team ID")
+    if not adhoc and not re.search(r"^Timestamp=.+$", display, re.MULTILINE):
+        raise ValueError("Developer ID application has no secure timestamp")
+    return {"kind": "adhoc" if adhoc else "developer-id", "teamIdentifier": None if adhoc else teams[0].strip(),
+            "hardenedRuntime": bool(int(flags[0], 16) & 0x10000)}
+
+
+def verify_mac_application(application, signature, libraries):
+    if sys.platform != "darwin":
+        raise ValueError("Native application signature verification requires macOS")
+    if mac_signature(application) != {key: signature[key] for key in ("kind", "teamIdentifier", "hardenedRuntime")}:
+        raise ValueError("Native application signature does not match manifest metadata")
+    options = ["--verify", "--deep", "--strict"]
+    if signature["kind"] == "developer-id":
+        # Require Apple's Developer ID chain, not a matching certificate label.
+        team = signature["teamIdentifier"]
+        if not isinstance(team, str) or not re.fullmatch(r"[A-Z0-9]{10}", team):
+            raise ValueError("Invalid publisher Team ID")
+        requirement = ('=anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists '
+                       'and certificate leaf[field.1.2.840.113635.100.6.1.13] exists '
+                       f'and certificate leaf[subject.OU] = "{team}"')
+        options += ["--test-requirement", requirement]
+    for item in [application, *libraries]:
+        codesign([*options, item])
+
+
+def sign_mac_application(application, identity, libraries):
+    if sys.platform != "darwin":
+        raise ValueError("Application signing requires macOS")
+    options = ["--force", "--sign", identity, "--timestamp=none" if identity == "-" else "--timestamp"]
+    for library in libraries:
+        codesign([*options, library])
+    codesign([*options, "--options=0" if identity == "-" else "--options=runtime", application])
+    signature = mac_signature(application)
+    if signature["kind"] != ("adhoc" if identity == "-" else "developer-id"):
+        raise ValueError("Signing identity produced an unexpected signature kind")
+    if signature["hardenedRuntime"] != (identity != "-"):
+        raise ValueError("Signing identity produced unexpected hardened-runtime flags")
+    verify_mac_application(application, signature, libraries)
+    return signature
+
+
 def verify_package(archive):
     with zipfile.ZipFile(archive) as package:
         entries = package.infolist()
@@ -165,11 +241,13 @@ def verify_package(archive):
         if ((manifest_entry.external_attr >> 16) & 0o7777) != 0o644:
             raise ValueError("Invalid package manifest permissions")
         manifest = read_json(package.read(manifest_entry))
-        if not isinstance(manifest, dict) or set(manifest) != {"format", "version", "runtime", "files"} or manifest["format"] != "aster.package" or type(manifest["version"]) is not int or manifest["version"] not in (1, 2) or not isinstance(manifest["files"], list):
+        version = manifest.get("version") if isinstance(manifest, dict) else None
+        fields = {"format", "version", "runtime", "files"} | ({"signing"} if version == 3 else set())
+        if not isinstance(manifest, dict) or set(manifest) != fields or manifest["format"] != "aster.package" or type(version) is not int or version not in (1, 2, 3) or not isinstance(manifest["files"], list):
             raise ValueError("Invalid package manifest")
         runtime = manifest["runtime"]
         runtime_path = relative_path(runtime)
-        application = manifest["version"] == 2
+        application = version in (2, 3)
         resources = BUNDLE_CONTENTS + "Resources/" if application else ""
         frameworks = BUNDLE_CONTENTS + "Frameworks/" if application else ""
         if (application and runtime != BUNDLE_CONTENTS + "MacOS/" + runtime_path.name) or (not application and len(runtime_path.parts) != 1):
@@ -205,10 +283,16 @@ def verify_package(archive):
         if package.getinfo(resources + "AsterRuntimeInfo.json").file_size > 65536:
             raise ValueError("Runtime SDK metadata exceeds limit")
         info = runtime_metadata(package.read(resources + "AsterRuntimeInfo.json"), runtime_path.name)
-        if info["runtimeSHA256"] != hashes[runtime]:
+        sources = {runtime: info["runtimeSHA256"]}
+        sources.update({frameworks + library["path"]: library["sha256"] for library in info.get("nativeLibraries", [])})
+        if version == 3:
+            signing_metadata(manifest["signing"], sources)
+            if SIGNATURE_RESOURCE not in hashes:
+                raise ValueError("Signed application has no resource seal")
+        elif info["runtimeSHA256"] != hashes[runtime]:
             raise ValueError("Packaged runtime does not match SDK metadata")
         for library in info.get("nativeLibraries", []):
-            if hashes.get(frameworks + library["path"]) != library["sha256"]:
+            if frameworks + library["path"] not in hashes or (version != 3 and hashes[frameworks + library["path"]] != library["sha256"]):
                 raise ValueError("Packaged native library does not match SDK metadata")
         if application:
             if info.get("appBundleVersion") != 1:
@@ -224,13 +308,67 @@ def verify_package(archive):
                 raise ValueError("Application plist does not match canonical package metadata")
             allowed = {runtime, plist_path, resources + "AsterGame.json", resources + "AsterRuntimeInfo.json"}
             allowed.update(frameworks + library["path"] for library in info.get("nativeLibraries", []))
+            if version == 3:
+                allowed.add(SIGNATURE_RESOURCE)
             for name in hashes:
                 if name not in allowed and not name.startswith((resources + "Content/", resources + "notices/")):
                     raise ValueError("Unexpected file outside application layout")
         return manifest
 
 
-def export_game(tool, runtime_install, project, recipe, output, bundle_id=None, bundle_version=None):
+def verify_native_package(archive, expected_team=None):
+    if sys.platform != "darwin":
+        raise ValueError("Native application signature verification requires macOS")
+    if expected_team is not None and (not isinstance(expected_team, str) or not re.fullmatch(r"[A-Z0-9]{10}", expected_team)):
+        raise ValueError("Expected publisher Team ID must contain ten uppercase letters/digits")
+    # Copy before validating/extracting so replacement of the caller's archive
+    # cannot introduce unchecked ZIP entries between those operations.
+    with tempfile.TemporaryDirectory(prefix="aster-native-signature-") as temporary:
+        root = Path(temporary)
+        copied = root / "Game.zip"
+        descriptor = os.open(archive, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+        try:
+            source = os.fdopen(descriptor, "rb")
+        except BaseException:
+            os.close(descriptor)
+            raise
+        with source, copied.open("xb") as target:
+            before = os.fstat(source.fileno())
+            if not stat.S_ISREG(before.st_mode):
+                raise ValueError("Signature verification requires a regular archive file")
+            count = 0
+            for chunk in iter(lambda: source.read(65536), b""):
+                count += len(chunk)
+                if count > 2 * MAX_BYTES:
+                    raise ValueError("Native signature archive exceeds 2 GiB")
+                target.write(chunk)
+            after = os.fstat(source.fileno())
+            if (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (after.st_size, after.st_mtime_ns, after.st_ctime_ns) or count != before.st_size:
+                raise RuntimeError("Archive changed while copying for signature verification")
+        manifest = verify_package(copied)
+        if manifest["version"] != 3:
+            raise ValueError("Native signature verification requires a signed version-3 archive")
+        signature = manifest["signing"]
+        if expected_team is not None and signature["teamIdentifier"] != expected_team:
+            raise ValueError("Signed package does not match the expected publisher Team ID")
+        extracted = root / "extracted"
+        with zipfile.ZipFile(copied) as package:
+            package.extractall(extracted)
+        for record in manifest["files"]:
+            (extracted / relative_path(record["path"])).chmod(0o755 if record["executable"] else 0o644)
+        executable = extracted / relative_path(manifest["runtime"])
+        libraries = [extracted / relative_path(name) for name in signature["sourceBinaries"] if name != manifest["runtime"]]
+        verify_mac_application(executable.parents[2], signature, libraries)
+        return manifest
+
+
+def export_game(tool, runtime_install, project, recipe, output, bundle_id=None, bundle_version=None, macos_sign_identity=None):
+    if macos_sign_identity is not None:
+        if (not isinstance(macos_sign_identity, str) or not macos_sign_identity.strip()
+                or len(macos_sign_identity.encode("utf-8")) > 1024 or any(ord(c) < 32 or ord(c) == 127 for c in macos_sign_identity)):
+            raise ValueError("Invalid macOS signing identity")
+        if sys.platform != "darwin":
+            raise ValueError("Application signing requires macOS")
     tool, runtime_install, project, recipe = (Path(path).resolve(strict=True) for path in (tool, runtime_install, project, recipe))
     output = Path(output).absolute()
     parent = output.parent.resolve(strict=True)
@@ -251,6 +389,8 @@ def export_game(tool, runtime_install, project, recipe, output, bundle_id=None, 
     info_bytes = info_path.read_bytes()
     runtime_info = runtime_metadata(info_bytes, binaries[0].name)
     application = runtime_info.get("appBundleVersion") == 1
+    if macos_sign_identity is not None and not application:
+        raise ValueError("Application signing requires an application-capable macOS SDK")
     if not application and (bundle_id is not None or bundle_version is not None):
         raise ValueError("Bundle options require an application-capable macOS SDK")
     resources = BUNDLE_CONTENTS + "Resources/" if application else ""
@@ -331,7 +471,45 @@ def export_game(tool, runtime_install, project, recipe, output, bundle_id=None, 
             raise RuntimeError("Staged package plan differs from the source plan")
         if engine_request(tool, ["check-game", payload]).get("ok") is not True:
             raise ValueError("Packaged game metadata validation failed")
+        validation_project.unlink()  # A validation-only file must never enter a signed resource seal.
         manifest = {"format": "aster.package", "version": 2 if application else 1, "runtime": runtime, "files": sorted(records, key=lambda record: record["path"])}
+        if macos_sign_identity is not None:
+            app = stage / "AsterGame.app"
+            libraries = [stage / relative_path(frameworks + library["path"]) for library in runtime_info.get("nativeLibraries", [])]
+            signature = sign_mac_application(app, macos_sign_identity, libraries)
+            sources = {runtime: runtime_info["runtimeSHA256"]}
+            sources.update({frameworks + library["path"]: library["sha256"] for library in runtime_info.get("nativeLibraries", [])})
+            signature.update(format="aster.macos.signature", version=1, sourceBinaries=sources)
+            signing_metadata(signature, sources)
+            known = {record["path"] for record in records}
+            actual = set()
+            for path in stage.rglob("*"):
+                if path.is_symlink() or (not path.is_file() and not path.is_dir()):
+                    raise ValueError("Signing created an unsupported filesystem entry")
+                if path.is_file():
+                    actual.add(path.relative_to(stage).as_posix())
+            if actual != known | {SIGNATURE_RESOURCE}:
+                raise ValueError("Signing changed the application file inventory unexpectedly")
+            records.append({"path": SIGNATURE_RESOURCE, "executable": False})
+            total = 0
+            for record in records:
+                path = stage / relative_path(record["path"])
+                path.chmod(0o755 if record["executable"] else 0o644)
+                count, digest = 0, hashlib.sha256()
+                with path.open("rb") as stream:
+                    before = os.fstat(stream.fileno())
+                    for chunk in iter(lambda: stream.read(65536), b""):
+                        count += len(chunk)
+                        if count > 256 * 1024 * 1024 or total + count > MAX_BYTES:
+                            raise ValueError("Signed package exceeds payload limits")
+                        digest.update(chunk)
+                    after = os.fstat(stream.fileno())
+                if (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (after.st_size, after.st_mtime_ns, after.st_ctime_ns) or count != before.st_size:
+                    raise RuntimeError("Signed file changed while hashing")
+                total += count
+                record.update(bytes=count, sha256=digest.hexdigest())
+            verify_mac_application(app, signature, libraries)
+            manifest.update(version=3, signing=signature, files=sorted(records, key=lambda record: record["path"]))
         manifest_bytes = (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
         archive = stage / "package.zip"
         with zipfile.ZipFile(archive, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as package:
@@ -369,15 +547,20 @@ def main():
         create.add_argument("--" + option, required=True, type=Path)
     create.add_argument("--bundle-id")
     create.add_argument("--bundle-version")
+    create.add_argument("--macos-sign-identity", help="macOS Developer ID identity, or '-' for ad-hoc QA signing")
     verify = sub.add_parser("verify")
     verify.add_argument("archive", type=Path)
+    verify.add_argument("--native-signature", action="store_true", help="Verify the macOS code signature after portable integrity checks")
+    verify.add_argument("--team-id", help="Require this Developer ID publisher Team ID (with --native-signature)")
     args = parser.parse_args()
+    if args.command == "verify" and args.team_id is not None and not args.native_signature:
+        parser.error("--team-id requires --native-signature")
     packet = {"format": "aster.export.result", "version": 1}
     try:
         if args.command == "verify":
-            manifest = verify_package(args.archive)
+            manifest = verify_native_package(args.archive, args.team_id) if args.native_signature else verify_package(args.archive)
         else:
-            manifest = export_game(args.scene_tool, args.runtime_install, args.project, args.recipe, args.output, args.bundle_id, args.bundle_version)
+            manifest = export_game(args.scene_tool, args.runtime_install, args.project, args.recipe, args.output, args.bundle_id, args.bundle_version, args.macos_sign_identity)
         packet.update(ok=True, runtime=manifest["runtime"], fileCount=len(manifest["files"]))
         print(json.dumps(packet))
         return 0

@@ -489,9 +489,10 @@ Continue production acceptance in this order:
 
 1. Observe the complete native Debug/Release and sanitizer matrix for current
    engine changes. Preserve failures and diagnose them before claiming a pass.
-2. Run the new macOS ad-hoc signing/sealed-resource checks natively. Extend the
-   distribution format and tooling for publisher signing only after this result,
-   preserving original SDK provenance and final signed payload integrity.
+2. The ad-hoc signing/sealed-resource checks passed both native configurations
+   in the 3c4a322 matrix. Validate the new version-3 signed archive path, including
+   extraction, original SDK provenance and final signed payload integrity, in
+   both macOS configurations before claiming that delivery path works.
 3. Validate publisher-signed/notarized macOS delivery and clean-machine startup
    on the target systems. Real signing identities/accounts and additional
    physical hardware require user-provided access or manual validation.
@@ -555,8 +556,19 @@ application, signs nested libraries before the outer bundle, verifies its seal,
 requires resource-tamper rejection and restores the resource before native startup.
 The original SDK-bound archive remains unchanged. Portable orchestration checks
 exercise copy ownership and rollback; actual macOS signing/startup is configured
-in both graphics CI configurations, with results pending observation. This is
+in both graphics CI configurations and passed all 14 jobs for 3c4a322. This is
 signing compatibility validation, not publisher-signed distribution support.
+
+The CLI additionally implements opt-in version-3 signed macOS archives. It signs
+only staged copies, preserves the original SDK metadata/hashes as provenance,
+records final signed payload hashes and the resource seal, and offers native
+signature verification with optional publisher Team ID pinning. Developer ID
+creation requests hardened runtime and checks Apple's Developer ID certificate
+chain for both app and libraries. Unsigned CLI/GUI/agent exports remain unchanged.
+Portable format/rollback tests use opaque fixtures; native ad-hoc ZIP extraction
+and startup are configured separately and remain pending observation. Real
+Developer ID execution, notarization and downloaded-package acceptance still
+require a publisher setup and native validation; see `docs/Export.md`.
 
 | Requirement | Delivered implementation | Validation / remaining limit |
 | --- | --- | --- |

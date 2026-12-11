@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from unittest.mock import patch
 from PackageStartupChecks import check_startup_metadata
 
 
@@ -148,6 +149,117 @@ def main():
     rewrite("MovedLibrary", renames={library_path: exporter.BUNDLE_CONTENTS + "Resources/libMoltenVK.dylib"})
     rewrite("OutsideResource", renames={resources + "notices/License.txt": "Outside.txt"})
     rewrite("DowngradedLayout", version=1)
+    # Opaque signatures exercise archive/provenance contracts on every host.
+    # Native codesign and actual signed startup are separate macOS checks.
+    original_archive = output.read_bytes()
+    def fake_sign(application, identity, libraries):
+        if identity != "-" or list(application.rglob(".validate-*")):
+            raise RuntimeError("Signing received an invalid identity or a validation-only resource")
+        runtime_file = application / "Contents" / "MacOS" / "AsterRuntime"
+        runtime_file.write_bytes(binary + b" opaque signature")
+        for native in libraries:
+            native.write_bytes(library + b" opaque signature")
+        seal = application / "Contents" / "_CodeSignature" / "CodeResources"
+        seal.parent.mkdir()
+        seal.write_bytes(b"opaque seal, never cryptographically verified")
+        return {"kind": "adhoc", "teamIdentifier": None, "hardenedRuntime": False}
+    signed_output = root / "Signed.zip"
+    with patch.object(sys, "platform", "darwin"), patch.object(exporter, "sign_mac_application", fake_sign), patch.object(exporter, "verify_mac_application"):
+        signed = export(signed_output.name, macos_sign_identity="-")
+    if signed["version"] != 3 or exporter.verify_package(signed_output) != signed:
+        raise RuntimeError("Signed application archive round trip failed")
+    with zipfile.ZipFile(signed_output) as package:
+        if (package.read(signed["runtime"]) != binary + b" opaque signature"
+                or package.read(library_path) != library + b" opaque signature"
+                or json.loads(package.read(resources + "AsterRuntimeInfo.json")) != info
+                or exporter.SIGNATURE_RESOURCE not in package.namelist()
+                or any(".validate-" in name for name in package.namelist())):
+            raise RuntimeError("Signed payload, original SDK provenance or resource inventory changed")
+    if (sdk / "bin" / "AsterRuntime").read_bytes() != binary or (sdk / "bin" / "libMoltenVK.dylib").read_bytes() != library or output.read_bytes() != original_archive:
+        raise RuntimeError("Signing modified its source SDK or unsigned archive")
+    for index, change in enumerate((
+            lambda packet: packet["signing"].update(sourceBinaries={}),
+            lambda packet: packet["signing"].update(teamIdentifier="ABCDEFGHIJ"),
+            lambda packet: packet["signing"].update(hardenedRuntime=True),
+            lambda packet: packet["signing"].update(version=True),
+            lambda packet: packet["signing"].update(kind="other"),
+            lambda packet: packet["signing"].update(extra=True),
+            lambda packet: packet.update(version=2))):
+        changed_path = root / f"Signed-invalid-{index}.zip"
+        with zipfile.ZipFile(signed_output) as package, zipfile.ZipFile(changed_path, "x") as changed:
+            packet = json.loads(package.read("AsterManifest.json"))
+            change(packet)
+            for entry in package.infolist():
+                changed.writestr(entry, json.dumps(packet).encode() if entry.filename == "AsterManifest.json" else package.read(entry))
+        reject(lambda: exporter.verify_package(changed_path))
+    inspected = []
+    signed_bytes = signed_output.read_bytes()
+    def fake_verify(application, signature, libraries):
+        inspected.append(application)
+        if not application.is_dir() or signature["kind"] != "adhoc" or len(libraries) != 1:
+            raise RuntimeError("Native verifier did not receive the checked extracted application")
+    with patch.object(sys, "platform", "darwin"), patch.object(exporter, "verify_mac_application", fake_verify):
+        if exporter.verify_native_package(signed_output) != signed:
+            raise RuntimeError("Native verification changed the archive manifest")
+        reject(lambda: exporter.verify_native_package(signed_output, "ABCDEFGHIJ"))
+        reject(lambda: exporter.verify_native_package(output))
+    if len(inspected) != 1 or inspected[0].exists() or signed_output.read_bytes() != signed_bytes:
+        raise RuntimeError("Native verification retained extraction state or changed the checked archive")
+    def failed_verify(application, signature, libraries):
+        inspected.append(application)
+        raise RuntimeError("Intentional native signature verification failure")
+    with patch.object(sys, "platform", "darwin"), patch.object(exporter, "verify_mac_application", failed_verify):
+        try:
+            exporter.verify_native_package(signed_output)
+        except RuntimeError:
+            pass
+        else:
+            raise RuntimeError("Expected native signature verification failure")
+    if inspected[-1].exists() or signed_output.read_bytes() != signed_bytes:
+        raise RuntimeError("Failed native verification retained its copy or modified the archive")
+    def failed_sign(application, identity, libraries):
+        fake_sign(application, identity, libraries)
+        raise RuntimeError("Intentional signing failure after staged binary changes")
+    with patch.object(sys, "platform", "darwin"), patch.object(exporter, "sign_mac_application", failed_sign):
+        try:
+            export("FailedSigning.zip", macos_sign_identity="-")
+        except RuntimeError:
+            pass
+        else:
+            raise RuntimeError("Expected signing failure")
+    if (root / "FailedSigning.zip").exists() or list(root.glob(".aster-export-*")) or (sdk / "bin" / "AsterRuntime").read_bytes() != binary:
+        raise RuntimeError("Failed signing published output, retained staging or changed the SDK")
+    for identity in ("", " ", "bad\nidentity", "bad\x00identity", 7, "a" * 1025):
+        reject(lambda: export("InvalidIdentity.zip", macos_sign_identity=identity))
+    thin = "Executable=/tmp/flags=0x7/Game.app/Contents/MacOS/AsterRuntime\nFormat=app bundle with Mach-O thin (arm64)\n"
+    for identity, display in (("-", "TeamIdentifier=not set\nSignature=adhoc\nCodeDirectory flags=0x2(adhoc)\n"),
+                              ("Developer ID fixture", "TeamIdentifier=ABCDEFGHIJ\nCodeDirectory flags=0x10000(runtime)\nTimestamp=fixture\n")):
+        commands = []
+        def simulated_codesign(arguments):
+            commands.append(arguments)
+            return thin + display if "--display" in arguments else ""
+        with patch.object(sys, "platform", "darwin"), patch.object(exporter, "codesign", simulated_codesign):
+            signature = exporter.sign_mac_application(Path("Application.app"), identity, [Path("library.dylib")])
+        if commands[0][-1] != Path("library.dylib") or commands[1][-1] != Path("Application.app") or "--deep" in commands[0] or "--deep" in commands[1]:
+            raise RuntimeError("Native signing order or options changed")
+        if identity == "-":
+            if signature["kind"] != "adhoc" or "--timestamp=none" not in commands[1] or "--options=0" not in commands[1]:
+                raise RuntimeError("Ad-hoc signing unexpectedly requests publisher policy")
+        else:
+            requirements = [call[call.index("--test-requirement") + 1] for call in commands if "--test-requirement" in call]
+            if (signature["teamIdentifier"] != "ABCDEFGHIJ" or "--timestamp" not in commands[1] or "--options=runtime" not in commands[1]
+                    or len(requirements) != 2 or any('anchor apple generic' not in requirement or '1.2.840.113635.100.6.1.13' not in requirement
+                                                    or '"ABCDEFGHIJ"' not in requirement for requirement in requirements)):
+                raise RuntimeError("Developer ID verification omitted publisher chain, Team ID or hardened runtime")
+    for display in ("", "TeamIdentifier=BAD\nCodeDirectory flags=0x10000(runtime)\nTimestamp=fixture\n",
+                    "TeamIdentifier=ABCDEFGHIJ\nCodeDirectory flags=0x0\nTimestamp=fixture\n",
+                    "TeamIdentifier=ABCDEFGHIJ\nCodeDirectory flags=0x10000(runtime)\n",
+                    "TeamIdentifier=ABCDEFGHIJ\nTeamIdentifier=KLMNOPQRST\nCodeDirectory flags=0x10000\n"):
+        with patch.object(sys, "platform", "darwin"), patch.object(exporter, "codesign", return_value=thin + display):
+            reject(lambda: exporter.sign_mac_application(Path("Application.app"), "Developer ID fixture", []))
+    universal = "Format=app bundle with Mach-O universal (x86_64 arm64)\nTeamIdentifier=not set\nSignature=adhoc\nCodeDirectory flags=0x2\n"
+    with patch.object(sys, "platform", "darwin"), patch.object(exporter, "codesign", return_value=universal):
+        reject(lambda: exporter.sign_mac_application(Path("Application.app"), "-", []))
     recipe["assets"].remove("Triangle.bin")
     recipe_file.write_text(json.dumps(recipe), encoding="utf-8")
     try:

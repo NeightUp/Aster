@@ -358,8 +358,58 @@ native signature validity. Actual hosted results are recorded separately.
 
 This follows Apple's [inside-out signing and deep verification guidance](https://developer.apple.com/library/archive/technotes/tn2206/).
 The SDK-bound export ZIP remains unchanged and is verified again afterward.
-The signed test copy is not a distributable Aster archive: code signing changes
-binary hashes and adds resource-seal files outside the current archive schema.
-Publisher identity, hardened-runtime policy, notarization, quarantine and a signed
-distribution format remain separate work; this check uses no certificate,
+The signed test copy is not the original version-2 archive: signing changes
+binary hashes and adds resource-seal files. The version-3 path below supports
+publication of those changes; compatibility mode alone does not exercise it.
+Publisher identity, hardened-runtime execution, notarization and quarantine
+remain separate validations. This compatibility check uses no certificate,
 account, network submission or machine security changes.
+
+## Signed macOS archives
+
+The exporter accepts --macos-sign-identity on macOS with an application-capable
+SDK. Existing GUI/agent exports and CLI calls without this option retain unsigned
+version-1/2 behavior. Signing uses an existing identity; the tool does not create
+keychain items or download certificates.
+
+Use --macos-sign-identity - for offline ad-hoc QA. With a Developer ID Application
+identity name or certificate hash, the exporter requests Apple's secure timestamp
+and hardened runtime for the application. Nested libraries are signed first with
+the same identity. Native verification requires the Apple Developer ID chain and
+the matching Team ID for the app and every library, following Apple's
+[code-signing requirements](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements/)
+and [nested-code signature model](https://developer.apple.com/documentation/technotes/tn3126-inside-code-signing-hashes/).
+
+The new version-3 archive records final signed file sizes/hashes, including
+Contents/_CodeSignature/CodeResources. Its signing record contains kind,
+teamIdentifier, hardenedRuntime and sourceBinaries. The last field binds the
+original runtime/library hashes to the unchanged AsterRuntimeInfo.json resource;
+the SDK and source project remain untouched. Validation-only project files are
+removed before sealing. The outer integrity manifest remains outside the app.
+Failure during signing, native verification or final hashing prevents publication
+and cleans the private staging directory. Existing file/payload bounds apply.
+
+Portable verify checks archive integrity, layout and source provenance. To check
+the actual code signature on macOS, use:
+
+```sh
+python3 tools/ExportGame.py verify Game.zip --native-signature
+python3 tools/ExportGame.py verify Game.zip --native-signature --team-id ABCDEFGHIJ
+```
+
+The optional Team ID pins the expected Developer ID publisher and rejects ad-hoc
+signatures. Native verification copies at most 2 GiB of compressed input to a
+private directory, validates it before extraction, checks its code signature
+without running the game, and removes the copy/extraction on success or failure.
+Portable integrity checks alone do not authenticate a publisher.
+Signed archives currently require a single-architecture Mach-O executable;
+universal signed applications are rejected until every slice has policy checks.
+Unsigned universal SDK exports retain their existing behavior.
+
+ExportGameSmoke.py --signed-package creates an ad-hoc version-3 ZIP, checks native
+verification after extraction, tests resource-tamper rejection/restoration and
+launches the extracted app directly and through LaunchServices. This is configured
+for macOS Debug/Release CI; actual outcomes are recorded in Validation.md.
+Ad-hoc QA does not establish Developer ID/hardened-runtime execution, notarization
+or downloaded-package Gatekeeper acceptance. Those require a real publisher setup
+and separate native validation. No notarization upload is performed by this tool.
