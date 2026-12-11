@@ -410,6 +410,9 @@ ExportGameSmoke.py --signed-package creates an ad-hoc version-3 ZIP, checks nati
 verification after extraction, tests resource-tamper rejection/restoration and
 launches the extracted app directly and through LaunchServices. This is configured
 for macOS Debug/Release CI; actual outcomes are recorded in Validation.md.
+Successful native checks retain the actual signed QA ZIP as an
+Aster-Signed-Validation-macOS artifact for seven days, alongside the unsigned
+validation archive. Artifact creation alone does not establish notarization.
 Ad-hoc QA does not establish Developer ID/hardened-runtime execution, notarization
 or downloaded-package Gatekeeper acceptance. Those require a real publisher setup
 and separate native validation. No notarization upload is performed by this tool.
