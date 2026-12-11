@@ -88,6 +88,7 @@ add_library(Aster STATIC
     Aster/src/Aster/Scripting/ScriptWorld.cpp
     Aster/src/Aster/Scripting/ScriptComponent.cpp
     Aster/src/Aster/Assets/GltfImporter.cpp
+    Aster/src/Aster/Assets/GltfJSON.cpp
     Aster/src/Aster/Assets/ImageDecoder.cpp
     Aster/src/Aster/Assets/ImageMipChain.cpp
     Aster/src/Aster/Assets/EnvironmentMap.cpp

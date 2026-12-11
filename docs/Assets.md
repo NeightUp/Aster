@@ -35,6 +35,19 @@ constructs a new owned model and publishes no partial asset when an error occurs
 The asset tree should be stable while importing; path checks do not establish an
 OS sandbox against concurrent filesystem changes.
 
+Before cgltf parsing, the existing JSON library streams a UTF-8 canonical source
+without constructing another JSON DOM. This resolves JSON-escaped property names,
+Unicode/surrogate pairs and escaped URI slashes. The adapter then decodes the
+remaining ASCII escapes in imported names and resource strings. Literal text such
+as \u0000 remains literal when correctly JSON-escaped; actual NUL string values
+or keys are rejected because cgltf's string interface cannot represent them.
+Malformed UTF-8, isolated surrogates and JSON nesting beyond 256 are rejected.
+Source and canonical output retain the 64 MiB limit. Canonicalization uses separate
+bounded source/output buffers and transient parser string scratch; it does not
+change files. Its normalized input remains charged to cgltf's allocation budget
+and outlives all parsed views. GLB headers/JSON lengths are checked and updated in
+memory while binary chunks remain byte-for-byte unchanged.
+
 Limits: 64 MiB per source/resource file, 256 MiB cumulative external reads/parser
 allocations/image output each, 1,000,000 output vertices, 3,000,000 indices, and
 hierarchy depth 256. Checked accessor arithmetic precedes buffer access. Cgltf's

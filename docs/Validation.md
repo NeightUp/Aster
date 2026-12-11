@@ -1,5 +1,33 @@
 # Validation record
 
+## glTF JSON string decoding — 2026-12-10
+
+The pinned cgltf parser retains raw JSON escapes in its string fields/property
+lookups. A regression control linked against the previous importer rejected the
+new valid escaped-key source with glTF parse error 4. The adapter now streams
+canonical UTF-8 JSON through the existing JSON parser before cgltf, including
+GLB JSON chunks. This resolves Unicode surrogate pairs and escaped property keys
+before interpretation; the remaining ASCII name/URI escapes are decoded after
+parsing. Actual NUL strings/keys, malformed UTF-8/surrogates and nesting beyond
+256 are rejected. Correctly escaped literal backslash-u0000 text is preserved.
+Both source and normalized output stay within 64 MiB; normalized parser/BIN input
+has explicit RAII ownership and remains charged to the cgltf allocation budget.
+Canonicalization uses separate bounded buffers/parser string scratch, not a DOM.
+GLB version/total/JSON lengths and alignment are checked before indexing; binary
+chunks retain their original bytes. No source file is rewritten.
+
+The new Assets.GltfJSON test passed its focused Debug check, alongside the prior
+importer suite. It covers JSON scalar types/escaping and exact 64 MiB/depth bounds,
+GLB length failures and binary preservation, actual imports with escaped keys,
+BMP/astral filenames, names/quotes/backslashes/control escapes, escaped data-URI
+slashes and an escaped required material-extension key. It checks source/model
+preservation, rejection/recovery and composition with the percent-NUL guard.
+Debug and Release configure/build and all 99 tests passed in each preset;
+all 76 headless tests passed. Hosted validation is pending.
+Entire-diff review covers SAX string lifetimes, byte/depth bounds, GLB alignment
+and length arithmetic, parser/BIN ownership, single JSON/URI decoding and source
+preservation. C++ formatting and git diff --check passed.
+
 ## glTF external URI truncation — 2026-12-10
 
 A regression test against the previous importer accepted Triangle.bin%00ignored

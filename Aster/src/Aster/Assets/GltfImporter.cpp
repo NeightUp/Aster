@@ -1,3 +1,4 @@
+#include "Aster/Assets/GltfJSON.h"
 #include "Aster/Assets/ModelAsset.h"
 #include "Aster/Assets/TangentGenerator.h"
 
@@ -11,6 +12,7 @@
 #include <cstring>
 #include <fstream>
 #include <memory>
+#include <new>
 #include <stdexcept>
 #include <string_view>
 
@@ -157,6 +159,37 @@ namespace Aster
 					throw std::invalid_argument("glTF resource URI must not decode to a NUL byte");
 				index += 2;
 			}
+		}
+
+		void DecodeStrings(cgltf_data& data)
+		{
+			auto decode = [](char* text)
+			{
+				if (!text)
+					return;
+				// Unicode escapes were normalized to UTF-8 before cgltf parsed its
+				// keys. Only ASCII JSON escapes remain; cgltf's UCS-2 helper is not
+				// used on surrogate pairs. These owned buffers can only shrink.
+				const auto bytes = cgltf_decode_string(text);
+				if (std::string_view(text, bytes).find('\0') != std::string_view::npos)
+					throw std::invalid_argument("glTF strings must not contain NUL bytes");
+			};
+			for (size_t index = 0; index < data.buffers_count; ++index)
+				decode(data.buffers[index].uri);
+			for (size_t index = 0; index < data.images_count; ++index)
+			{
+				decode(data.images[index].uri);
+				decode(data.images[index].mime_type);
+				decode(data.images[index].name);
+			}
+			for (size_t index = 0; index < data.materials_count; ++index)
+				decode(data.materials[index].name);
+			for (size_t index = 0; index < data.meshes_count; ++index)
+				decode(data.meshes[index].name);
+			for (size_t index = 0; index < data.nodes_count; ++index)
+				decode(data.nodes[index].name);
+			for (size_t index = 0; index < data.extensions_required_count; ++index)
+				decode(data.extensions_required[index]);
 		}
 
 		void Preflight(const cgltf_data& data)
@@ -345,9 +378,25 @@ namespace Aster
 		options.file = {ReadFile, ReleaseFile, &context};
 		auto sourceUTF8 = sourcePath.u8string();
 		std::string source(sourceUTF8.begin(), sourceUTF8.end());
+		void* fileBytes = nullptr;
+		size_t fileSize = 0;
+		Require(ReadFile(&options.memory, &options.file, source.c_str(), &fileSize, &fileBytes), "source read");
+		auto releaseInput = [&](void* bytes) { Free(&context, bytes); };
+		std::unique_ptr<void, decltype(releaseInput)> input(fileBytes, releaseInput);
+		{
+			const auto canonical =
+				Detail::CanonicalizeGltfSource(std::string_view(static_cast<const char*>(input.get()), fileSize));
+			auto* bytes = Allocate(&context, canonical.size());
+			if (!bytes)
+				throw std::bad_alloc();
+			std::memcpy(bytes, canonical.data(), canonical.size());
+			input.reset(bytes);
+			fileSize = canonical.size();
+		}
 		cgltf_data* raw = nullptr;
-		Require(cgltf_parse_file(&options, source.c_str(), &raw), "parse");
+		Require(cgltf_parse(&options, input.get(), fileSize, &raw), "parse");
 		std::unique_ptr<cgltf_data, decltype(&cgltf_free)> data(raw, cgltf_free);
+		DecodeStrings(*data);
 		Preflight(*data);
 		Require(cgltf_load_buffers(&options, data.get(), source.c_str()), "buffer load");
 		for (size_t index = 0; index < data->buffers_count; ++index)

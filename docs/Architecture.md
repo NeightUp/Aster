@@ -307,7 +307,12 @@ or snapshot references and reports submitted row counts for diagnostics/tests.
 Pinned cgltf and stb_image adapters import static glTF/GLB triangle mesh data,
 PBR material inputs, textures with decoded pixels, and node transforms. Input,
 allocation and geometry limits are checked; external resources stay beneath the
-source asset directory. HDR float decoding is also available for later IBL work.
+source asset directory. Streaming UTF-8 JSON normalization before cgltf resolves
+escaped keys, names, resource URIs and surrogate pairs, preserving GLB binary
+chunks while updating JSON/header lengths. It rejects malformed text, NUL strings
+and JSON depth beyond 256; source/output remain bounded to 64 MiB. Owned normalized
+input outlives parser/BIN views and stays within the cgltf allocation budget.
+HDR float decoding is also available for later IBL work.
 `MeshRendererComponent` references a model path/mesh index and participates in
 scene validation, serialization and agent inspection. GPU mesh upload and an unlit
 preview pass are implemented. `SceneAssets` shares immutable models, resolves
