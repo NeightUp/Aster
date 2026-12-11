@@ -1,5 +1,21 @@
 # Validation record
 
+## PNG client timeout diagnostics — 2026-12-10
+
+The unchanged PNG client passed its hosted Windows Release retry, leaving the
+original 30.71-second timeout unexplained. Its test now schedules a standard-library
+[faulthandler watchdog](https://docs.python.org/3.9/library/faulthandler.html#faulthandler.dump_traceback_later)
+to print thread stacks after 20 seconds, before the existing 30-second CTest limit.
+The encoder import occurs inside that diagnostic interval, and the watchdog is
+cancelled on completion/failure. No retry, deadline increase or PNG assertion
+change is introduced. This is diagnostic coverage, not a claimed timeout fix.
+Focused PNG-client CTest checks passed in Debug, Release and the graphics-disabled
+build; Python syntax and git diff --check passed. An isolated child-process
+experiment delayed the first encode by 20.2 seconds: the expected stack appeared
+before the unchanged deadline, then all original PNG assertions passed (20.43
+seconds total). The encoder itself was not modified. Review covered diagnostic
+interval/import placement, stderr lifetime, cancellation and unchanged outcomes.
+
 ## Windows application manifests and deep file I/O — 2026-12-10
 
 A full-editor LLDB stress run reached export but failed when its nested staging

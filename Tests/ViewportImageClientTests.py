@@ -1,5 +1,6 @@
 """Check bounded viewport image validation and exclusive PNG output."""
 import base64
+import faulthandler
 import json
 from pathlib import Path
 import struct
@@ -8,7 +9,6 @@ import tempfile
 import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from EditorAgent import write_viewport_png
 
 
 def check(condition):
@@ -17,6 +17,8 @@ def check(condition):
 
 
 def main():
+    from EditorAgent import write_viewport_png
+
     root = Path(sys.argv[1])
     root.mkdir(parents=True, exist_ok=True)
     pixels = bytes([255, 0, 0, 255, 0, 255, 0, 255,
@@ -68,4 +70,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # Preserve the existing 30-second CTest deadline; capture an import/I/O stall
+    # before process termination, without retrying or changing PNG assertions.
+    faulthandler.dump_traceback_later(20)
+    try:
+        main()
+    finally:
+        faulthandler.cancel_dump_traceback_later()
