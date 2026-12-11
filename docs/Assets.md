@@ -51,6 +51,13 @@ and color space, so color and data uses of one image receive separate formats.
 Only referenced images are uploaded. Non-mip glTF filters restrict the
 bound view to level zero; mip filters select the full chain.
 
+Portable asset references use valid UTF-8 text with a 4096-byte limit. Core
+validation rejects overlong sequences, surrogate scalars, out-of-range code
+points and malformed/truncated continuation bytes, as well as unsafe path
+segments, reserved device names and ASCII control bytes. Validation performs no
+filesystem I/O or normalization. Native path conversion and actual filesystem
+availability are separate operations.
+
 `MeshRendererComponent` stores a portable project-relative asset path and uint32
 mesh index. Its codec, path validation and agent inspection are implemented.
 GPU indexed-mesh upload and depth-tested material previews are implemented. The

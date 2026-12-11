@@ -1,5 +1,26 @@
 # Validation record
 
+## Portable asset-path UTF-8 validation — 2026-12-10
+
+The previous public ValidateAssetPath accepted malformed UTF-8; a separately
+compiled regression control failed the new rejection test against that source.
+The core validator now checks Unicode scalar encoding before filesystem
+conversion/serialization, without adding a platform or editor dependency. The
+rules follow [RFC 3629](https://www.rfc-editor.org/rfc/rfc3629): reject overlong
+forms, stray/missing continuation bytes, surrogate scalars and values above
+U+10FFFF. The existing 4096-byte, reserved-name, segment and ASCII control rules
+remain in force. No Unicode normalization or filesystem operations are added.
+
+Assets.PortablePaths checks every pair of non-ASCII bytes (16,384 combinations),
+valid scalar boundaries on both sides of the surrogate range, malformed 3/4-byte
+forms and byte/NUL limits. Debug and Release configure/build and all 98 tests
+passed in each preset; all 75 headless tests passed. Existing POSIX asset-browser tests also
+exercise native malformed filenames when the filesystem permits their creation.
+They remain distinct from this no-I/O validation test. Entire-diff review checked
+byte bounds before indexing, unsigned scalar arithmetic, exact Unicode ranges,
+Release-mode rejection and unchanged path/ownership rules. Repository C++
+formatting and git diff --check passed; hosted validation for this change is pending.
+
 ## Export startup metadata verification — 2026-12-10
 
 A regression control confirmed the previous flat-package verifier accepted a

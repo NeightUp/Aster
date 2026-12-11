@@ -1,15 +1,49 @@
 #include "Aster/Assets/AssetPath.h"
 #include "Aster/Core/Path.h"
 #include <algorithm>
+#include <cstdint>
 #include <stdexcept>
 #include <string>
 
 namespace Aster
 {
+	namespace
+	{
+		bool IsValidUTF8(std::string_view text)
+		{
+			for (size_t index = 0; index < text.size();)
+			{
+				const auto lead = static_cast<unsigned char>(text[index++]);
+				if (lead < 0x80)
+					continue;
+				const size_t count = lead >= 0xc2 && lead <= 0xdf	? 1
+									 : lead >= 0xe0 && lead <= 0xef ? 2
+									 : lead >= 0xf0 && lead <= 0xf4 ? 3
+																	: 0;
+				if (!count || count > text.size() - index)
+					return false;
+				uint32_t scalar = lead & (0x3fU >> count);
+				for (size_t continuation = 0; continuation < count; ++continuation)
+				{
+					const auto byte = static_cast<unsigned char>(text[index++]);
+					if ((byte & 0xc0U) != 0x80)
+						return false;
+					scalar = (scalar << 6) | (byte & 0x3fU);
+				}
+				const uint32_t minimum = count == 1 ? 0x80 : count == 2 ? 0x800 : 0x10000;
+				if (scalar < minimum || scalar > 0x10ffff || (scalar >= 0xd800 && scalar <= 0xdfff))
+					return false;
+			}
+			return true;
+		}
+	}
+
 	void ValidateAssetPath(std::string_view path)
 	{
 		if (path.empty() || path.size() > 4096 || path.find_first_of("\\:<>\"|?*") != std::string_view::npos)
 			throw std::invalid_argument("Expected a portable project-relative asset path");
+		if (!IsValidUTF8(path))
+			throw std::invalid_argument("Asset path must be valid UTF-8");
 		for (char character : path)
 			if (static_cast<unsigned char>(character) < 32 || character == 127)
 				throw std::invalid_argument("Asset path contains control characters");

@@ -77,6 +77,10 @@ The application entry points share owned UTF-8 argument copies. Windows uses
 the native [Unicode command-line parser](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-commandlinetoargvw)
 and checked UTF-16 conversion, while explicit UTF-8/native path adapters are
 shared by CLI, GUI and agent project operations.
+Core portable asset-path validation rejects malformed UTF-8 directly, including
+overlong encodings, surrogate code points and values above U+10FFFF, before
+filesystem conversion or serialization. Its 4096-byte limit remains byte-based;
+no normalization or case folding is added to asset references.
 
 ## Rigid body simulation
 
