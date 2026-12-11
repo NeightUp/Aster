@@ -25,7 +25,9 @@ validation. The 470a390 matrix also passed all 14 jobs, including escaped glTF
 assets through native exported startup on Linux/macOS. Later presentation
 changes passed all 14 jobs in the 0d5dac6 matrix, including strict Linux and
 macOS presentation completion/failure checks. Later signing compatibility
-checks have separate pending hosted coverage.
+checks passed all 14 jobs for 3c4a322. The 592f45c matrix subsequently passed
+all 14 jobs, including GUI context ownership and version-3 signed macOS QA
+archive creation, native verification, startup and artifact retention.
 Windows hosted graphics jobs audit/build/package while local Windows GPU tests
 remain separate from Linux/macOS hosted presentation checks.
 
@@ -490,9 +492,10 @@ Continue production acceptance in this order:
 1. Observe the complete native Debug/Release and sanitizer matrix for current
    engine changes. Preserve failures and diagnose them before claiming a pass.
 2. The ad-hoc signing/sealed-resource checks passed both native configurations
-   in the 3c4a322 matrix. Validate the new version-3 signed archive path, including
-   extraction, original SDK provenance and final signed payload integrity, in
-   both macOS configurations before claiming that delivery path works.
+   in the 3c4a322 matrix. Version-3 signed archive creation, native verification
+   after extraction and startup then passed both macOS configurations for
+   592f45c. Windows portable verification of the actual Debug signed/unsigned
+   artifacts additionally confirmed both original SDK source binary hashes.
 3. Validate publisher-signed/notarized macOS delivery and clean-machine startup
    on the target systems. Real signing identities/accounts and additional
    physical hardware require user-provided access or manual validation.
@@ -566,7 +569,9 @@ signature verification with optional publisher Team ID pinning. Developer ID
 creation requests hardened runtime and checks Apple's Developer ID certificate
 chain for both app and libraries. Unsigned CLI/GUI/agent exports remain unchanged.
 Portable format/rollback tests use opaque fixtures; native ad-hoc ZIP extraction
-and startup are configured separately and remain pending observation. Real
+and startup passed both macOS graphics configurations for 592f45c. Windows
+portable verification also confirmed the real Debug artifact against its paired
+unsigned SDK binary hashes. Real
 Developer ID execution, notarization and downloaded-package acceptance still
 require a publisher setup and native validation; see `docs/Export.md`.
 

@@ -1,5 +1,26 @@
 # Validation record
 
+## Native signed archive and cross-host verification — 2026-12-11
+
+All 14 jobs for [592f45c](https://github.com/NeightUp/Aster/actions/runs/48784655139)
+passed, including both sanitizer jobs, native headless configurations, Windows
+graphics builds/packaging, Linux strict-Khronos Debug/Release graphics and clean
+runtime containers. Both macOS graphics configurations passed version-3 ad-hoc
+archive creation, native verification after ZIP extraction,
+resource-tamper rejection/restoration, direct game startup and LaunchServices.
+Both actual signed QA ZIPs were retained successfully for seven days. The GUI
+context ownership test also passed in both macOS configurations; the older
+intermittent editor failure remains undiagnosed.
+
+The actual macOS Debug signed and paired unsigned artifacts were downloaded
+through the GitHub connector and verified on Windows without executing either
+binary. The signed package contains 40 payload files and two original SDK binary
+hashes. Both source hashes exactly match the runtime/MoltenVK payload hashes in
+the paired unsigned archive. Copies are retained under ignored build/review.
+These are real native-produced artifacts, separate from the portable opaque
+fixture tests. Developer ID execution, notarization and downloaded-package
+Gatekeeper acceptance still require a real publisher setup and remain unverified.
+
 ## Signed macOS archive format — 2026-12-11
 
 Version-3 application archives now preserve original SDK binary provenance,
@@ -54,8 +75,9 @@ Release configure/build and all 102 tests passed in each preset; the final
 null-context case additionally passed a focused Debug rebuild/recheck. All used
 the local GTX 1660 SUPER with NVRHI validation; Khronos layers remain unavailable.
 Whole-diff review, repository C++ formatting and git diff --check passed. Native
-Linux/macOS coverage is pending the next matrix. This is an independent API
-ownership fix, not a diagnosis of the earlier intermittent Windows editor failure.
+Linux/macOS coverage subsequently passed both configurations for 592f45c. This
+is an independent API ownership fix, not a diagnosis of the earlier intermittent
+Windows editor failure.
 
 ## Observed presentation native matrix — 2026-12-11
 
