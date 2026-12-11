@@ -12,6 +12,7 @@
 #include <fstream>
 #include <memory>
 #include <stdexcept>
+#include <string_view>
 
 namespace Aster
 {
@@ -129,11 +130,48 @@ namespace Aster
 				throw std::invalid_argument("glTF contains a non-finite value");
 		}
 
+		void ValidateResourceURI(std::string_view uri)
+		{
+			if (uri.starts_with("data:"))
+				return;
+			auto hex = [](char character)
+			{
+				if (character >= '0' && character <= '9')
+					return character - '0';
+				if (character >= 'a' && character <= 'f')
+					return character - 'a' + 10;
+				if (character >= 'A' && character <= 'F')
+					return character - 'A' + 10;
+				return -1;
+			};
+			for (size_t index = 0; index < uri.size(); ++index)
+			{
+				if (uri[index] != '%')
+					continue;
+				if (uri.size() - index < 3)
+					throw std::invalid_argument("Malformed percent escape in glTF resource URI");
+				const int high = hex(uri[index + 1]), low = hex(uri[index + 2]);
+				if (high < 0 || low < 0)
+					throw std::invalid_argument("Malformed percent escape in glTF resource URI");
+				if (high == 0 && low == 0)
+					throw std::invalid_argument("glTF resource URI must not decode to a NUL byte");
+				index += 2;
+			}
+		}
+
 		void Preflight(const cgltf_data& data)
 		{
 			if (data.meshes_count > 100000 || data.nodes_count > 100000 || data.images_count > 4096 ||
 				data.materials_count > 100000)
 				throw std::invalid_argument("glTF object count limit exceeded");
+			// Validate before cgltf's buffer loader or the image adapter decodes a
+			// URI into a C filename. Otherwise %00 silently aliases an existing file.
+			for (size_t index = 0; index < data.buffers_count; ++index)
+				if (data.buffers[index].uri)
+					ValidateResourceURI(data.buffers[index].uri);
+			for (size_t index = 0; index < data.images_count; ++index)
+				if (data.images[index].uri)
+					ValidateResourceURI(data.images[index].uri);
 			for (size_t index = 0; index < data.extensions_required_count; ++index)
 			{
 				std::string extension = data.extensions_required[index];

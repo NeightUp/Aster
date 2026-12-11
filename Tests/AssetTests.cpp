@@ -1,6 +1,7 @@
 #include "Aster/Assets/ImageDecoder.h"
 #include "Aster/Assets/ImageMipChain.h"
 #include "Aster/Assets/ModelAsset.h"
+#include "Aster/Core/Path.h"
 #include "Aster/Core/UUID.h"
 
 #include <nlohmann/json.hpp>
@@ -74,6 +75,8 @@ int main(int argc, char** argv)
 		std::filesystem::path fixtures = argv[1];
 		auto scratch = std::filesystem::path(argv[2]) / Aster::UUID::Generate().ToString();
 		std::filesystem::create_directories(scratch);
+		for (const auto* resource : {"Triangle.bin", "White.png"})
+			std::filesystem::copy_file(fixtures / resource, scratch / resource);
 		std::filesystem::copy_file(fixtures / "Triangle.bin", scratch.parent_path() / "Outside.bin",
 								   std::filesystem::copy_options::overwrite_existing);
 		for (const auto* file : {"Triangle.gltf", "External.gltf", "Triangle.glb"})
@@ -110,6 +113,17 @@ int main(int argc, char** argv)
 		rejectChange([](Json& value) { value["images"][0]["uri"] = "data:image/png;base64,AAAA"; });
 		rejectChange([](Json& value) { value["buffers"][0]["uri"] = "../Outside.bin"; });
 		rejectChange([](Json& value) { value["buffers"][0]["uri"] = "missing.bin"; });
+		rejectChange([](Json& value) { value["buffers"][0]["uri"] = "Triangle.bin%00ignored"; });
+		rejectChange([](Json& value) { value["images"][0]["uri"] = "White.png%00ignored"; });
+		for (const auto* suffix : {"%", "%0", "%GG"})
+		{
+			const auto buffer = std::string("Triangle.bin") + suffix;
+			const auto image = std::string("White.png") + suffix;
+			std::filesystem::copy_file(fixtures / "Triangle.bin", scratch / buffer);
+			std::filesystem::copy_file(fixtures / "White.png", scratch / image);
+			rejectChange([&](Json& value) { value["buffers"][0]["uri"] = buffer; });
+			rejectChange([&](Json& value) { value["images"][0]["uri"] = image; });
+		}
 		auto noIndices = valid;
 		noIndices["meshes"][0]["primitives"][0].erase("indices");
 		auto path = scratch / "Unindexed.gltf";
@@ -129,6 +143,12 @@ int main(int argc, char** argv)
 			}
 			return Aster::GltfImporter::Import(changedPath);
 		};
+		std::filesystem::copy_file(fixtures / "Triangle.bin", scratch / "Triangle %00.bin");
+		std::filesystem::copy_file(fixtures / "White.png", scratch / Aster::PathFromUTF8("White \xc3\xa9%.png"));
+		auto encodedResources = valid;
+		encodedResources["buffers"][0]["uri"] = "Triangle%20%2500.bin";
+		encodedResources["images"][0]["uri"] = "White%20%c3%A9%25.png";
+		Verify(importChanged(encodedResources));
 		auto generated = importChanged(normalMapped);
 		const auto& generatedMesh = generated.Meshes[0].Primitives[0];
 		Check(generatedMesh.HasTangents);

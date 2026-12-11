@@ -1,5 +1,23 @@
 # Validation record
 
+## glTF external URI truncation — 2026-12-10
+
+A regression test against the previous importer accepted Triangle.bin%00ignored
+by loading the real Triangle.bin. The preflight now rejects percent-decoded NUL
+bytes and incomplete/nonhexadecimal escapes before any external buffer/image
+load. Tests put real resources at the truncated and malformed literal filenames,
+so rejection cannot be attributed to a missing file. Valid encoded spaces,
+mixed-case UTF-8 escapes and a literal %00 filename through %2500 still load.
+Data URIs retain their separate base64 path, and canonical root confinement is
+unchanged. Parsed ownership already guards every preflight exception.
+
+Debug and Release configure/build and all 98 tests passed in each preset; all 75
+headless tests passed. The original regression failed before the fix, then the
+expanded importer test passed. Review checked single percent decoding, complete
+bounds before hex indexing, both resource kinds, read-only source handling and
+RAII cleanup. Formatting and git diff --check passed. Hosted coverage is pending;
+JSON string-escape normalization is separate follow-up work.
+
 ## Portable asset-path UTF-8 validation — 2026-12-10
 
 The previous public ValidateAssetPath accepted malformed UTF-8; a separately

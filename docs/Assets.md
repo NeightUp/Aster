@@ -27,7 +27,10 @@ discarding required behavior.
 
 Buffers and images may be embedded in the document/GLB or stored in files beneath
 the source asset's directory. External resource paths are resolved canonically
-and must remain beneath that directory; remote fetches are not performed. Import
+and must remain beneath that directory; remote fetches are not performed. External
+URI percent escapes must be complete hexadecimal pairs and must not decode to
+NUL. Checks run before buffer/image loading so a NUL cannot silently truncate a
+filename. Valid encoded spaces, UTF-8 and literal percent signs are preserved. Import
 constructs a new owned model and publishes no partial asset when an error occurs.
 The asset tree should be stable while importing; path checks do not establish an
 OS sandbox against concurrent filesystem changes.

@@ -81,6 +81,8 @@ Core portable asset-path validation rejects malformed UTF-8 directly, including
 overlong encodings, surrogate code points and values above U+10FFFF, before
 filesystem conversion or serialization. Its 4096-byte limit remains byte-based;
 no normalization or case folding is added to asset references.
+The glTF preflight rejects malformed percent escapes and decoded NULs in external
+buffer/image URIs before a C filename is passed to the resource loader.
 
 ## Rigid body simulation
 
