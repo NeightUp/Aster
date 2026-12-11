@@ -4,9 +4,10 @@
 
 namespace Aster
 {
-	// Absolute adjacent library on macOS when bundled, otherwise an empty name
-	// asks Vulkan-Hpp to use the normal platform loader search. No library is loaded
-	// here. GLFW and NVRHI must use the same entry-point provider.
+	// Bundled macOS library (confined for application layouts), otherwise an empty
+	// name asks Vulkan-Hpp to use the platform loader search. Windows graphics executables must have a
+	// pathname shorter than 260 UTF-16 code units (separate from asset file I/O).
+	// No library is loaded here. GLFW/NVRHI use the same entry-point provider.
 	std::string GetVulkanLibraryPath();
 	// Loads the provider and queries its global API version, without a window,
 	// instance, device or GPU validation. Throws on missing/failed entry points.

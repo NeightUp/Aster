@@ -20,6 +20,13 @@ namespace Aster
 				throw std::runtime_error("Bundled Vulkan library is not a regular file");
 			return std::filesystem::canonical(path).string();
 		}
+#elif defined(_WIN32)
+		// File I/O may opt into long paths, but the tested Windows Vulkan stack
+		// fails natively when its host executable pathname exceeds MAX_PATH.
+		// Reject before loading it; asset/project paths have no such adapter cap.
+		if (GetExecutablePath().native().size() >= 260)
+			throw std::runtime_error("Windows Vulkan executable path must be shorter than 260 UTF-16 code units; "
+									 "move the executable to a shorter directory");
 #endif
 		return {};
 	}

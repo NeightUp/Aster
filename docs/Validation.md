@@ -1,5 +1,65 @@
 # Validation record
 
+## Windows application manifests and deep file I/O — 2026-12-10
+
+A full-editor LLDB stress run reached export but failed when its nested staging
+path crossed MAX_PATH. The machine already had LongPathsEnabled=1; the MinGW
+application executables had no manifest resources. Per-application longPathAware
+manifests are now embedded in the editor, runtime, scene tool and core validation
+program, with no registry changes. MSVC uses CMake manifest merging; MinGW uses
+RC resources. Compile warnings retain C/C++ scope and do not reach windres.
+
+The initial native manifest test passed for all four Debug applications, then
+created/validated/exported an actual 362-character project pathname through the
+shared document/export model. A short runtime executable also loaded a scene at
+a 418-character pathname, presented eight frames and updated its script on the
+GTX 1660 SUPER, with silent/offline audio.
+
+A separate attempt to run the graphics binary itself from an overlong extraction
+path failed with 0xC0000409 after window creation and before Vulkan readiness.
+The exact external failure is not isolated. The Vulkan provider adapter now
+rejects Windows executable pathnames of 260 or more UTF-16 code units before
+loading the provider; the CPU native test checks that controlled diagnostic with
+--loader-test. File-I/O support is separate from this graphics constraint and
+from Windows shell/launcher limits. A verified real-game export with a deeply
+nested start scene passed in the explicit GPU suite. Windows Debug/Release
+configure/build and all 97 tests passed in each preset; all 74 headless tests
+passed. The controlled long-executable rejection passed in both graphics builds.
+The resource-ownership check was rechecked in all three builds after adding an
+explicit FreeLibrary result check. Entire-diff review covered application opt-in,
+CMake 3.25 manifest handling, RC/compiler-option scoping, shared document/export
+validation, guarded Vulkan startup, explicit native executable selection and
+owned test fixtures. C++ formatting, Python syntax, actionlint and git diff --check
+passed. Hosted MSVC manifest merging/resource inspection and other platform
+regressions await the next push; the host policy is queried without modification.
+
+## Debugger and PNG-client follow-up — 2026-12-10
+
+The unchanged full editor smoke stalled after LLDB attach inside the managed
+Windows sandbox. Read-only readiness experiments still reached their deadlines;
+a diagnostic interrupt did not produce a usable new stack before cleanup. No
+readiness retry or engine timeout change was retained. Outside that sandbox the
+full smoke passed, including an unchanged-script control. This distinguishes an
+observed debugger-environment limitation without proving its internal cause or
+fixing the earlier intermittent editor failure. A deeper subsequent batch reached
+export and exposed the path issue recorded above; it was not a successful 20-run
+stress batch. All involved editors/debuggers were test-owned and cleaned up. After the manifest
+fix, a new batch using the same deep-directory structure passed all 20 complete
+LLDB editor sessions outside the sandbox (10 Debug, 10 Release). Each exercised
+inspection, edits, conflicts, history, play/input/audio controls, project creation,
+real ZIP export and owner-thread shutdown. No original editor crash was reproduced;
+these successful sessions add evidence without assigning it a new root cause.
+
+The expanded 376a52e matrix initially passed 12 jobs; Windows Release timed out
+at the unchanged PNG client test (30.71 seconds, no failure stack), and macOS
+Release graphics was cancelled with no steps. Twenty unchanged local PNG-client
+repetitions passed. The two hosted jobs were requested again after the run ended;
+both retries succeeded. All 14 hosted jobs for
+[376a52e](https://github.com/NeightUp/Aster/actions/runs/48659145691) passed, including
+Debug/Release graphics on all three OSes, Linux clean runtime checks and both
+sanitizers. The original timeout remains unexplained; the retry is not a claimed
+fix. The Windows manifest/path changes above have separate pending hosted checks.
+
 ## GCC export-test shadow warning — 2026-12-10
 
 Both Linux sanitizer builds for 4712e3a stopped before tests: GCC rejected the
@@ -8,8 +68,7 @@ owned argument vector under -Werror=shadow. The Windows Clang build accepted it.
 The lambda parameter is now toolArguments; behavior and production code are
 unchanged. Local Debug/Release configure/build and all 95 tests passed in each
 preset; all 73 graphics-disabled tests passed. Entire-diff review, repository C++
-formatting, workflow lint and git diff --check passed. GCC and sanitizer rechecks
-await the next hosted run. The failed sanitizer jobs do not establish a runtime
+formatting, workflow lint and git diff --check passed. Both GCC sanitizer rechecks passed in the full 14-job 376a52e matrix. The failed sanitizer jobs do not establish a runtime
 sanitizer failure or pass.
 
 ## Configured Release graphics matrix — 2026-12-10
@@ -21,7 +80,9 @@ Its six jobs retain a two-job concurrency bound and independent failures. The
 existing six headless jobs and two sanitizer jobs are unchanged. Windows hosted
 checks build/audit/package; real local Windows GPU validation is separate from
 Linux/MoltenVK hosted GPU checks. This is configured coverage, not an observed
-14-job pass. Workspace-local actionlint 1.7.12 passed with optional
+14-job pass at configuration time. All 14 jobs subsequently passed for 376a52e
+after retrying Windows Release and the zero-step macOS Release cancellation.
+Workspace-local actionlint 1.7.12 passed with optional
 ShellCheck/Pyflakes disabled; git diff --check passed. Entire-diff review checked
 matrix enumeration, single/multi-config paths, configuration propagation,
 per-runner scratch isolation, unique artifact names, unchanged permissions and

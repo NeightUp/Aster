@@ -19,7 +19,8 @@ created before this policy are outside its group. This scheduling policy does
 not diagnose unrelated runner-side cancellations. Graphics CI now configures both
 Debug and Release for each target OS, alongside the existing headless matrix and
 two sanitizer jobs. Configuration-dependent SDK tools and artifact names follow
-the selected build. This expanded 14-job matrix is configured, with results pending;
+the selected build. The expanded 14-job matrix passed for 376a52e; subsequent
+Windows manifest changes have separate pending hosted checks.
 Windows hosted graphics jobs audit/build/package while local Windows GPU tests
 remain separate from Linux/macOS hosted presentation checks.
 
@@ -450,6 +451,16 @@ public scene/Lua/input/rendering/audio and export APIs. Its generated Aster-owne
 geometry includes counters and controls; seeded gameplay and authored starting
 cells support reproducible behavioral checks. No game-specific component is
 added to the engine. See `docs/BlockFall.md` for rules and example limits.
+
+Windows application manifests opt the editor/runtime/scene tool/core validator
+into long file I/O when permitted by existing OS policy. MSVC merges the manifest;
+MinGW compiles an owned RT_MANIFEST resource. C/C++ warning options are scoped
+away from RC compilation. The static library does not set process-wide policy.
+Actual deep-path project/export tests are distinct from optional GPU checks.
+Windows graphics executable paths currently remain below 260 UTF-16 code units:
+a longer native binary location triggered fail-fast during Vulkan startup on the
+local stack, so the provider adapter rejects it before loading Vulkan. Asset and
+project paths remain eligible for long file I/O; no machine settings are changed.
 
 ## Original specification acceptance map
 

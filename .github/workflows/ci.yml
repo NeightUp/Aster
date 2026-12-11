@@ -97,6 +97,9 @@ jobs:
         run: ctest --test-dir build/graphics -C ${{ matrix.configuration }} --output-on-failure -R "^Editor.AgentTransport$"
       - name: Editor resources and layout
         run: ctest --test-dir build/graphics -C ${{ matrix.configuration }} --output-on-failure -R "^Editor.(FontAsset|Layout)$"
+      - name: Windows application manifests and deep project paths
+        if: runner.os == 'Windows'
+        run: ctest --test-dir build/graphics -C ${{ matrix.configuration }} --output-on-failure --no-tests=error -R "^Platform.WindowsApplicationPaths$"
       - name: Windows runtime dependencies and export
         if: runner.os == 'Windows'
         shell: pwsh

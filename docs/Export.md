@@ -105,6 +105,30 @@ docker build -t aster-runtime-check:local -f Tests/Deployment/Ubuntu24.Dockerfil
 python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/release build/release/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/clean-export-smoke-output --config Release --require-validation --container-image aster-runtime-check:local
 ```
 
+## Windows file paths
+
+The shipped editor, runtime, scene tool and core validation executable embed a
+longPathAware application manifest. Wide file I/O can exceed MAX_PATH when the
+machine's existing LongPathsEnabled policy permits it; Aster does not change
+that policy. See Microsoft's [application and policy requirements](https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation).
+Static-library consumers must provide their own application manifest. Directory
+component limits and the separate restrictions of shell/launcher APIs still apply.
+
+The Windows graphics adapter currently requires its executable pathname to be
+shorter than 260 UTF-16 code units. A test from an overlong binary location failed
+natively during Vulkan startup on the local GTX 1660 SUPER stack; the exact
+external failure is not isolated. Aster now rejects that location before loading
+Vulkan, with a diagnostic to use a shorter executable directory. Project/asset
+paths have no such adapter restriction and can remain deeply nested. This is a
+documented graphics deployment constraint, not a claim that every Windows
+Vulkan provider has the same fault.
+
+The Windows manifest/deep-file test audits embedded resources without executing
+application code, then creates and exports a deeply nested project. If OS policy
+is disabled/unavailable it explicitly skips the behavioral part. The optional
+GPU suite additionally packages a deeply nested start scene and runs it from a
+short executable location; that explicit check requires the OS policy enabled.
+
 ## macOS Vulkan runtime
 
 Graphics builds on macOS default to ASTER_BUNDLE_MOLTENVK=ON. Configuration
@@ -139,7 +163,7 @@ Khronos validation. Local Windows GPU tests use the installed Vulkan driver.
 macOS and Linux graphics jobs upload the checked validation-game ZIP for seven
 days. The configured matrix covers Debug and Release; filenames identify the
 platform, architecture, selected configuration and source commit. The expanded
-Release graphics matrix awaits its first hosted result. These are internal test builds, not signed production releases.
+Release graphics matrix passed all 14 jobs for 376a52e after two job retries. These are internal test builds, not signed production releases.
 The macOS archive is retained after loader verification so manual graphics
 validation remains possible if the hosted runner cannot provide a suitable GPU.
 Linux uploads follow the clean-container smoke. Uploads use MIT-licensed

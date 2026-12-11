@@ -1,5 +1,6 @@
 """Export and launch a real game from its archive without a scene argument."""
 import argparse
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,9 @@ import zipfile
 
 
 def run(command, **options):
+    if os.name == "nt" and Path(command[0]).is_absolute():
+        # Explicit lpApplicationName avoids the command-line module-name limit.
+        options.setdefault("executable", command[0])
     try:
         result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", **options)
     except subprocess.TimeoutExpired as error:
@@ -30,12 +34,20 @@ def main():
     parser.add_argument("--config", default="Release")
     parser.add_argument("--require-validation", action="store_true")
     parser.add_argument("--loader-only", action="store_true")
+    parser.add_argument("--deep-paths", action="store_true", help="Exercise Windows runtime file I/O beyond MAX_PATH")
     parser.add_argument("--container-image", help="Run the game in a prebuilt Linux runtime-only Docker image")
     args = parser.parse_args()
     if args.loader_only and args.require_validation:
         parser.error("Loader-only checks do not perform GPU validation")
     if args.container_image and (sys.platform != "linux" or args.loader_only):
         parser.error("Container checks require a Linux game and full game smoke mode")
+    if args.deep_paths:
+        if os.name != "nt":
+            parser.error("Deep-path application checks target Windows")
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\FileSystem") as key:
+            if winreg.QueryValueEx(key, "LongPathsEnabled")[0] != 1:
+                raise RuntimeError("Explicit deep-path GPU check requires Windows LongPathsEnabled")
     root = args.scratch.resolve() / str(uuid.uuid4())
     root.mkdir(parents=True)
     sdk = root / "sdk"
@@ -45,8 +57,33 @@ def main():
     archive = root / "Game.zip"
     environment = os.environ.copy()
     environment["PATH"] = str(Path(environment["SYSTEMROOT"]) / "System32") if os.name == "nt" else "/usr/bin:/bin"
+    project, recipe = args.project.resolve(), args.recipe.resolve()
+    if args.deep_paths:
+        # Build a real package whose start scene is deeply nested, retaining a
+        # short executable pathname for the Windows Vulkan provider constraint.
+        specification = importlib.util.spec_from_file_location("aster_export", exporter)
+        module = importlib.util.module_from_spec(specification)
+        specification.loader.exec_module(module)
+        plan = module.engine_plan(args.scene_tool.resolve(), project, recipe)
+        source = root / "deep-source"
+        source.mkdir()
+        for name in plan["files"]:
+            target = source / module.relative_path(name)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(project.parent / module.relative_path(name), target)
+        start = source / "Nested"
+        while len(str(start)) < 320:
+            start /= "Deep-\u4e2d\u6587-" + "a" * 60
+        start /= "Main.aster.json"
+        start.parent.mkdir(parents=True)
+        shutil.copyfile(source / module.relative_path(plan["startScene"]), start)
+        recipe_bytes = recipe.read_bytes()
+        project, recipe = source / "Game.asterproject", source / "Game.asterexport"
+        project.write_text(json.dumps({"format": "aster.project", "version": 1, "name": plan["name"],
+                                      "startScene": start.relative_to(source).as_posix()}), encoding="utf-8")
+        recipe.write_bytes(recipe_bytes)
     run([sys.executable, str(exporter), "create", "--scene-tool", str(args.scene_tool.resolve()),
-         "--runtime-install", str(sdk), "--project", str(args.project.resolve()), "--recipe", str(args.recipe.resolve()),
+         "--runtime-install", str(sdk), "--project", str(project), "--recipe", str(recipe),
          "--output", str(archive)], env=environment, timeout=120)
     run([sys.executable, str(exporter), "verify", str(archive)], env=environment, timeout=60)
     game = root / "extracted-\u00e9-\u4e2d\u6587"
