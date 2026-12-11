@@ -1,5 +1,16 @@
 # Validation record
 
+## Observed presentation native matrix — 2026-12-11
+
+All 14 jobs for [0d5dac6](https://github.com/NeightUp/Aster/actions/runs/48775365222)
+passed. This includes both sanitizer jobs, all native headless configurations,
+Windows graphics builds/packaging, Linux strict-Khronos Debug/Release graphics
+and clean-runtime container startup, and both macOS MoltenVK graphics jobs.
+The expanded 96-frame graphics-completion query test and callback failure,
+recursive-call, bounded-retry, recreation and resize checks passed natively on
+Linux/macOS as well as locally on Windows. Later ad-hoc signing checks have
+separate pending hosted validation.
+
 ## macOS ad-hoc signing compatibility — 2026-12-11
 
 The export smoke has an explicit macOS-only ad-hoc signing mode, configured

@@ -23,7 +23,9 @@ the selected build. The expanded 14-job matrix passed for 376a52e, 33d4ab7 and
 5e1d5bb, including Windows manifest/deep project checks and portable UTF-8
 validation. The 470a390 matrix also passed all 14 jobs, including escaped glTF
 assets through native exported startup on Linux/macOS. Later presentation
-changes have separate pending hosted coverage.
+changes passed all 14 jobs in the 0d5dac6 matrix, including strict Linux and
+macOS presentation completion/failure checks. Later signing compatibility
+checks have separate pending hosted coverage.
 Windows hosted graphics jobs audit/build/package while local Windows GPU tests
 remain separate from Linux/macOS hosted presentation checks.
 
@@ -407,7 +409,7 @@ cache efficiency; profile real scenes before introducing packed storage.
 entities does not invalidate that snapshot. Check `IsAlive` before accessing an
 entry if earlier work might have destroyed it. Snapshots do not keep entities alive.
 
-## Next milestones
+## Delivery roadmap and production acceptance
 
 Distribution now has a runtime-only CMake install component with embedded shaders,
 retained notices and static MinGW compiler runtimes.
@@ -451,26 +453,47 @@ archive retention. It uses Mesa software Vulkan and offline audio.
 Remaining native deployment/signing and complete platform deployment
 validation remain pending; see `docs/Export.md`.
 
-1. Platform and graphics bootstrap: pinned GLFW, NVRHI, GLM; Vulkan device lifecycle,
-   validation layers, swapchain recreation, and clean shutdown. Establish Windows,
-   Linux, and macOS Vulkan/MoltenVK checks before claiming platform support.
-2. Scene data and assets: transforms, cameras, versioned scene serialization, stable
-   persistent UUIDs, glTF material/mesh/texture import, and asset ownership.
-3. Standalone editor: hierarchy, inspector, viewport, selection and transform gizmos,
-   undo/redo, project loading, and a versioned machine-readable command interface.
-   Agent commands should invoke the same operations and validation as the GUI.
-4. Rendering: PBR, HDR/tonemapping, HDRI IBL, soft shadows, SSAO, and GPU regression
-   scenes. Track real GPU/platform results separately from headless test results.
-5. Simulation: evaluate a maintained 3D physics library, add component authoring,
-   fixed-step simulation, Lua lifecycle/creation/destruction/prefab APIs, and
-   miniaudio. Test callback ordering and entity deletion during updates.
-6. Distribution: standalone runtime executable, validated project export, asset
-   packaging and dependency/license manifests; no editor dependencies in shipping
-   games. Run exported-game smoke tests on all target platforms.
+The six original milestone areas now have implemented paths. Their current
+delivery status is below; this is not a declaration of production acceptance.
 
-Extend the validation scene for every implemented component and scripting API as
-these milestones land. The full specification remains the long-term acceptance
-target; this foundation is the first incremental deliverable.
+1. Platform: pinned GLFW/NVRHI/GLM and Vulkan lifecycle, validation, swapchain
+   recreation and shutdown are delivered. Windows hardware and hosted Linux
+   Vulkan/macOS MoltenVK checks have passed for the recorded commits.
+2. Scene data/assets: transforms, cameras, persistent UUIDs, eleven component
+   codecs and static glTF mesh/material/texture ownership are delivered, including
+   bounded decoding and exported Unicode/escaped-resource fixtures.
+3. Editor: hierarchy, inspector, viewport, selection/gizmos, history, project
+   loading, isolated play and background export are delivered. GUI/headless/live
+   agent operations share the transactional document model and validation.
+4. Rendering: PBR, HDR/display transform, HDRI IBL, filtered shadows and SSAO are
+   delivered with pixel/readback scenes. Graphics submissions remain synchronous;
+   GPU/platform results and remaining rendering limits are recorded separately.
+5. Simulation: pinned Jolt bodies, fixed steps, Lua lifecycle/component/entity/
+   prefab APIs and miniaudio are delivered. Callback ordering, failed writes,
+   entity destruction and offline audio have behavioral coverage; Windows device
+   playback has human confirmation.
+6. Distribution: runtime-only SDKs, explicit asset recipes, integrity/dependency/
+   license manifests and flat/macOS application ZIP startup are delivered.
+   Native exported checks and the clean Linux runtime container have passed for
+   recorded commits. Publisher signing and downloaded-package acceptance remain.
+
+Continue production acceptance in this order:
+
+1. Observe the complete native Debug/Release and sanitizer matrix for current
+   engine changes. Preserve failures and diagnose them before claiming a pass.
+2. Run the new macOS ad-hoc signing/sealed-resource checks natively. Extend the
+   distribution format and tooling for publisher signing only after this result,
+   preserving original SDK provenance and final signed payload integrity.
+3. Validate publisher-signed/notarized macOS delivery and clean-machine startup
+   on the target systems. Real signing identities/accounts and additional
+   physical hardware require user-provided access or manual validation.
+4. Retain the earlier intermittent Windows editor failure as unresolved unless
+   reproduced and diagnosed. Profile real GPU workloads before further frame
+   scheduling changes; passing stress checks alone do not diagnose that failure.
+
+Keep the shared validation project current with every new component and public
+scripting API. Update this roadmap and the acceptance map from observed results;
+completing a milestone alone does not complete the original specification.
 
 The runnable EngineValidation project now contains all eleven serialized
 components and exercises the public Lua gameplay API. Headless tests use the
