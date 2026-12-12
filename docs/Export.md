@@ -416,3 +416,17 @@ validation archive. Artifact creation alone does not establish notarization.
 Ad-hoc QA does not establish Developer ID/hardened-runtime execution, notarization
 or downloaded-package Gatekeeper acceptance. Those require a real publisher setup
 and separate native validation. No notarization upload is performed by this tool.
+
+## Deferred publisher validation
+
+On 2026-12-11 the user deferred actual macOS Developer ID, notarization and
+downloaded-package validation because no Mac is currently available. They may
+arrange a later session with a friend who owns one. Development and native/ad-hoc
+CI checks continue; they do not establish publisher delivery acceptance.
+
+For that later session, prepare a fresh tested build matching the Mac's CPU
+architecture and supported macOS version, since CI artifacts expire after seven
+days. Record loader/game startup, graphics and audio results with the build ID.
+Publisher signing/notarization additionally needs a configured Developer ID
+identity and authorized notarization setup; access to a Mac alone is insufficient.
+No friend contact, credential setup or signing submission is requested now.

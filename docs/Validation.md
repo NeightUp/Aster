@@ -1,5 +1,14 @@
 # Validation record
 
+## Publisher validation deferred by the user — 2026-12-11
+
+The user has no macOS machine and explicitly deferred actual Developer ID
+signing/notarization validation until later. They may arrange testing with a
+friend who has a Mac. Existing native/ad-hoc CI results remain valid within their
+recorded scope; they do not establish publisher-signed downloaded delivery.
+This deferral does not pause engine development. A later test session needs a
+fresh matching build and appropriate publisher credentials in addition to a Mac.
+
 ## Native signed archive and cross-host verification — 2026-12-11
 
 All 14 jobs for [592f45c](https://github.com/NeightUp/Aster/actions/runs/48784655139)

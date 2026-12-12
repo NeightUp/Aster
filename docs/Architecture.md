@@ -496,9 +496,12 @@ Continue production acceptance in this order:
    after extraction and startup then passed both macOS configurations for
    592f45c. Windows portable verification of the actual Debug signed/unsigned
    artifacts additionally confirmed both original SDK source binary hashes.
-3. Validate publisher-signed/notarized macOS delivery and clean-machine startup
-   on the target systems. Real signing identities/accounts and additional
-   physical hardware require user-provided access or manual validation.
+3. Publisher-signed/notarized macOS delivery and downloaded-package acceptance
+   are deferred at the user's request on 2026-12-11. The user has no Mac available
+   now and may arrange later testing with a friend. Resume that validation when
+   a suitable Mac and publisher credentials are available; it does not block
+   engine work or the existing native/ad-hoc CI checks. Clean-machine and broader
+   hardware validation remain separate from hosted test results.
 4. Retain the earlier intermittent Windows editor failure as unresolved unless
    reproduced and diagnosed. Profile real GPU workloads before further frame
    scheduling changes; passing stress checks alone do not diagnose that failure.
@@ -583,7 +586,7 @@ require a publisher setup and native validation; see `docs/Export.md`.
 | Physics | Jolt bodies/colliders, fixed steps, authoring and Lua body/velocity/impulse/kinematic/ray/overlap control | Headless behavior and runtime checks; contacts/joints/other shape queries are additional work |
 | Gameplay | Lua lifecycle, entities/components, creation/destruction, prefabs and input | Integrated game exercises all 68 registered names, including entity equality, sphere/body overlaps and angular controls; dedicated error/ownership tests |
 | Audio | miniaudio, authored sources and Lua controls | Offline tests on all three OSes and confirmed Windows device output; other physical devices remain unverified |
-| Distributable game | Runtime-only SDK, explicit validated assets, native-library hashes and standalone ZIP startup | Windows export/import audit, macOS loader/GPU startup and clean Ubuntu runtime startup pass; signing is not automated |
+| Distributable game | Runtime-only SDK, explicit validated assets, native-library hashes, standalone ZIP startup and opt-in macOS signing tooling | Windows export/import audit, macOS signed ad-hoc startup and clean Ubuntu runtime startup pass; publisher/notarization validation is user-deferred |
 
 These results do not mark the full production specification complete. The earlier
 transport shutdown diagnosis and intermittent Windows editor failure remain tracked; actual
