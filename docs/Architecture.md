@@ -506,6 +506,13 @@ Continue production acceptance in this order:
    reproduced and diagnosed. Profile real GPU workloads before further frame
    scheduling changes; passing stress checks alone do not diagnose that failure.
 
+Runtime profiling now has an opt-in bounded --benchmark-frames mode with warmup,
+fixed simulation/input, offline audio and CPU wall-time distributions for polling,
+updates and presentation. It records resolution and validation configuration and
+rejects mixed measured extents. These are application/driver-pacing measurements,
+not GPU timestamps. Headless statistics/preflight and explicit native GPU checks
+are separate; see `docs/Performance.md` for the contract and current validation.
+
 Keep the shared validation project current with every new component and public
 scripting API. Update this roadmap and the acceptance map from observed results;
 completing a milestone alone does not complete the original specification.

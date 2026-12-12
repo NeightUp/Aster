@@ -17,18 +17,51 @@
 #include "Aster/Scene/SceneSerializer.h"
 #include "Aster/Scene/TransformComponent.h"
 #include "Aster/Scripting/ScriptWorld.h"
+#include "FrameBenchmark.h"
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <fstream>
 #include <glm/gtc/matrix_transform.hpp>
+#include <iomanip>
 #include <iostream>
+#include <locale>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <thread>
+
+namespace
+{
+	void PrintBenchmark(const Aster::FrameBenchmarkSummary& summary, size_t steps, size_t deferred, bool validation)
+	{
+		std::ostringstream report;
+		report.imbue(std::locale::classic());
+		report << std::setprecision(10)
+			   << "{\"format\":\"aster.benchmark\",\"version\":1,\"timing\":\"cpu-wall\","
+				  "\"simulation\":\"fixed-step-per-attempt\",\"audio\":\"offline\",\"samples\":"
+			   << summary.Samples << ",\"warmupFrames\":" << Aster::FrameBenchmark::s_WarmupFrames
+			   << ",\"width\":" << summary.Width << ",\"height\":" << summary.Height << ",\"simulationSteps\":" << steps
+			   << ",\"deferredFrames\":" << deferred
+			   << ",\"validation\":{\"nvrhi\":true,\"khronos\":" << (validation ? "true" : "false") << '}';
+		auto metric = [&](const char* name, const Aster::TimingStatistics& statistics)
+		{
+			report << ",\"" << name << "\":{\"minMs\":" << statistics.MinMilliseconds
+				   << ",\"meanMs\":" << statistics.MeanMilliseconds << ",\"p50Ms\":" << statistics.P50Milliseconds
+				   << ",\"p95Ms\":" << statistics.P95Milliseconds << ",\"maxMs\":" << statistics.MaxMilliseconds << '}';
+		};
+		metric("frame", summary.Frame);
+		metric("poll", summary.Poll);
+		metric("update", summary.Update);
+		metric("present", summary.Present);
+		report << '}';
+		std::cout << "Benchmark: " << report.str() << '\n';
+	}
+}
 
 int main(int argc, char** argv)
 {
@@ -36,6 +69,7 @@ int main(int argc, char** argv)
 	{
 		const auto arguments = Aster::GetApplicationArguments(argc, argv);
 		bool gpuTest = false, smoke = false, requireValidation = false, silentAudio = false, loaderTest = false;
+		std::optional<Aster::FrameBenchmark> benchmark;
 		std::string modelPath, scenePath;
 		for (size_t index = 1; index < arguments.size(); ++index)
 		{
@@ -50,12 +84,29 @@ int main(int argc, char** argv)
 				requireValidation = true;
 			else if (option == "--silent-audio")
 				silentAudio = true;
+			else if (option == "--benchmark-frames")
+			{
+				if (benchmark || index + 1 >= arguments.size())
+					throw std::invalid_argument("Supply --benchmark-frames once with a count in [1,3600]");
+				const auto& value = arguments[++index];
+				uint32_t count = 0;
+				const auto parsed = std::from_chars(value.data(), value.data() + value.size(), count);
+				if (parsed.ec != std::errc{} || parsed.ptr != value.data() + value.size())
+					throw std::invalid_argument("Benchmark frame count must be an integer in [1,3600]");
+				benchmark.emplace(count);
+			}
 			else if (option == "--model" && index + 1 < arguments.size())
 				modelPath = arguments[++index];
 			else if (option == "--scene" && index + 1 < arguments.size())
 				scenePath = arguments[++index];
 			else
 				throw std::invalid_argument("Unknown option: " + option);
+		}
+		if (benchmark)
+		{
+			if (gpuTest || smoke || loaderTest)
+				throw std::invalid_argument("Benchmark cannot be combined with loader, GPU or smoke test modes");
+			silentAudio = true;
 		}
 		if (loaderTest)
 		{
@@ -132,7 +183,10 @@ int main(int argc, char** argv)
 		Aster::WindowSettings windowSettings;
 		if (game)
 			windowSettings.Title = game->Name;
+		if (benchmark)
+			windowSettings.Title += " benchmark";
 		Aster::Window window(windowSettings);
+		Aster::InputState benchmarkInput; // Fixed, focused, empty gameplay input for reproducible measurements.
 		if (smoke)
 			std::cout << "Smoke: window ready\n";
 		Aster::VulkanContext context(&window, settings);
@@ -162,7 +216,7 @@ int main(int argc, char** argv)
 				scripts = std::make_unique<Aster::ScriptWorld>(
 					*scene, [&](std::string_view asset) { return Aster::LoadScriptSource(sceneRoot, asset); },
 					physics.get(), [&](std::string_view asset) { return Aster::LoadPrefab(sceneRoot, asset); },
-					audio.get(), &window.GetInput());
+					audio.get(), benchmark ? &benchmarkInput : &window.GetInput());
 			renderer = std::make_unique<Aster::SceneRenderer>(context.GetRHIDevice());
 			renderer->Update(*scene, sceneRoot);
 			if (smoke)
@@ -209,11 +263,13 @@ int main(int argc, char** argv)
 		Aster::FixedStepClock clock;
 		auto previousTime = std::chrono::steady_clock::now();
 		size_t simulationSteps = 0;
+		size_t deferredFrames = 0;
 		float audioPeak = 0;
 		std::array<float, 1600> audioFrames{}; // 800 stereo frames per 60-Hz tick
-		auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+		auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(benchmark ? 300 : 30);
 		while (!window.ShouldClose())
 		{
+			const auto frameStarted = benchmark ? std::chrono::steady_clock::now() : previousTime;
 			window.PollEvents();
 			auto now = std::chrono::steady_clock::now();
 			double elapsed = std::chrono::duration<double>(now - previousTime).count();
@@ -221,7 +277,7 @@ int main(int argc, char** argv)
 			if (physics || audio)
 			{
 				auto result =
-					clock.Advance(smoke ? Aster::FixedStepClock::Delta : elapsed,
+					clock.Advance(smoke || benchmark ? Aster::FixedStepClock::Delta : elapsed,
 								  [&]
 								  {
 									  if (smoke && simulationSteps == 0)
@@ -250,6 +306,8 @@ int main(int argc, char** argv)
 										  }
 									  }
 									  window.EndInputTick();
+									  if (benchmark)
+										  benchmarkInput.EndTick();
 									  if (smoke && simulationSteps == 0)
 										  std::cout << "Smoke: first gameplay tick ready\n";
 								  });
@@ -275,15 +333,41 @@ int main(int argc, char** argv)
 								   camera.GetProjection(aspect) * cameraTransform.GetViewMatrix(),
 								   cameraTransform.Position);
 				};
-			if (context.Present({0.035f, 0.06f, 0.10f, 1.0f}, {}, drawScene,
-								renderer ? renderer->GetSettings().ExposureEV : 0))
+			uint32_t frameWidth = 0, frameHeight = 0;
+			Aster::VulkanContext::FrameOverlay measureExtent;
+			if (benchmark)
+				measureExtent = [&](auto*, auto* framebuffer)
+				{
+					frameWidth = framebuffer->getFramebufferInfo().width;
+					frameHeight = framebuffer->getFramebufferInfo().height;
+				};
+			const auto presentStarted = benchmark ? std::chrono::steady_clock::now() : now;
+			const bool presented = context.Present({0.035f, 0.06f, 0.10f, 1.0f}, measureExtent, drawScene,
+												   renderer ? renderer->GetSettings().ExposureEV : 0);
+			const auto frameCompleted = benchmark ? std::chrono::steady_clock::now() : now;
+			if (benchmark && frameCompleted > deadline)
+				throw std::runtime_error("Benchmark exceeded its five-minute deadline");
+			if (presented)
 			{
 				++frames;
 				if (smoke)
 					std::cout << "Smoke: presented frame " << frames << '\n';
+				if (benchmark)
+				{
+					auto milliseconds = [](auto elapsedTime)
+					{ return std::chrono::duration<double, std::milli>(elapsedTime).count(); };
+					benchmark->Record({milliseconds(now - frameStarted), milliseconds(presentStarted - now),
+									   milliseconds(frameCompleted - presentStarted)},
+									  frameWidth, frameHeight);
+					if (benchmark->IsComplete())
+						break;
+				}
 			}
 			else
+			{
+				++deferredFrames;
 				std::this_thread::sleep_for(std::chrono::milliseconds(10));
+			}
 			if (smoke && frames == 3)
 				window.Resize(960, 540);
 			if (smoke && frames >= 8)
@@ -298,6 +382,8 @@ int main(int argc, char** argv)
 			throw std::runtime_error("Vulkan/NVRHI validation errors occurred");
 		if (smoke && frames < 8)
 			throw std::runtime_error("Window closed before smoke test completed");
+		if (benchmark && !benchmark->IsComplete())
+			throw std::runtime_error("Window closed before benchmark completed");
 		std::cout << "Presented " << frames << " frames\n";
 		if (physics)
 			std::cout << "Simulated " << simulationSteps << " fixed physics steps\n";
@@ -305,6 +391,8 @@ int main(int argc, char** argv)
 			std::cout << "Updated " << finalScriptCount << " script instances\n";
 		if (audio && silentAudio)
 			std::cout << "Mixed audio peak " << audioPeak << '\n';
+		if (benchmark)
+			PrintBenchmark(benchmark->GetSummary(), simulationSteps, deferredFrames, context.IsValidationEnabled());
 		return 0;
 	}
 	catch (const std::exception& error)

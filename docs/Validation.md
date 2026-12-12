@@ -1,5 +1,36 @@
 # Validation record
 
+## Bounded runtime scene measurements — 2026-12-11
+
+Windows Debug and Release configure/build/CTest passed all 105 tests, including
+24 explicit GPU tests on the GTX 1660 SUPER. After the final framebuffer-capture
+and naming refinements, the three benchmark tests passed again in Debug; the
+full Release run includes those refinements. The first Debug compilation exposed
+a missing C++20 requirement on the independent statistics test target; that CMake
+requirement was corrected before the successful runs. Formatting, actionlint,
+Python compilation and git diff --check passed. Native CI for this increment
+is pending; local Khronos layers are unavailable and NVRHI validation is enabled.
+
+Nine sequential Release runs measured 240 frames after 16 warmup frames each,
+with fixed empty input, offline audio and a 1280x720 framebuffer. All completed
+with no stderr diagnostics or deferred presentations. EngineValidation/BlockFall
+ran 256 simulation steps; Graphics has no simulation systems and reported zero.
+Raw console reports are retained under ignored build/performance-local. These
+are CPU wall intervals including driver/display pacing, not GPU timestamps.
+
+| Scene (three runs) | Frame mean range (ms) | Frame P95 range (ms) | Update mean range (ms) | Present mean range (ms) |
+| --- | --- | --- | --- | --- |
+| EngineValidation | 16.755–16.897 | 17.748–18.591 | 3.411–3.498 | 13.244–13.406 |
+| BlockFall | 24.714–26.123 | 27.114–33.262 | 23.524–24.791 | 1.078–1.310 |
+| Graphics | 16.666–16.682 | 17.540–17.743 | 0.002–0.004 | 16.645–16.662 |
+
+The repeat runs identify BlockFall update work as a candidate for finer profiling;
+they do not isolate a particular function or establish a renderer speedup. The
+other scenes spend most of their interval in presentation/pacing. No scheduling
+or simulation optimization is included in this increment. Review covered bounded
+storage, rejected-record recovery, fixed-input lifetime, actual rendered extent,
+normal-mode behavior, shutdown reporting, strict CLI parsing and test isolation.
+
 ## Publisher validation deferred by the user — 2026-12-11
 
 The user has no macOS machine and explicitly deferred actual Developer ID

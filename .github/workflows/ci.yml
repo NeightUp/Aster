@@ -95,6 +95,8 @@ jobs:
         run: cmake --build build/graphics --config ${{ matrix.configuration }} --parallel 2
       - name: Agent transport
         run: ctest --test-dir build/graphics -C ${{ matrix.configuration }} --output-on-failure -R "^Editor.AgentTransport$"
+      - name: Benchmark argument validation without a graphics device
+        run: ctest --test-dir build/graphics -C ${{ matrix.configuration }} --output-on-failure --no-tests=error -R "^Runtime.BenchmarkArguments$"
       - name: Editor resources and layout
         run: ctest --test-dir build/graphics -C ${{ matrix.configuration }} --output-on-failure -R "^Editor.(FontAsset|Layout)$"
       - name: Windows application manifests and deep project paths
@@ -146,6 +148,7 @@ jobs:
           ./build/graphics/Tests/AsterTransparencyTests Tests/Fixtures build/graphics/transparency-test-output
           ./build/graphics/Tests/AsterAmbientOcclusionTests
           python3 Tests/PresentationFailureSmoke.py ./build/graphics/Tests/AsterPresentationTests
+          python3 Tests/BenchmarkSmoke.py ./build/graphics/AsterRuntime --scene Examples/EngineValidation.aster.json
       - name: macOS editor and live controls
         if: runner.os == 'macOS'
         run: |
@@ -182,6 +185,9 @@ jobs:
       - name: Linux validated presentation failure cleanup
         if: runner.os == 'Linux'
         run: xvfb-run -a python3 Tests/PresentationFailureSmoke.py ./build/graphics/Tests/AsterPresentationTests --require-validation
+      - name: Linux scene benchmark report
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python3 Tests/BenchmarkSmoke.py ./build/graphics/AsterRuntime --scene Examples/EngineValidation.aster.json --require-validation
       - name: Linux validated editor and resize
         if: runner.os == 'Linux'
         run: xvfb-run -a ./build/graphics/AsterEditor --smoke --project Examples/Graphics.asterproject --require-validation

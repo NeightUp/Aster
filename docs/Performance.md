@@ -1,0 +1,50 @@
+# Runtime performance measurements
+
+Run a bounded measurement against an authored scene or model:
+
+```powershell
+./build/release/AsterRuntime.exe --scene Examples/EngineValidation.aster.json --benchmark-frames 240
+```
+
+The count accepts 1–3600 measured frames. Sixteen successful presentation frames
+warm the renderer first and are excluded. Benchmark mode uses one fixed simulation
+tick per presentation attempt, fixed focused gameplay input with no pressed keys,
+and offline audio. The source scene remains unchanged. This diagnostic mode is
+mutually exclusive with --smoke, --gpu-test and --loader-test. Normal gameplay
+keeps its existing real-time clock, input and audio behavior.
+
+The final `Benchmark:` line contains version-1 `aster.benchmark` JSON. It records
+sample count, framebuffer dimensions, simulation/deferred-presentation counts,
+NVRHI/Khronos validation status, and four timing groups:
+
+| Group | CPU wall interval |
+| --- | --- |
+| poll | Window event polling |
+| update | Fixed simulation, offline mixing, renderer synchronization and camera setup |
+| present | Command recording, acquisition/submission, graphics completion wait and collection |
+| frame | Sum of those three adjacent intervals |
+
+Each group reports minMs, meanMs, p50Ms, p95Ms and maxMs. Percentiles use nearest
+rank: rank = ceil(percentile * sample count), with one-based ranks. Presentation
+timing includes driver/display pacing and is not a GPU timestamp or an unthrottled
+GPU throughput measurement. Asset startup, warmup, report generation and shutdown
+are outside the measured dataset. Timing collection is inactive in normal mode.
+
+Keep the window visible and its framebuffer size fixed during measurement.
+Resizing after measurement starts rejects the run instead of mixing resolutions.
+Deferred presentations are excluded from timing samples but still advance fixed
+simulation; their count is reported so runs with different workloads can be
+distinguished. Closing early produces an error and no completed timing report.
+The five-minute collection deadline is checked between presentation calls; the
+automated smoke also enforces a 75-second child-process deadline.
+
+Compare repeated runs with the same scene, resolution, device, build configuration
+and validation settings. Save the console output alongside the exact commit and
+command. Numbers from different GPUs, software Vulkan or validation-layer settings
+do not establish a renderer speedup. Frame pipelining remains separate work.
+
+Runtime.FrameBenchmark tests bounded storage, warmup exclusion, statistics,
+extent consistency and rejected-record recovery without graphics. The argument
+preflight check requires no display/provider. Runtime.SceneBenchmark is an
+explicit GPU test against EngineValidation; native Linux/macOS CI invokes the same
+check. Actual device/platform results are recorded in Validation.md.
