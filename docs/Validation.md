@@ -1,5 +1,20 @@
 # Validation record
 
+## MSVC benchmark test include correction — 2026-12-12
+
+The [913192e matrix](https://github.com/NeightUp/Aster/actions/runs/48908858042)
+completed with ten successful jobs and four failed Windows builds. All four logs
+identify the same missing direct <string> include in FrameBenchmarkTests.cpp:
+MSVC could not declare std::to_string. Linux/macOS Debug/Release headless and
+graphics jobs and both sanitizer jobs passed, including the explicit native
+benchmark checks. The original matrix as a whole failed.
+
+The test now includes <string> directly instead of depending on another standard
+header to include it. This changes no runtime behavior. Windows LLVM-MinGW
+Debug and Release configure/build/CTest each passed all 105 tests after the fix.
+The two-file diff was reviewed; formatting and git diff --check passed. The
+corrected MSVC/native matrix remains pending.
+
 ## Bounded runtime scene measurements — 2026-12-11
 
 Windows Debug and Release configure/build/CTest passed all 105 tests, including
