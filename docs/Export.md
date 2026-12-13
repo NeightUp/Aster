@@ -430,3 +430,13 @@ days. Record loader/game startup, graphics and audio results with the build ID.
 Publisher signing/notarization additionally needs a configured Developer ID
 identity and authorized notarization setup; access to a Mac alone is insufficient.
 No friend contact, credential setup or signing submission is requested now.
+
+## Retained Windows QA archives
+
+The Windows graphics CI jobs retain their verified EngineValidation game ZIPs as
+Aster-Validation-Windows-X64-<configuration>-<commit>.zip for seven days, matching
+the Linux/macOS archive retention policy. Each ZIP is the package already checked
+by the matching MSVC build and dependency audit. Retention does not add a hosted
+Windows GPU run: those jobs have no Vulkan device. Actual downloaded-package
+hardware results are recorded separately in Validation.md. These are unsigned QA
+artifacts, not publisher-authenticated releases.

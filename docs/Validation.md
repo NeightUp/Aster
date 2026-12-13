@@ -1,5 +1,17 @@
 # Validation record
 
+## Windows artifact retention for cross-toolchain acceptance — 2026-12-12
+
+The Windows MSVC graphics jobs already create, audit and verify a real exported
+EngineValidation ZIP but previously discarded it. CI now copies that verified
+ZIP to a configuration/commit-specific name and retains it for seven days using
+the existing pinned artifact action. No runtime, exporter or dependency changes
+are included. Workflow review, actionlint and git diff --check passed. The current
+engine code passed local Debug/Release 105-test suites and the complete 7be770e
+native matrix; the new upload steps and downloaded-package hardware checks are
+pending observation. The integrated-game guide now correctly describes editor
+play's default offline output and existing explicit Audible play option.
+
 ## Shared-model preparation — 2026-12-12
 
 Repeated model-path resolution was identified in SceneAssets::Prepare: each

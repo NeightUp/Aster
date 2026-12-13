@@ -121,6 +121,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'MSVC game verification failed' }
           python Tests/EscapedAssetSmoke.py (Get-Command cmake).Source build/graphics build/graphics/${{ matrix.configuration }}/AsterSceneTool.exe build/export-escaped-smoke-output --config ${{ matrix.configuration }} --package-only
           if ($LASTEXITCODE -ne 0) { throw 'MSVC escaped asset export check failed' }
+      - name: Prepare Windows validation archive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Copy-Item -LiteralPath build/EngineValidation-Windows.zip -Destination "build/Aster-Validation-Windows-${{ runner.arch }}-${{ matrix.configuration }}-${{ github.sha }}.zip"
+      - name: Upload Windows validation archive
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, MIT
+        with:
+          path: build/Aster-Validation-Windows-${{ runner.arch }}-${{ matrix.configuration }}-${{ github.sha }}.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
       - name: Linux validated GPU readback
         if: runner.os == 'Linux'
         run: ./build/graphics/AsterRuntime --gpu-test --require-validation

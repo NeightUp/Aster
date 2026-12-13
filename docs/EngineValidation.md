@@ -45,8 +45,9 @@ AsterRuntime --scene Examples/EngineValidation.aster.json --silent-audio
 ```
 
 Add --smoke for an eight-frame automated run. Without --silent-audio, the scene
-plays a quiet loop through the default audio device. Editor play always mixes
-offline. To create a standalone archive on this Windows workspace:
+plays a quiet loop through the default audio device. Editor play defaults to
+offline mixing; enable Audible play while stopped for explicit device output
+(see PlayMode.md). To create a standalone archive on this Windows workspace:
 
 ```powershell
 ./tools/Export.ps1 -Project Examples/EngineValidation.asterproject -Recipe Examples/EngineValidation.asterexport -Output build/exports/EngineValidation.zip
