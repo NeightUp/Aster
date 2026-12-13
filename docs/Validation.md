@@ -16,13 +16,23 @@ cover 64 shared instances/two assets, individual mesh-index rejection, independe
 bounds/transforms, missing-path rejection despite a loaded model, and recovery.
 Unix CI additionally checks a cached alias retargeted outside the root; that
 branch is not exercised locally. Full diff review, C++ formatting and whitespace
-checks passed. Native CI for this change remains pending.
+checks passed.
+
+All 14 jobs for [7be770e](https://github.com/NeightUp/Aster/actions/runs/49049343273)
+subsequently completed successfully. This includes native MSVC Debug/Release
+headless and graphics/packaging, Linux/macOS headless configurations, both
+sanitizers, strict-Khronos Linux graphics/benchmark/export and clean runtime
+containers, and macOS graphics/benchmark/ad-hoc signed exports in both
+configurations. Unix shared-path/symlink tests passed natively. The full matrix
+establishes the include correction and shared-model change together; it does not
+diagnose the earlier intermittent editor failure or establish publisher-signed
+macOS delivery. Publisher-signed macOS delivery validation remains user-deferred.
 
 Twelve sequential Release runs alternated the preserved 541915d runtime and the
-changed build, on the GTX 1660 SUPER at 1280x720 with NVRHI validation and no
-Khronos layers. Each collected 240 samples after 16 warmup frames, simulated
-256 ticks with offline audio/empty input, reported zero deferred frames, and
-left its source unchanged. No stderr diagnostics occurred. Raw reports, probe
+changed build, on an AMD Ryzen 5 3600 (6 cores / 12 logical processors) and
+GTX 1660 SUPER at 1280x720 with NVRHI validation and no Khronos layers. Each
+collected 240 samples after 16 warmup frames, simulated 256 ticks with offline
+audio/empty input, reported zero deferred frames, and left its source unchanged. No stderr diagnostics occurred. Raw reports, probe
 source and both local executables remain in ignored build directories.
 
 | Scene / build (three runs) | Update mean range (ms) | Frame mean range (ms) | Frame P95 range (ms) |
@@ -38,9 +48,9 @@ time remains paced despite lower update cost. These results do not measure GPU
 execution time or establish performance on another machine. No frame scheduling
 change is included.
 
-An isolated same-toolchain Release probe prepared 256 Triangle.glb instances
-in three batches of ten calls after a warmup call. Batch mean preparation time
-was 202.736–217.093 ms before and 0.474–0.541 ms after. This supports the identified
+An isolated optimized probe, linked against each same-toolchain Release library,
+prepared 256 Triangle.glb instances in three batches of ten calls after a warmup
+call. Batch mean preparation time was 202.736–217.093 ms before and 0.474–0.541 ms after. This supports the identified
 shared-path cost, but it is a synthetic workload, separate from gameplay timings.
 
 ## MSVC benchmark test include correction — 2026-12-12
@@ -56,7 +66,9 @@ The test now includes <string> directly instead of depending on another standard
 header to include it. This changes no runtime behavior. Windows LLVM-MinGW
 Debug and Release configure/build/CTest each passed all 105 tests after the fix.
 The two-file diff was reviewed; formatting and git diff --check passed. The
-corrected MSVC/native matrix remains pending.
+541915d run was superseded/cancelled when the reviewed optimization was pushed;
+its partial results are not a full matrix pass. The subsequent complete 7be770e
+matrix passed all 14 jobs, including the corrected MSVC tests.
 
 ## Bounded runtime scene measurements — 2026-12-11
 

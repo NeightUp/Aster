@@ -51,9 +51,10 @@ check. Actual device/platform results are recorded in Validation.md.
 
 ## Shared-model update comparison (Windows, 2026-12-12)
 
-Alternating three Release runs per build on the GTX 1660 SUPER at 1280x720
-identified a shared-model preparation improvement. Each run used 240 samples,
-16 warmup frames, NVRHI validation, fixed input and offline audio. The original
+Alternating three Release runs per build on an AMD Ryzen 5 3600 (6 cores /
+12 logical processors) with a GTX 1660 SUPER at 1280x720 identified a shared-model
+preparation improvement. Each run used 240 samples, 16 warmup frames, NVRHI
+validation, fixed input and offline audio. The original
 runtime is 541915d; the changed implementation resolves each distinct authored
 mesh path once per preparation call, retaining per-instance validation and fresh
 path confinement/existence checks on subsequent calls.
@@ -69,3 +70,9 @@ The presentation interval includes display/driver pacing: lower CPU update cost
 does not imply proportional frame-time or GPU-throughput improvement. The complete
 check results, synthetic probe and platform limits are in Validation.md. Raw local
 reports are retained under build/performance-local and are not shipped assets.
+
+The complete native/sanitizer matrix for
+[7be770e](https://github.com/NeightUp/Aster/actions/runs/49049343273) passed all
+14 jobs, including Linux strict-Khronos and macOS scene-benchmark checks. Those
+checks validate the reporting/graphics behavior; the speed comparison above
+comes from the named Windows hardware only.
