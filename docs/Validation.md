@@ -1,5 +1,46 @@
 # Validation record
 
+## Editor shutdown output and Windows package acceptance — 2026-12-12
+
+The live-editor harness previously relied on the native exit code and the
+editor's pre-destruction graphics error count. It now also requires complete
+output-reader shutdown and rejects NVRHI/Vulkan/graphics-cleanup diagnostics,
+including messages emitted during destruction after that count was checked.
+A separate 16-line diagnostic tail cannot be evicted by ordinary output; the
+general 1000-line tail and token redaction remain bounded. Native/debugger notices
+without those prefixes are allowed. This is a test-quality correction, not a
+claimed engine shutdown fix.
+
+Four positive and four benign-message classification checks passed. Windows
+Debug and Release configure/build/CTest each passed all 105 tests with the new
+harness. Four further real-editor LLDB-attached sessions (two per configuration)
+passed outside the sandbox, with the debugger retained through native exit.
+Before this harness change, a bounded 60-session normal soak (30 Debug, 30
+Release; 667.72 seconds total) passed every edit/history/play/project/export/close
+scenario and native exit check. The historical c0000008 editor failure was not
+reproduced in either batch and remains undiagnosed. Full diff review, Python
+compilation and git diff --check passed. The stricter native CI matrix is pending.
+
+The actual retained b92061f Windows Debug/Release game ZIPs were downloaded from
+CI (artifacts 16650592302 and 16650068474), verified before extraction and tested
+on the GTX 1660 SUPER. Both identify MSVC 19.52.37029.0 with staticMSVCRuntime=true.
+Each exact executable passed loader startup, eight-frame scripted gameplay with
+offline audio, and a 32-sample benchmark from an unrelated working directory
+under a PATH containing only System32. Unicode extraction paths were used. Both
+benchmark reports recorded 48 simulation ticks and zero deferred frames. All
+38 extracted file hashes/names and both archive verifications were unchanged
+after execution; stderr was empty. Independent PE inspection found only SHELL32,
+KERNEL32, USER32 and GDI32 imports. This tests real MSVC game execution on the
+local driver; it is not a clean-Windows installation or SmartScreen trust test.
+
+| Configuration | Downloaded ZIP SHA-256 |
+| --- | --- |
+| Debug | b5e934d2907767e87ee51ecaa92f85c3592e5213886f384b8e645d30f3040d9a |
+| Release | 776119f0c5acd1d0970564b00748ca94dac4b5ececc490a1c15ce16359745cca |
+
+Artifacts, extracted games, command logs and batch results remain under ignored
+build/msvc-acceptance*, build/acceptance-soak and build/acceptance-debugger.
+
 ## Windows artifact retention for cross-toolchain acceptance — 2026-12-12
 
 The Windows MSVC graphics jobs already create, audit and verify a real exported

@@ -12,8 +12,11 @@ no window/GPU and cover memory/undefined behavior, not thread-sanitizer analysis
 For diagnostic runs, AgentEditorSmoke.py accepts --debugger with an absolute
 LLDB executable path. It attaches after the native editor publishes its endpoint,
 captures crash backtraces, preserves the native exit status, and redacts tokens
-from bounded logs. Normal runs use no debugger. A later intermittent Windows
-editor shutdown failure is also tracked in Validation.md.
+from bounded logs. The harness also waits for native output readers to finish and
+rejects NVRHI/Vulkan/graphics-cleanup diagnostics even if the process returned zero.
+A separate bounded diagnostic list survives eviction from the general log tail;
+benign OS/debugger notices remain allowed. Normal runs use no debugger. A later
+intermittent Windows editor shutdown failure is also tracked in Validation.md.
 The separate Linux thread-sanitized transport/export checks and deliberate-race
 probe passed hosted CI for 4277e3e. Twenty further normal Windows live-editor
 edit/export/close repetitions passed without reproducing the shutdown failure.

@@ -23,6 +23,11 @@ from EditorAgent import request_command
 from ExportGame import verify_package
 
 
+def is_graphics_diagnostic(line):
+    return line.lstrip().startswith(("NVRHI:", "Vulkan:", "Vulkan shutdown:",
+                                    "Interrupted graphics recording cleanup:"))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("executable", type=Path)
@@ -67,6 +72,7 @@ def main():
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
     endpoints = queue.Queue(maxsize=1)
     diagnostics = deque(maxlen=1000)
+    graphics_diagnostics = deque(maxlen=16)
     diagnostics_lock = threading.Lock()
     debugger = None
     debug_readers = []
@@ -77,6 +83,8 @@ def main():
         line = re.sub(r"Bearer [0-9a-fA-F]+", "Bearer <redacted>", line.replace(token, "<agent-token>"))
         with diagnostics_lock:
             diagnostics.append(line)
+            if is_graphics_diagnostic(line):
+                graphics_diagnostics.append(line)
 
     def read_debugger(stream):
         for line in stream:
@@ -426,6 +434,12 @@ def main():
             raise RuntimeError(f"Debugger exited with code {debugger.returncode}")
         for reader in readers:
             reader.join(timeout=2)
+        if any(reader.is_alive() for reader in readers):
+            raise RuntimeError("Editor output remained open after native exit")
+        with diagnostics_lock:
+            late_diagnostics = list(graphics_diagnostics)
+        if late_diagnostics:
+            raise RuntimeError("Editor graphics/shutdown diagnostics: " + "".join(late_diagnostics))
         print(f"Live editor agent inspect/edit/conflict/undo/redo/save/close passed; scratch: {str(root)!a}")
     except Exception:
         failed = True
