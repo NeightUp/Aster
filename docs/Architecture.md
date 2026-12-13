@@ -601,9 +601,18 @@ require a publisher setup and native validation; see `docs/Export.md`.
 | Audio | miniaudio, authored sources and Lua controls | Offline tests on all three OSes and confirmed Windows device output; other physical devices remain unverified |
 | Distributable game | Runtime-only SDK, explicit validated assets, native-library hashes, standalone ZIP startup and opt-in macOS signing tooling | Windows export/import audit, macOS signed ad-hoc startup and clean Ubuntu runtime startup pass; publisher/notarization validation is user-deferred |
 
-These results do not mark the full production specification complete. The earlier
-transport shutdown diagnosis and intermittent Windows editor failure remain tracked; actual
-device breadth, distribution/signing and deployment limits are explicit above.
+The original feature paths and available automated/local-hardware acceptance
+gates are now reasonably satisfied for the tested configurations. All 14 native
+and sanitizer jobs for 4451b91 passed, including the exact-message shutdown-output
+regression. Local Debug/Release suites passed 106 entries each; 60 normal and four
+LLDB editor sessions and downloaded MSVC game hardware/visual checks add evidence.
+See [ProductionAcceptance.md](ProductionAcceptance.md) for the gate-by-gate assessment.
+
+Broader production deployment remains conditional on the user-deferred macOS
+publisher checks and additional clean-machine/physical-device validation. The
+historical intermittent Windows editor failure remains undiagnosed despite the
+successful soak; no root-cause fix is claimed. These external gates and residual
+investigation prevent an unrestricted production sign-off.
 
 ## Sources and decisions
 

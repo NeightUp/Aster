@@ -1,5 +1,34 @@
 # Validation record
 
+## Final available acceptance gates — 2026-12-13
+
+All 14 jobs for [4451b91](https://github.com/NeightUp/Aster/actions/runs/49058018276)
+completed successfully. The observed matrix includes native headless Debug/Release
+builds on Windows/macOS/Ubuntu 24, both sanitizer jobs, Windows MSVC graphics builds,
+static-runtime dependency audits and retained game ZIPs, Linux strict-Khronos
+renderer/benchmark/editor/export and clean-runtime container checks, and macOS
+MoltenVK graphics/direct/LaunchServices/ad-hoc signed exports in both configurations.
+The exact-message AgentOutputDiagnostics regression passed natively in both
+Linux and both macOS graphics jobs; its expected injected diagnostic did not mask
+an additional real diagnostic. This completes the previously pending native checks
+for the shutdown-output guard and its regression probe.
+
+Intermediate b92061f, 9b5b2ce and 59bde89 matrices were superseded/cancelled by
+subsequent reviewed validation changes. Their partial results are not described
+as complete passes. The complete final 4451b91 matrix includes all those changes.
+Local 106-test Debug/Release suites, final focused predicate checks, 60 normal
+and four LLDB editor sessions, exact downloaded MSVC package runs and visual
+reviews are detailed below. No engine/runtime/editor source changed in this
+acceptance pass. See ProductionAcceptance.md for the original-scope assessment.
+
+Available feature/automated/local-hardware acceptance gates are reasonably
+satisfied for the recorded configurations. Broader production deployment remains
+conditional: actual Mac publisher/notarization/download acceptance is user-deferred,
+additional clean-machine/physical-device environments are unavailable here, and
+the historical Windows editor c0000008 investigation remains open without a
+reproduction or caller stack. Successful soak checks are not a diagnosis or fix.
+No certificate, system-security setting or saved editor layout was changed.
+
 ## Late-output regression and visual acceptance pass — 2026-12-12
 
 Editor.AgentOutputDiagnostics now exercises the real live-editor scenario twice,
@@ -8,9 +37,9 @@ Both native processes must exit zero: the graphics-cleanup diagnostic must be
 rejected by AgentEditorSmoke, while a benign native notice must be accepted.
 Only the editor process is intercepted; the separate PNG-client subprocess keeps
 its normal pipes. The expected failure is matched exactly so an unrelated graphics
-diagnostic cannot hide alongside the injected message. The first temporary probe also intercepted that client and
-produced a Python reader error; restricting the target corrected the probe before
-this committed test was executed. Globals are restored and redacted logs retained
+diagnostic cannot hide alongside the injected message. The first temporary probe
+also intercepted that client and produced a Python reader error; restricting the
+target corrected the probe before this committed test was executed. Globals are restored and redacted logs retained
 in a private per-run scratch directory, including unexpected failure paths.
 
 Windows Debug and Release configure/build/CTest passed all 106 tests each,
@@ -18,7 +47,8 @@ including 25 GPU and four GUI checks. The new regression passed in both. After
 tightening the expected failure to an exact message match, the focused regression
 passed again in Debug and Release (26.52 / 21.31 seconds). Python compilation,
 actionlint, full diff review and git diff --check passed. Linux strict
-Khronos and macOS native invocations are configured; their results are pending.
+Khronos and macOS native invocations subsequently passed the final 4451b91 matrix
+recorded above.
 
 Computer Use reviewed the Release editor with a private copy of BlockFall and
 --no-layout. The authored camera displayed the board/controls; silent Play spawned
@@ -57,7 +87,8 @@ Before this harness change, a bounded 60-session normal soak (30 Debug, 30
 Release; 667.72 seconds total) passed every edit/history/play/project/export/close
 scenario and native exit check. The historical c0000008 editor failure was not
 reproduced in either batch and remains undiagnosed. Full diff review, Python
-compilation and git diff --check passed. The stricter native CI matrix is pending.
+compilation and git diff --check passed. The stricter native matrix subsequently
+passed all 14 jobs for 4451b91, as recorded above.
 
 The actual retained b92061f Windows Debug/Release game ZIPs were downloaded from
 CI (artifacts 16650592302 and 16650068474), verified before extraction and tested
@@ -87,9 +118,10 @@ ZIP to a configuration/commit-specific name and retains it for seven days using
 the existing pinned artifact action. No runtime, exporter or dependency changes
 are included. Workflow review, actionlint and git diff --check passed. The current
 engine code passed local Debug/Release 105-test suites and the complete 7be770e
-native matrix; the new upload steps and downloaded-package hardware checks are
-pending observation. The integrated-game guide now correctly describes editor
-play's default offline output and existing explicit Audible play option.
+native matrix; the new upload steps and downloaded-package hardware checks
+subsequently passed as recorded above. The integrated-game guide now correctly
+describes editor play's default offline output and existing explicit Audible play
+option.
 
 ## Shared-model preparation — 2026-12-12
 

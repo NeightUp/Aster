@@ -7,6 +7,8 @@ renderer with glTF material maps, HDR tone mapping and diffuse/specular environm
 lighting and an HDR sky, filtered shadow maps, SSAO, Jolt physics, Lua gameplay,
 miniaudio and runtime-only game export. See `docs/Architecture.md` and
 `docs/Validation.md` for delivered features, platform evidence and remaining limits.
+The [production acceptance assessment](docs/ProductionAcceptance.md) summarizes
+verified gates, deferred publisher checks and the remaining deployment limits.
 
 ## Build and test
 
