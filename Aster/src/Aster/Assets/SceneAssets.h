@@ -5,6 +5,8 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
 
 namespace Aster
 {
@@ -47,6 +49,7 @@ namespace Aster
 			std::shared_ptr<const ModelAsset> Model;
 			std::vector<std::pair<glm::vec3, glm::vec3>> Bounds;
 		};
+		const Entry& GetModelEntry(std::string_view path);
 		std::filesystem::path m_Root;
 		std::map<std::filesystem::path, Entry> m_Models;
 		std::map<std::filesystem::path, std::shared_ptr<const EnvironmentMap>> m_Environments;

@@ -513,6 +513,12 @@ rejects mixed measured extents. These are application/driver-pacing measurements
 not GPU timestamps. Headless statistics/preflight and explicit native GPU checks
 are separate; see `docs/Performance.md` for the contract and current validation.
 
+Scene mesh preparation resolves each distinct authored model path once per call,
+then reuses its immutable cache entry for shared instances and their bounds.
+Per-instance component, mesh, draw-budget and transform checks remain active;
+path confinement/existence are refreshed on every preparation call. The lookup
+is not retained between frames and introduces no hot-reload policy change.
+
 Keep the shared validation project current with every new component and public
 scripting API. Update this roadmap and the acceptance map from observed results;
 completing a milestone alone does not complete the original specification.

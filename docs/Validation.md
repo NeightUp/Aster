@@ -1,5 +1,48 @@
 # Validation record
 
+## Shared-model preparation — 2026-12-12
+
+Repeated model-path resolution was identified in SceneAssets::Prepare: each
+instance previously resolved its model path twice, even when all instances
+shared the same immutable cached model. The private entry loader now resolves
+once per distinct authored path in each Prepare call. The temporary lookup owns
+its keys and borrows stable std::map entries only for that call. All instance
+validation and fresh path checks on subsequent calls remain active.
+
+Windows Debug and Release configure/build/CTest each passed 105/105 tests,
+including 24 GPU tests. A final focused Debug rebuild/Assets.SceneOwnership check
+also passed after direct-header and Unix-only test additions. The new behaviors
+cover 64 shared instances/two assets, individual mesh-index rejection, independent
+bounds/transforms, missing-path rejection despite a loaded model, and recovery.
+Unix CI additionally checks a cached alias retargeted outside the root; that
+branch is not exercised locally. Full diff review, C++ formatting and whitespace
+checks passed. Native CI for this change remains pending.
+
+Twelve sequential Release runs alternated the preserved 541915d runtime and the
+changed build, on the GTX 1660 SUPER at 1280x720 with NVRHI validation and no
+Khronos layers. Each collected 240 samples after 16 warmup frames, simulated
+256 ticks with offline audio/empty input, reported zero deferred frames, and
+left its source unchanged. No stderr diagnostics occurred. Raw reports, probe
+source and both local executables remain in ignored build directories.
+
+| Scene / build (three runs) | Update mean range (ms) | Frame mean range (ms) | Frame P95 range (ms) |
+| --- | --- | --- | --- |
+| BlockFall before | 23.562–23.929 | 25.021–25.391 | 28.526–29.724 |
+| BlockFall after | 1.128–1.157 | 16.621–16.651 | 16.945–18.238 |
+| EngineValidation before | 3.213–4.072 | 16.633–16.675 | 16.892–19.282 |
+| EngineValidation after | 2.266–2.345 | 16.667–16.723 | 18.653–19.395 |
+
+The BlockFall improvement is in CPU update work; the changed build spends most
+of its frame interval in presentation/pacing. EngineValidation's total frame
+time remains paced despite lower update cost. These results do not measure GPU
+execution time or establish performance on another machine. No frame scheduling
+change is included.
+
+An isolated same-toolchain Release probe prepared 256 Triangle.glb instances
+in three batches of ten calls after a warmup call. Batch mean preparation time
+was 202.736–217.093 ms before and 0.474–0.541 ms after. This supports the identified
+shared-path cost, but it is a synthetic workload, separate from gameplay timings.
+
 ## MSVC benchmark test include correction — 2026-12-12
 
 The [913192e matrix](https://github.com/NeightUp/Aster/actions/runs/48908858042)

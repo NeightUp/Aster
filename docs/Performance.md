@@ -48,3 +48,24 @@ extent consistency and rejected-record recovery without graphics. The argument
 preflight check requires no display/provider. Runtime.SceneBenchmark is an
 explicit GPU test against EngineValidation; native Linux/macOS CI invokes the same
 check. Actual device/platform results are recorded in Validation.md.
+
+## Shared-model update comparison (Windows, 2026-12-12)
+
+Alternating three Release runs per build on the GTX 1660 SUPER at 1280x720
+identified a shared-model preparation improvement. Each run used 240 samples,
+16 warmup frames, NVRHI validation, fixed input and offline audio. The original
+runtime is 541915d; the changed implementation resolves each distinct authored
+mesh path once per preparation call, retaining per-instance validation and fresh
+path confinement/existence checks on subsequent calls.
+
+| Scene / build (three runs) | Update mean range (ms) | Frame mean range (ms) | Frame P95 range (ms) |
+| --- | --- | --- | --- |
+| BlockFall before | 23.562–23.929 | 25.021–25.391 | 28.526–29.724 |
+| BlockFall after | 1.128–1.157 | 16.621–16.651 | 16.945–18.238 |
+| EngineValidation before | 3.213–4.072 | 16.633–16.675 | 16.892–19.282 |
+| EngineValidation after | 2.266–2.345 | 16.667–16.723 | 18.653–19.395 |
+
+The presentation interval includes display/driver pacing: lower CPU update cost
+does not imply proportional frame-time or GPU-throughput improvement. The complete
+check results, synthetic probe and platform limits are in Validation.md. Raw local
+reports are retained under build/performance-local and are not shipped assets.

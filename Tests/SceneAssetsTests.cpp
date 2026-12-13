@@ -73,6 +73,49 @@ int main(int argc, char** argv)
 		Check(assets.GetAssetCount() == 1);
 		reference.AssetPath = "Model.glb";
 		Check(assets.Prepare(scene).size() == 1);
+		{
+			Aster::Scene sharedScene;
+			Aster::SceneAssets sharedAssets(root);
+			std::filesystem::copy_file(fixtures / "Triangle.glb", root / "Second.glb");
+			for (int index = 0; index < 64; ++index)
+			{
+				auto instance = sharedScene.CreateEntity();
+				sharedScene.AddComponent<Aster::MeshRendererComponent>(instance, index % 2 ? "Model.glb" : "Second.glb",
+																	   0);
+				sharedScene.AddComponent<Aster::TransformComponent>(instance).Position.x = static_cast<float>(index);
+			}
+			const auto shared = sharedAssets.Prepare(sharedScene);
+			Check(shared.size() == 64 && sharedAssets.GetAssetCount() == 2);
+			for (size_t index = 0; index < shared.size(); ++index)
+			{
+				Check(shared[index].Minimum.x == static_cast<float>(index));
+				Check(shared[index].Maximum.x == static_cast<float>(index) + 1);
+				Check(shared[index].Model == shared[index % 2].Model);
+			}
+			const auto last = sharedScene.GetEntities().back();
+			auto& lastReference = sharedScene.GetComponent<Aster::MeshRendererComponent>(last);
+			lastReference.MeshIndex = 1;
+			Reject([&] { sharedAssets.Prepare(sharedScene); }); // Validate every instance, including shared assets.
+			lastReference.MeshIndex = 0;
+			std::filesystem::rename(root / "Model.glb", root / "Moved.glb");
+			Reject([&] { sharedAssets.Prepare(sharedScene); }); // Resolution is refreshed between calls.
+			Reject([&] { sharedAssets.GetModel("Model.glb"); });
+			std::filesystem::rename(root / "Moved.glb", root / "Model.glb");
+			Check(sharedAssets.Prepare(sharedScene).back().Model == shared.back().Model);
+			sharedScene.GetComponent<Aster::TransformComponent>(last).Position.x = 100;
+			Check(sharedAssets.Prepare(sharedScene).back().Minimum.x == 100);
+#ifndef _WIN32
+			std::filesystem::create_symlink(root / "Model.glb", root / "Linked.glb");
+			lastReference.AssetPath = "Linked.glb";
+			Check(sharedAssets.Prepare(sharedScene).back().Model == shared.back().Model);
+			std::filesystem::remove(root / "Linked.glb");
+			std::filesystem::create_symlink(std::filesystem::absolute(fixtures / "Triangle.glb"), root / "Linked.glb");
+			Reject([&] { sharedAssets.Prepare(sharedScene); }); // A cached alias cannot escape on a later call.
+			std::filesystem::remove(root / "Linked.glb");
+			lastReference.AssetPath = "Model.glb";
+			Check(sharedAssets.Prepare(sharedScene).back().Model == shared.back().Model);
+#endif
+		}
 		for (size_t index = 1; index < 16; ++index)
 		{
 			const auto path = "Model" + std::to_string(index) + ".glb";

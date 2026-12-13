@@ -16,9 +16,14 @@ namespace Aster
 
 	std::shared_ptr<const ModelAsset> SceneAssets::GetModel(std::string_view path)
 	{
+		return GetModelEntry(path).Model;
+	}
+
+	const SceneAssets::Entry& SceneAssets::GetModelEntry(std::string_view path)
+	{
 		const auto resolved = ResolveAssetPath(m_Root, path);
 		if (auto found = m_Models.find(resolved); found != m_Models.end())
-			return found->second.Model;
+			return found->second;
 		if (GetAssetCount() >= 16)
 			throw std::invalid_argument("Scene asset cache entry budget exceeded");
 		auto model = std::make_shared<ModelAsset>(GltfImporter::Import(resolved));
@@ -71,9 +76,9 @@ namespace Aster
 		for (const auto& node : model->Nodes)
 			addBytes(node.Name.capacity());
 		addVector(entry.Bounds);
-		m_Models.emplace(resolved, std::move(entry));
+		const auto inserted = m_Models.emplace(resolved, std::move(entry)).first;
 		m_PayloadBytes += bytes;
-		return model;
+		return inserted->second;
 	}
 
 	std::shared_ptr<const EnvironmentMap> SceneAssets::GetEnvironment(std::string_view path)
@@ -119,6 +124,10 @@ namespace Aster
 	std::vector<SceneMesh> SceneAssets::Prepare(const Scene& scene)
 	{
 		std::vector<SceneMesh> meshes;
+		// Resolve each distinct authored path once per preparation, including cache hits.
+		// Entries are stable in m_Models; this lookup never survives the call, so the
+		// next update still validates changed/deleted paths and symlink confinement.
+		std::map<std::string, const Entry*, std::less<>> preparedModels;
 		size_t drawBudget = 0;
 		for (auto entity : scene.GetEntities())
 		{
@@ -128,7 +137,14 @@ namespace Aster
 				throw std::invalid_argument("Scene mesh instance budget exceeded");
 			const auto& reference = scene.GetComponent<MeshRendererComponent>(entity);
 			reference.Validate();
-			auto model = GetModel(reference.AssetPath);
+			auto prepared = preparedModels.find(reference.AssetPath);
+			if (prepared == preparedModels.end())
+			{
+				const auto& entry = GetModelEntry(reference.AssetPath);
+				prepared = preparedModels.emplace(reference.AssetPath, &entry).first;
+			}
+			const auto& entry = *prepared->second;
+			auto model = entry.Model;
 			if (reference.MeshIndex >= model->Meshes.size() || model->Meshes[reference.MeshIndex].Primitives.empty())
 				throw std::invalid_argument("Scene references an empty or unknown mesh");
 			const auto primitiveCount = model->Meshes[reference.MeshIndex].Primitives.size();
@@ -141,7 +157,7 @@ namespace Aster
 			draw.MeshIndex = reference.MeshIndex;
 			if (scene.HasComponent<TransformComponent>(entity))
 				draw.World = scene.GetComponent<TransformComponent>(entity).GetMatrix();
-			const auto& bounds = m_Models.at(ResolveAssetPath(m_Root, reference.AssetPath)).Bounds[reference.MeshIndex];
+			const auto& bounds = entry.Bounds[reference.MeshIndex];
 			draw.Minimum = glm::vec3(std::numeric_limits<float>::max());
 			draw.Maximum = glm::vec3(std::numeric_limits<float>::lowest());
 			for (int corner = 0; corner < 8; ++corner)
