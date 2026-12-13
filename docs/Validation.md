@@ -1,5 +1,40 @@
 # Validation record
 
+## Late-output regression and visual acceptance pass — 2026-12-12
+
+Editor.AgentOutputDiagnostics now exercises the real live-editor scenario twice,
+appending a controlled stderr line only after the editor stream reaches EOF.
+Both native processes must exit zero: the graphics-cleanup diagnostic must be
+rejected by AgentEditorSmoke, while a benign native notice must be accepted.
+Only the editor process is intercepted; the separate PNG-client subprocess keeps
+its normal pipes. The first temporary probe also intercepted that client and
+produced a Python reader error; restricting the target corrected the probe before
+this committed test was executed. Globals are restored and redacted logs retained
+in a private per-run scratch directory, including unexpected failure paths.
+
+Windows Debug and Release configure/build/CTest passed all 106 tests each,
+including 25 GPU and four GUI checks. The new regression passed in both. Python
+compilation, actionlint, full diff review and git diff --check passed. Linux strict
+Khronos and macOS native invocations are configured; their results are pending.
+
+Computer Use reviewed the Release editor with a private copy of BlockFall and
+--no-layout. The authored camera displayed the board/controls; silent Play spawned
+its active/ghost/next pieces; a real Space press locked a piece and updated score.
+Pause held simulation, Step advanced ticks from 1526 to 1527, and Resume advanced
+again. Stop restored the original 25 authored entities. Hierarchy, Inspector,
+viewport and asset browser remained visible/usable; maximize/restore preserved
+the layout and aspect. The editor exited zero with empty stderr and unchanged
+private project file hashes. No saved layout or audio device was used.
+
+The exact downloaded MSVC Release game was also visually reviewed from its
+Unicode extraction directory, with unrelated CWD and System32-only PATH. The PBR
+sphere, environment reflections and overlapping transparent cards rendered;
+maximize/restore retained correct proportions. It exited zero after 2864 presented
+frames and 2881 real-time fixed ticks, with offline audio peak 0.025, empty stderr
+and unchanged extracted files. These are observations on the local GTX 1660 SUPER,
+not broad hardware or clean-machine acceptance. No engine/runtime/editor source
+has changed since 7be770e; this acceptance increment changes test infrastructure.
+
 ## Editor shutdown output and Windows package acceptance — 2026-12-12
 
 The live-editor harness previously relied on the native exit code and the

@@ -169,6 +169,7 @@ jobs:
           ./build/graphics/Tests/AsterViewportCaptureTests Examples
           ./build/graphics/Tests/AsterWindowInputTests
           python3 Tests/AgentEditorSmoke.py ./build/graphics/AsterEditor ./build/graphics/agent-editor-test-output
+          python3 Tests/AgentOutputDiagnostics.py ./build/graphics/AsterEditor ./build/graphics/agent-output-diagnostics
       - name: macOS exported game presentation
         if: runner.os == 'macOS'
         run: python3 Tests/ExportGameSmoke.py "$(command -v cmake)" build/graphics build/graphics/AsterSceneTool Examples/EngineValidation.asterproject Examples/EngineValidation.asterexport build/export-gpu-smoke-output --config ${{ matrix.configuration }} --signed-package
@@ -273,3 +274,6 @@ jobs:
       - name: Linux validated live editor agent
         if: runner.os == 'Linux'
         run: xvfb-run -a python3 Tests/AgentEditorSmoke.py ./build/graphics/AsterEditor ./build/graphics/agent-editor-test-output --require-validation
+      - name: Linux editor shutdown diagnostic guard
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python3 Tests/AgentOutputDiagnostics.py ./build/graphics/AsterEditor ./build/graphics/agent-output-diagnostics --require-validation
