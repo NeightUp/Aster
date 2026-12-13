@@ -315,8 +315,9 @@ CLI game export is available through the tools documented in `docs/Export.md`.
 
 AgentOutputDiagnostics.py runs the full real-editor scenario twice and appends
 one controlled stderr line after native EOF. It requires an actual native exit
-code of zero in both cases: graphics-cleanup output must fail the harness, while
-a benign native notice must pass. It intercepts only the selected editor process,
+code of zero in both cases: only the exact injected graphics-cleanup diagnostic
+may produce the expected harness failure; any additional diagnostic fails the
+probe. A benign native notice must pass. It intercepts only the selected editor process,
 leaving the PNG-client subprocess unchanged, and restores Python process/argument
 state after each case. Redacted case logs remain in private scratch directories.
 Editor.AgentOutputDiagnostics is an explicit GPU/GUI CTest; Linux strict-Khronos

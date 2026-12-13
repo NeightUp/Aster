@@ -47,8 +47,7 @@ def probe(executable, scratch, label, line, must_reject, require_validation):
             try:
                 AgentEditorSmoke.main()
             except RuntimeError as error:
-                if (not must_reject or not str(error).startswith("Editor graphics/shutdown diagnostics:")
-                        or "injected acceptance diagnostic" not in str(error)):
+                if not must_reject or str(error) != "Editor graphics/shutdown diagnostics: " + line:
                     raise
                 rejected = True
     except Exception as error:

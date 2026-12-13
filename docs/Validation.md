@@ -7,14 +7,17 @@ appending a controlled stderr line only after the editor stream reaches EOF.
 Both native processes must exit zero: the graphics-cleanup diagnostic must be
 rejected by AgentEditorSmoke, while a benign native notice must be accepted.
 Only the editor process is intercepted; the separate PNG-client subprocess keeps
-its normal pipes. The first temporary probe also intercepted that client and
+its normal pipes. The expected failure is matched exactly so an unrelated graphics
+diagnostic cannot hide alongside the injected message. The first temporary probe also intercepted that client and
 produced a Python reader error; restricting the target corrected the probe before
 this committed test was executed. Globals are restored and redacted logs retained
 in a private per-run scratch directory, including unexpected failure paths.
 
 Windows Debug and Release configure/build/CTest passed all 106 tests each,
-including 25 GPU and four GUI checks. The new regression passed in both. Python
-compilation, actionlint, full diff review and git diff --check passed. Linux strict
+including 25 GPU and four GUI checks. The new regression passed in both. After
+tightening the expected failure to an exact message match, the focused regression
+passed again in Debug and Release (26.52 / 21.31 seconds). Python compilation,
+actionlint, full diff review and git diff --check passed. Linux strict
 Khronos and macOS native invocations are configured; their results are pending.
 
 Computer Use reviewed the Release editor with a private copy of BlockFall and
