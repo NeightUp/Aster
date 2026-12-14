@@ -1,11 +1,13 @@
 #include "Aster/Editor/ViewportTools.h"
 #include "Aster/Scene/CameraComponent.h"
+#include <cmath>
 #include <glm/gtc/matrix_transform.hpp>
 #include <imgui_internal.h>
 #include <iostream>
 #include <limits>
 #include <source_location>
 #include <stdexcept>
+#include <string>
 
 namespace
 {

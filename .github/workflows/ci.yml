@@ -165,6 +165,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           ./build/graphics/AsterEditor --smoke --project Examples/EngineValidation.asterproject
+          python3 Tests/EditorApplicationTests.py ./build/graphics/AsterEditor build/graphics/editor-console-test-output --smoke
           ./build/graphics/Tests/AsterGizmoTests
           ./build/graphics/Tests/AsterViewportCaptureTests Examples
           ./build/graphics/Tests/AsterWindowInputTests
@@ -204,6 +205,9 @@ jobs:
       - name: Linux validated editor and resize
         if: runner.os == 'Linux'
         run: xvfb-run -a ./build/graphics/AsterEditor --smoke --project Examples/Graphics.asterproject --require-validation
+      - name: Linux validated console output capture
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python3 Tests/EditorApplicationTests.py ./build/graphics/AsterEditor build/graphics/editor-console-test-output --smoke --require-validation
       - name: Linux validated shared scene renderer
         if: runner.os == 'Linux'
         run: ./build/graphics/Tests/AsterSceneRendererTests Examples --require-validation

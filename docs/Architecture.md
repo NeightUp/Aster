@@ -63,7 +63,19 @@ world-origin axes and a camera triad are bounded foreground ImGui overlays;
 homogeneous Vulkan-volume clipping precedes division and a grazing-angle fade
 avoids dense edge-on grid bands. They are hidden during playback and authored
 camera preview and omitted from scene-image captures. Grid is off by default;
-guide toggles are session-local. Branding/optional-console work remains pending.
+guide toggles are session-local.
+
+EditorBranding generates the Windows ICO, copied PNG preview, immutable window
+pixels and ImGui wordmark geometry from one bounded SVG source. The geometric
+A/asterisk is a draft awaiting artwork approval; replacement and resource details
+are in [Branding.md](Branding.md). Windows embeds icon resource 101 and applies the
+same mark to the window/taskbar; shortcuts can inherit the executable icon. The
+editor now has a GUI entry point and an optional --console attachment, preserving
+redirected streams and agent/shutdown output. GUI launches without a diagnostic
+destination receive a bounded native error dialog on failure. CLI/runtime entry
+points remain separate. Other platforms use the wordmark and retain their native
+window icons. Phase 2's requested feature increments are implemented; final
+cross-platform confirmation and usability review are tracked in Validation.md.
 
 ## Delivered foundation
 

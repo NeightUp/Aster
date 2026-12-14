@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Aster draft application mark</title>
+  <desc>Geometric A with an asterisk. Replace with approved artwork; see docs/Branding.md.</desc>
+  <rect x="0" y="0" width="128" height="128" rx="22" fill="#202732"/>
+  <polygon points="10,112 48,20 62,20 28,112" fill="#dce8f5"/>
+  <polygon points="58,20 72,20 110,112 92,112" fill="#dce8f5"/>
+  <polygon points="31,77 88,77 94,92 25,92" fill="#dce8f5"/>
+  <polygon points="100,6 104,20 118,16 110,28 120,40 105,37 100,52 95,37 80,40 90,28 82,16 96,20" fill="#70aee8"/>
+</svg>

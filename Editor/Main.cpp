@@ -5,6 +5,7 @@
 #include "Aster/Editor/AgentController.h"
 #include "Aster/Editor/AgentServer.h"
 #include "Aster/Editor/AssetBrowser.h"
+#include "Aster/Editor/EditorApplication.h"
 #include "Aster/Editor/EditorChrome.h"
 #include "Aster/Editor/EditorLayout.h"
 #include "Aster/Editor/EditorSceneSnapshot.h"
@@ -40,11 +41,23 @@
 #include <iostream>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <vector>
 
 namespace
 {
+	bool WantsEditorConsole(const std::vector<std::string>& arguments)
+	{
+		for (size_t index = 1; index < arguments.size(); ++index)
+		{
+			if (arguments[index] == "--project" || arguments[index] == "--agent-port")
+				++index; // Option values are not standalone console flags.
+			else if (arguments[index] == "--console")
+				return true;
+		}
+		return false;
+	}
 	std::string ReadAgentToken()
 	{
 #ifdef _MSC_VER
@@ -170,11 +183,13 @@ namespace
 	};
 }
 
-int main(int argc, char** argv)
+int RunEditor(int argc, char** argv)
 {
+	Aster::EditorConsole console;
 	try
 	{
 		const auto arguments = Aster::GetApplicationArguments(argc, argv);
+		console.Open(WantsEditorConsole(arguments));
 		bool smoke = false, validation = false;
 		bool enableAgent = false;
 		bool rememberLayout = true;
@@ -185,6 +200,8 @@ int main(int argc, char** argv)
 			std::string_view argument(arguments[index]);
 			if (argument == "--smoke")
 				smoke = true;
+			else if (argument == "--console")
+				continue;
 			else if (argument == "--no-layout")
 				rememberLayout = false;
 			else if (argument == "--require-validation")
@@ -202,13 +219,15 @@ int main(int argc, char** argv)
 				enableAgent = true;
 			}
 			else
-				throw std::invalid_argument("Usage: AsterEditor [--smoke] [--no-layout] [--require-validation] "
-											"[--project manifest] [--agent-port port]");
+				throw std::invalid_argument(
+					"Usage: AsterEditor [--smoke] [--no-layout] [--console] [--require-validation] "
+					"[--project manifest] [--agent-port port]");
 		}
 		Aster::ProjectDocument project;
 		if (!projectPath.empty())
 			project.Open(Aster::PathFromUTF8(projectPath));
 		Aster::Window window({1280, 800, "Aster Editor"});
+		Aster::ApplyEditorApplicationIcon(window.GetNativeHandle());
 		Aster::VulkanContext graphics(&window, {validation});
 		GuiSession session(window.GetNativeHandle(), rememberLayout && !smoke);
 		Aster::GuiRenderer renderer(graphics.GetRHIDevice());
@@ -1533,6 +1552,7 @@ int main(int argc, char** argv)
 	catch (const std::exception& error)
 	{
 		std::cerr << error.what() << '\n';
+		Aster::ReportEditorError(error.what());
 		return 1;
 	}
 }

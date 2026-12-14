@@ -1,5 +1,6 @@
 #include "Aster/Editor/EditorChrome.h"
 #include "Aster/Core/Path.h"
+#include "Aster/Editor/EditorBranding.h"
 #include <imgui_internal.h>
 #include <stdexcept>
 
@@ -141,7 +142,7 @@ namespace Aster
 		{
 			if (ImGui::Begin("About Aster", &m_About, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDocking))
 			{
-				ImGui::TextUnformatted("ASTER");
+				DrawEditorWordmark(48);
 				ImGui::TextUnformatted("C++20 game engine and editor");
 				ImGui::TextUnformatted("Build, edit and play in one workspace.");
 			}
@@ -168,7 +169,7 @@ namespace Aster
 	void EditorChrome::DrawToolbar(const EditorChromeState& state, EditorRequests& requests)
 	{
 		CheckFrame();
-		ImGui::TextColored({0.44f, 0.68f, 0.91f, 1}, "ASTER");
+		DrawEditorWordmark();
 		ImGui::SameLine();
 		const auto button = [&](const char* label, bool enabled, std::string_view command)
 		{

@@ -1,5 +1,52 @@
 # Validation record
 
+## Phase 2 branding and Windows application launch — 2026-12-14
+
+One bounded, original draft SVG now generates multi-size PNG-backed ICO entries,
+a PNG preview, immutable RGBA window pixels and ImGui mark geometry. The toolbar
+and About wordmark share that source. Windows embeds icon resource 101, sets the
+window/taskbar mark and uses the GUI subsystem. Standard shortcuts can inherit
+the executable icon; no Desktop installation occurs. Approved artwork remains
+separate; replacement/format limits are documented in Branding.md.
+
+--console attaches/allocates only when unredirected streams need a console and
+retains existing stdout/stderr pipes/files. The detached Windows probe gives the
+editor only a stdout pipe, requiring console allocation for missing streams, and
+checks output after a successful native exit. Fully redirected and mixed pipe/file
+argument-error checks preserve stderr and exit 1 without dialogs. With no output
+destination, a native GUI error dialog shows the failure. Runtime/scene-tool entry
+points, Unicode argument decoding and authenticated agent transport are unchanged.
+
+Windows Debug/Release configure/build/CTest passed 116/116 each (26 GPU/five GUI).
+Six focused Debug checks passed after the error-dialog refinement, including real
+agent integration and rejection of graphics output appended after stderr EOF.
+The final explicit-include/flag-scan refinements passed five focused checks in
+each preset. Formatting, complete diff review, actionlint and git diff --check
+passed.
+Branding tests check immutable pixel ownership, anti-aliased RGBA, wordmark frame/
+size validation, deterministic PNG/ICO structure/CRCs and rejected SVG inputs.
+Windows tests inspect the actual PE GUI subsystem and embedded nine-image icon
+group using data-only resource loading. Linux/macOS graphics CI additionally runs
+the captured console smoke; native matrix results are pending.
+
+Native Debug checks reviewed the title-bar, taskbar, toolbar and About marks in a
+private BlockFall session. It exited zero without graphics diagnostics or project
+file changes. A detached, uncaptured invalid launch displayed a readable startup
+error dialog; acknowledging OK produced the expected exit 1. The draft logo is
+not described as approved. Platform bundle/window icons outside Windows and Mac
+publisher/signing/notarization validation remain outside this increment.
+
+## Phase 2 MSVC test include correction — 2026-12-14
+
+The 64df5c9 matrix completed with ten successful jobs: Linux/macOS headless and
+graphics in both configurations, plus address/undefined and thread sanitizers.
+All four MSVC jobs failed compiling ViewportToolsTests.cpp because std::to_string
+was used without explicitly including string. The other toolchains supplied
+that declaration transitively. The test now includes string and cmath directly;
+the new branding test also explicitly includes string. Full MSVC confirmation
+remains pending in the next matrix. Superseded inspector/workspace runs were
+cancelled and are not full passes.
+
 ## Phase 2 viewport tools and guides — 2026-12-14
 
 The viewport has a compact wrapping Move/Rotate/Scale toolbar, W/E/R shortcuts
