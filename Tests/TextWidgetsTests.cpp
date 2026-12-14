@@ -396,16 +396,16 @@ int main()
 			const auto flags = validation.Context->NextItemData.ItemFlagsSet;
 			auto reject = [&](auto function)
 			{
-				bool rejected = false;
+				bool invalidArgument = false;
 				try
 				{
 					function();
 				}
 				catch (const std::invalid_argument&)
 				{
-					rejected = true;
+					invalidArgument = true;
 				}
-				Check(rejected && window->IDStack.Size == ids && window->DC.ItemWidthStack.Size == widths &&
+				Check(invalidArgument && window->IDStack.Size == ids && window->DC.ItemWidthStack.Size == widths &&
 					  validation.Context->GroupStack.Size == groups &&
 					  validation.Context->NextItemData.ItemFlagsSet == flags);
 			};

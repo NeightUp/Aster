@@ -1,5 +1,16 @@
 # Validation record
 
+## Phase 2 sanitizer compilation correction — 2026-12-14
+
+The cedf429 CI sanitizer job rejected a test-local `rejected` variable that
+shadowed an earlier local under GCC's `-Werror=shadow`. Renaming the inner flag
+to `invalidArgument` preserves the rejection checks and changes no product code.
+The full Debug suite passed 116/116 before this rename; its rebuilt TextWidgets
+test also passed afterward. The full Release suite passed 116/116 after the
+rename (26 GPU/five GUI tests, 106.46 seconds). Formatting, full diff review and
+git diff --check passed. Replacement CI remains pending. Usage documentation now
+reflects the viewport View menu and the attached-component inspector.
+
 ## Phase 2 scaled forms and console lifetime — 2026-12-14
 
 A native 200% pass exposed the Inspector's fixed label reserve squeezing fields

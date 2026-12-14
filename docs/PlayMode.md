@@ -36,7 +36,7 @@ require a physical hearing check; see Validation.md for observed results.
 Hierarchy, inspector and viewport show the simulation clone. Authoring edits,
 project open/save, undo/redo and gizmos are disabled during play; navigation and
 selection remain available. The viewport starts with its independent editor
-camera. Its Scene camera checkbox previews the first authored camera, refreshed
+camera. View… > Scene camera preview previews the first authored camera, refreshed
 from owned value snapshots as the scene changes. The viewport aspect determines
 projection; orbit/pan/zoom leave the saved editor camera unchanged while a scene
 camera is active. With no camera it falls back to the editor view and shows that

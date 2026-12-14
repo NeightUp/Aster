@@ -137,7 +137,7 @@ files. Missing/unsupported assets clear the drawn scene and report the error;
 they do not silently retain an old rendering. Mesh indices address raw glTF
 meshes before glTF node transforms. Instances share immutable CPU and GPU assets.
 
-Select an entity in Hierarchy and choose Translate, Rotate or Scale above the
+Select an entity in Hierarchy and choose Move, Rotate or Scale above the
 viewport. Translation and rotation use world axes; scale uses local axes, with
 a central uniform scale handle. Release commits one undo step. Escape cancels the whole
 gesture and preserves redo history. Other scene edits, project opening and saving
@@ -146,7 +146,10 @@ fields. Scaling multiplies the initial signed axes by positive factors; mirrorin
 and zero axes are preserved. Use inspector scale fields to change signs or restore
 a zero axis. There is no snap control or local/world rotation toggle yet.
 
-The inspector can add/remove Tag and Transform and add/edit/remove Camera.
+The inspector shows attached components in collapsible sections. Choose Add
+Component to open a draft for a missing component; its apply action commits it
+through the document's validation and history. Cancel discards the draft. Tag and Transform
+can be removed, and Camera can be added, edited or removed.
 Camera fields use radians for vertical FOV and positive near/far planes with
 far greater than near. Set camera commits the draft as one validated history
 operation; invalid drafts preserve the document. Removing a physics body's
