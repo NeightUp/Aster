@@ -1,5 +1,33 @@
 # Validation record
 
+## Phase 2 text editing menus — 2026-12-13
+
+TextWidgets supplies right-click Undo, Cut, Copy, Paste, Delete and Select All
+for editor project/creation, inspector and export text/numeric fields. It retains
+the pinned ImGui selection/undo engine and uses a callback replacement for one
+paste undo record. It does not send synthetic global keyboard shortcuts.
+Read-only/disabled/password restrictions, bounded filtered UTF-8 clipboard data,
+capacity checks and an unavailable-Paste tooltip keep invalid edits out of fields.
+Existing scene transaction and Enter/Set-button commit boundaries remain active.
+
+Windows Debug and Release configure/build/CTest passed all 108 tests each,
+including 25 GPU and four GUI entries. The headless Editor.TextWidgets check uses
+actual ImGui mouse/menu/key events with an isolated memory clipboard. It covers
+inactive-field activation, reverse Unicode selection, multibyte/non-BMP paste,
+one-step menu undo and keyboard redo/undo, cut/delete/select-all, read-only copy,
+disabled fields, malformed/oversized clipboard rejection, a valid replacement
+character, unsigned/scalar/vector numeric conversion, rebuilt inspector buffers,
+Enter-only return behavior and Release-visible public precondition failures.
+Final adapter refinements passed five focused text/editor integration checks in
+both Debug and Release. Formatting, full diff review and git diff --check passed.
+
+A real Release editor displayed the six-command menu and dismissed it with
+Escape. Native clipboard menu automation was inconclusive; deterministic editing
+coverage above establishes the adapter behavior, while the existing GLFW system
+clipboard backend is unchanged. The private project remained unchanged and the
+editor exited cleanly. Cross-platform CI for this increment is pending; the
+remaining Phase 2 work and deferred Mac publisher checks remain separate.
+
 ## Phase 2 persistent gameplay focus — 2026-12-13
 
 The user reported that one physical arrow reached BlockFall, then ImGui keyboard

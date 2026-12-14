@@ -47,7 +47,7 @@ namespace Aster
 			ImGui::TextUnformatted("Validate the saved project and the files selected for packaging.");
 			ImGui::TextUnformatted("Relative recipe paths start at the project directory.");
 			ImGui::SetNextItemWidth(480);
-			if (ImGui::InputText("Recipe", m_Recipe.data(), m_Recipe.size()))
+			if (m_TextWidgets.InputText("Recipe", m_Recipe.data(), m_Recipe.size()))
 			{
 				m_Plan.reset();
 				m_Error.clear();
@@ -77,15 +77,15 @@ namespace Aster
 				ImGui::TextWrapped("%s", m_Error.c_str());
 			ImGui::BeginDisabled(busy || running);
 			ImGui::SetNextItemWidth(480);
-			if (ImGui::InputText("Output ZIP", m_Output.data(), m_Output.size()))
+			if (m_TextWidgets.InputText("Output ZIP", m_Output.data(), m_Output.size()))
 				m_Error.clear();
 #ifdef __APPLE__
 			ImGui::TextUnformatted("Application metadata (optional; blank uses defaults)");
 			ImGui::SetNextItemWidth(480);
-			if (ImGui::InputText("Bundle identifier", m_BundleIdentifier.data(), m_BundleIdentifier.size()))
+			if (m_TextWidgets.InputText("Bundle identifier", m_BundleIdentifier.data(), m_BundleIdentifier.size()))
 				m_Error.clear();
 			ImGui::SetNextItemWidth(160);
-			if (ImGui::InputText("Bundle version", m_BundleVersion.data(), m_BundleVersion.size()))
+			if (m_TextWidgets.InputText("Bundle version", m_BundleVersion.data(), m_BundleVersion.size()))
 				m_Error.clear();
 #endif
 			ImGui::BeginDisabled(!job || !m_Output[0] || project.IsModified());

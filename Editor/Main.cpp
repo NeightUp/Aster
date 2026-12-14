@@ -17,6 +17,7 @@
 #include "Aster/Editor/ProjectDocument.h"
 #include "Aster/Editor/SceneDocument.h"
 #include "Aster/Editor/SceneViewport.h"
+#include "Aster/Editor/TextWidgets.h"
 #include "Aster/Editor/TransformGizmo.h"
 #include "Aster/Editor/ViewportImage.h"
 #include "Aster/Physics/PhysicsComponents.h"
@@ -196,6 +197,7 @@ int main(int argc, char** argv)
 		Aster::SceneViewport sceneViewport(graphics.GetRHIDevice(), renderer);
 		Aster::TransformGizmo gizmo;
 		Aster::ExportPreview exportPreview;
+		Aster::TextWidgets textWidgets;
 		std::unique_ptr<Aster::ExportJob> exportJob;
 		std::string exportConfigurationError;
 		try
@@ -487,7 +489,7 @@ int main(int argc, char** argv)
 			ImGui::Text("Project: %s%s", project.IsOpen() ? project.GetName().c_str() : "Untitled",
 						project.IsModified() ? " *" : "");
 			ImGui::SetNextItemWidth(400);
-			ImGui::InputText("Project file", projectInput.data(), projectInput.size());
+			textWidgets.InputText("Project file", projectInput.data(), projectInput.size());
 			ImGui::SameLine();
 			if (ImGui::Button("Open"))
 			{
@@ -540,8 +542,8 @@ int main(int argc, char** argv)
 			{
 				ImGui::TextUnformatted("Creates a new directory. Its parent must already exist.");
 				ImGui::SetNextItemWidth(400);
-				ImGui::InputText("Directory", newProjectDirectory.data(), newProjectDirectory.size());
-				ImGui::InputText("Name", newProjectName.data(), newProjectName.size());
+				textWidgets.InputText("Directory", newProjectDirectory.data(), newProjectDirectory.size());
+				textWidgets.InputText("Name", newProjectName.data(), newProjectName.size());
 				if (project.IsModified())
 					ImGui::Checkbox("Discard unsaved scene changes", &discardForNewProject);
 				ImGui::BeginDisabled(!newProjectDirectory[0] || !newProjectName[0] ||
@@ -659,7 +661,8 @@ int main(int argc, char** argv)
 					if (value.size() < name.size())
 					{
 						std::memcpy(name.data(), value.data(), value.size());
-						if (ImGui::InputText("Name", name.data(), name.size(), ImGuiInputTextFlags_EnterReturnsTrue))
+						if (textWidgets.InputText("Name", name.data(), name.size(),
+												  ImGuiInputTextFlags_EnterReturnsTrue))
 							apply(nlohmann::json::array({{{"op", "replace"},
 														  {"path", prefix + "/components/Tag/name"},
 														  {"value", name.data()}}}));
@@ -677,14 +680,14 @@ int main(int argc, char** argv)
 					for (const char* field : {"position", "scale"})
 					{
 						auto value = components["Transform"][field].get<std::array<float, 3>>();
-						if (ImGui::InputFloat3(field, value.data(), "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+						if (textWidgets.InputFloat3(field, value.data(), "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
 							apply(nlohmann::json::array({{{"op", "replace"},
 														  {"path", prefix + "/components/Transform/" + field},
 														  {"value", value}}}));
 					}
 					auto rotation = components["Transform"]["rotation"].get<std::array<float, 4>>();
-					if (ImGui::InputFloat4("Rotation (wxyz)", rotation.data(), "%.3f",
-										   ImGuiInputTextFlags_EnterReturnsTrue))
+					if (textWidgets.InputFloat4("Rotation (wxyz)", rotation.data(), "%.3f",
+												ImGuiInputTextFlags_EnterReturnsTrue))
 						apply(nlohmann::json::array({{{"op", "replace"},
 													  {"path", prefix + "/components/Transform/rotation"},
 													  {"value", rotation}}}));
@@ -712,9 +715,9 @@ int main(int argc, char** argv)
 					cameraDraftSource = cameraSource;
 				}
 				ImGui::SeparatorText("Camera");
-				ImGui::InputFloat("Vertical FOV (radians)", &cameraDraft.VerticalFovRadians);
-				ImGui::InputFloat("Near clip", &cameraDraft.NearClip);
-				ImGui::InputFloat("Far clip", &cameraDraft.FarClip);
+				textWidgets.InputFloat("Vertical FOV (radians)", &cameraDraft.VerticalFovRadians);
+				textWidgets.InputFloat("Near clip", &cameraDraft.NearClip);
+				textWidgets.InputFloat("Far clip", &cameraDraft.FarClip);
 				if (ImGui::Button("Set camera"))
 					apply(nlohmann::json::array({{{"op", "add"},
 												  {"path", prefix + "/components/Camera"},
@@ -739,8 +742,8 @@ int main(int argc, char** argv)
 					meshDraftSource = source;
 				}
 				ImGui::SeparatorText("Mesh renderer");
-				ImGui::InputText("Asset path", meshDraft.data(), meshDraft.size());
-				ImGui::InputScalar("Mesh index", ImGuiDataType_U32, &meshIndexDraft);
+				textWidgets.InputText("Asset path", meshDraft.data(), meshDraft.size());
+				textWidgets.InputUnsigned("Mesh index", &meshIndexDraft);
 				if (ImGui::Button("Set mesh"))
 					apply(
 						nlohmann::json::array({{{"op", "add"},
@@ -767,9 +770,9 @@ int main(int argc, char** argv)
 					environmentDraftSource = environmentSource;
 				}
 				ImGui::SeparatorText("Environment lighting");
-				ImGui::InputText("HDR asset", environmentDraft.data(), environmentDraft.size());
-				ImGui::InputFloat("Intensity", &environmentIntensity);
-				ImGui::InputFloat("Rotation (radians)", &environmentRotation);
+				textWidgets.InputText("HDR asset", environmentDraft.data(), environmentDraft.size());
+				textWidgets.InputFloat("Intensity", &environmentIntensity);
+				textWidgets.InputFloat("Rotation (radians)", &environmentRotation);
 				if (ImGui::Button("Set environment"))
 					apply(nlohmann::json::array({{{"op", "add"},
 												  {"path", prefix + "/components/Environment"},
@@ -794,8 +797,8 @@ int main(int argc, char** argv)
 					lightDraftSource = lightSource;
 				}
 				ImGui::SeparatorText("Directional light");
-				ImGui::InputFloat3("Light color (linear)", lightColor.data());
-				ImGui::InputFloat("Light intensity", &lightIntensity);
+				textWidgets.InputFloat3("Light color (linear)", lightColor.data());
+				textWidgets.InputFloat("Light intensity", &lightIntensity);
 				ImGui::TextUnformatted("Entity rotation aims local -Z along light travel.");
 				if (ImGui::Button("Set directional light"))
 					apply(nlohmann::json::array({{{"op", "add"},
@@ -826,12 +829,12 @@ int main(int argc, char** argv)
 				if (ImGui::CollapsingHeader("Scene rendering",
 											components.contains("RenderSettings") ? ImGuiTreeNodeFlags_DefaultOpen : 0))
 				{
-					ImGui::InputFloat("Exposure (stops)", &renderDraft.ExposureEV);
+					textWidgets.InputFloat("Exposure (stops)", &renderDraft.ExposureEV);
 					ImGui::Checkbox("Shadows", &renderDraft.ShadowsEnabled);
 					ImGui::Checkbox("Ambient occlusion", &renderDraft.AmbientOcclusionEnabled);
-					ImGui::InputFloat("AO radius", &renderDraft.AmbientRadius);
-					ImGui::InputFloat("AO bias", &renderDraft.AmbientBias);
-					ImGui::InputFloat("AO strength", &renderDraft.AmbientStrength);
+					textWidgets.InputFloat("AO radius", &renderDraft.AmbientRadius);
+					textWidgets.InputFloat("AO bias", &renderDraft.AmbientBias);
+					textWidgets.InputFloat("AO strength", &renderDraft.AmbientStrength);
 					if (ImGui::Button("Set render settings"))
 						apply(nlohmann::json::array({{{"op", "add"},
 													  {"path", prefix + "/components/RenderSettings"},
@@ -897,16 +900,16 @@ int main(int argc, char** argv)
 					if (ImGui::Combo("Collider", &shape, "Box\0Sphere\0Capsule\0"))
 						colliderDraft.Shape = static_cast<Aster::ColliderShape>(shape);
 					if (colliderDraft.Shape == Aster::ColliderShape::Box)
-						ImGui::InputFloat3("Half extents", &colliderDraft.HalfExtents.x);
+						textWidgets.InputFloat3("Half extents", &colliderDraft.HalfExtents.x);
 					else
-						ImGui::InputFloat("Radius", &colliderDraft.Radius);
+						textWidgets.InputFloat("Radius", &colliderDraft.Radius);
 					if (colliderDraft.Shape == Aster::ColliderShape::Capsule)
-						ImGui::InputFloat("Cylinder half height", &colliderDraft.HalfHeight);
-					ImGui::InputFloat("Mass (kg)", &physicsBodyDraft.Mass);
-					ImGui::InputFloat("Friction", &physicsBodyDraft.Friction);
-					ImGui::InputFloat("Restitution", &physicsBodyDraft.Restitution);
-					ImGui::InputFloat("Gravity scale", &physicsBodyDraft.GravityScale);
-					ImGui::InputFloat3("Initial velocity", &physicsBodyDraft.InitialLinearVelocity.x);
+						textWidgets.InputFloat("Cylinder half height", &colliderDraft.HalfHeight);
+					textWidgets.InputFloat("Mass (kg)", &physicsBodyDraft.Mass);
+					textWidgets.InputFloat("Friction", &physicsBodyDraft.Friction);
+					textWidgets.InputFloat("Restitution", &physicsBodyDraft.Restitution);
+					textWidgets.InputFloat("Gravity scale", &physicsBodyDraft.GravityScale);
+					textWidgets.InputFloat3("Initial velocity", &physicsBodyDraft.InitialLinearVelocity.x);
 					ImGui::Checkbox("Sensor", &physicsBodyDraft.Sensor);
 					ImGui::Checkbox("Continuous collision", &physicsBodyDraft.Continuous);
 					if (ImGui::Button("Set physics"))
@@ -964,7 +967,7 @@ int main(int argc, char** argv)
 				if (ImGui::CollapsingHeader("Lua script",
 											components.contains("Script") ? ImGuiTreeNodeFlags_DefaultOpen : 0))
 				{
-					ImGui::InputText("Script asset", scriptDraft.data(), scriptDraft.size());
+					textWidgets.InputText("Script asset", scriptDraft.data(), scriptDraft.size());
 					if (ImGui::Button("Set script"))
 						apply(nlohmann::json::array({{{"op", "add"},
 													  {"path", prefix + "/components/Script"},
@@ -994,8 +997,8 @@ int main(int argc, char** argv)
 				if (ImGui::CollapsingHeader("Audio source",
 											components.contains("AudioSource") ? ImGuiTreeNodeFlags_DefaultOpen : 0))
 				{
-					ImGui::InputText("Audio asset", audioDraftPath.data(), audioDraftPath.size());
-					ImGui::InputFloat("Volume", &audioDraft.Volume);
+					textWidgets.InputText("Audio asset", audioDraftPath.data(), audioDraftPath.size());
+					textWidgets.InputFloat("Volume", &audioDraft.Volume);
 					ImGui::Checkbox("Loop", &audioDraft.Loop);
 					ImGui::Checkbox("Spatial", &audioDraft.Spatial);
 					ImGui::Checkbox("Auto play", &audioDraft.AutoPlay);

@@ -1,5 +1,6 @@
 #pragma once
 #include "Aster/Editor/ExportPlan.h"
+#include "Aster/Editor/TextWidgets.h"
 #include <array>
 #include <optional>
 
@@ -14,6 +15,7 @@ namespace Aster
 		void Draw(const ProjectDocument& project, ExportJob* job, bool busy, std::string_view unavailable);
 
 	private:
+		TextWidgets m_TextWidgets;
 		std::array<char, 4097> m_Recipe{};
 		std::array<char, 4097> m_Output{};
 #ifdef __APPLE__

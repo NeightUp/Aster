@@ -18,6 +18,18 @@ navigation/picking remain separate. All 107 Debug/Release tests passed. Repeated
 Escape release have user confirmation. Native CI outcomes and remaining Phase 2
 work are tracked in Validation.md.
 
+Editor text, scalar and vector fields now share an editor-only TextWidgets
+adapter with right-click Undo, Cut, Copy, Paste, Delete and Select All menus.
+Selections and undo records stay in the pinned ImGui text engine; paste is a
+single callback edit, without synthesizing global shortcut events. Read-only,
+disabled and password fields restrict actions. Clipboard drafts are bounded,
+filtered UTF-8, and oversized replacements are disabled rather than truncated.
+Numeric conversion uses ImGui's existing data-type adapter; document commits and
+validation stay with their existing callers. This adapter deliberately checks
+the exact ImGui version because it uses internal text-state/undo interfaces.
+Remaining project-management, workspace, inspector, viewport and branding work
+is still pending.
+
 ## Delivered foundation
 
 - C++20 static `Aster` library with a public `Aster::Aster` CMake target.
