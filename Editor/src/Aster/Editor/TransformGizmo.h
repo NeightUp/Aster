@@ -1,15 +1,10 @@
 #pragma once
+#include "Aster/Editor/GizmoOperation.h"
 #include "Aster/Editor/SceneDocument.h"
 #include "Aster/Editor/SceneViewport.h"
 
 namespace Aster
 {
-	enum class GizmoOperation
-	{
-		Translate,
-		Rotate,
-		Scale
-	};
 	// One gesture owns one document transaction. Signed scale is kept separate
 	// from the rigid gizmo matrix, avoiding ambiguous mirrored decomposition.
 	class TransformGizmo

@@ -47,6 +47,32 @@ int main(int argc, char** argv)
 		Aster::SceneViewport viewport(context.GetRHIDevice(), renderer);
 		viewport.Resize(512, 512);
 		{
+			const auto front = viewport.GetView();
+			const auto focus = viewport.GetEditorFocus();
+			const auto distance = viewport.GetEditorDistance();
+			viewport.SetSceneCamera(true);
+			viewport.SetEditorOrientation(0.65f, 0.5f);
+			Check(!viewport.IsSceneCameraRequested() && viewport.GetView() != front);
+			Check(viewport.GetEditorFocus() == focus && viewport.GetEditorDistance() == distance);
+			const auto overview = viewport.GetView();
+			for (const auto orientation :
+				 {glm::vec2(0, 1.6f), glm::vec2(0, -1.6f), glm::vec2(std::numeric_limits<float>::quiet_NaN(), 0)})
+			{
+				bool rejected = false;
+				try
+				{
+					viewport.SetEditorOrientation(orientation.x, orientation.y);
+				}
+				catch (const std::invalid_argument&)
+				{
+					rejected = true;
+				}
+				Check(rejected && viewport.GetView() == overview);
+			}
+			viewport.SetEditorOrientation(0, 0);
+			Check(viewport.GetView() == front);
+		}
+		{
 			const auto editorView = viewport.GetView();
 			auto equal = [](const glm::mat4& left, const glm::mat4& right)
 			{

@@ -156,6 +156,8 @@ namespace Aster
 				ImGui::TextUnformatted("Ctrl/Cmd+S: Save scene | Ctrl/Cmd+Z: Undo scene change");
 				ImGui::TextUnformatted("Ctrl+Y / Cmd+Shift+Z: Redo scene change");
 				ImGui::TextUnformatted("F5: Play/Resume | F6: Pause/Resume | Shift+F5: Stop");
+				ImGui::TextUnformatted("Focused editor viewport: W/E/R Move/Rotate/Scale | F: Frame all");
+				ImGui::TextUnformatted("Escape: release gameplay input or cancel a transform drag");
 				ImGui::TextUnformatted("Shortcuts yield to text editing and captured gameplay.");
 				ImGui::TextUnformatted("Gameplay: click the running image to capture; Esc releases.");
 			}

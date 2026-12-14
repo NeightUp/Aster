@@ -56,6 +56,9 @@ namespace Aster
 		// Finite pixel/wheel deltas. Rejected pans preserve the entire orbit camera.
 		// Authored camera preview ignores valid navigation, preserving editor view.
 		void Navigate(glm::vec2 orbit, glm::vec2 pan, float zoom);
+		// Absolute editor yaw/pitch in radians; preserves focus/distance and scene
+		// data, selects the editor camera. Pitch is limited to the orbit's safe range.
+		void SetEditorOrientation(float yaw, float pitch);
 		ImTextureRef GetImage() const
 		{
 			return m_Image;
@@ -65,6 +68,14 @@ namespace Aster
 			return m_Renderer.GetMeshes().size();
 		}
 		glm::mat4 GetViewProjection() const;
+		glm::vec3 GetEditorFocus() const
+		{
+			return m_Center;
+		}
+		float GetEditorDistance() const
+		{
+			return m_Distance;
+		}
 		glm::mat4 GetView() const;
 		glm::mat4 GetProjection() const;
 		std::optional<UUID> Pick(glm::vec2 coordinates) const;

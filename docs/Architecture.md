@@ -54,7 +54,16 @@ the existing SceneDocument transaction. Physics remains a paired body/collider
 operation, supplying an identity transform when absent. Cancelling a draft has
 no document/history effect. UUID-scoped widget IDs keep entity collapse/text
 state separate, property widths align and hidden Inspector bodies are skipped.
-Viewport and branding work remains pending.
+ViewportTools now presents Move/Rotate/Scale buttons, focused W/E/R shortcuts,
+F framing, front/perspective presets and a View menu for scene-camera preview,
+asset reload and authoring guides. Shortcuts yield to text, popups, gestures,
+playback and gameplay capture. Display-only orientation changes preserve the
+editor focus/distance and do not edit the authored camera. Optional Y=0 grid,
+world-origin axes and a camera triad are bounded foreground ImGui overlays;
+homogeneous Vulkan-volume clipping precedes division and a grazing-angle fade
+avoids dense edge-on grid bands. They are hidden during playback and authored
+camera preview and omitted from scene-image captures. Grid is off by default;
+guide toggles are session-local. Branding/optional-console work remains pending.
 
 ## Delivered foundation
 

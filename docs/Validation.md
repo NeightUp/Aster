@@ -1,5 +1,36 @@
 # Validation record
 
+## Phase 2 viewport tools and guides — 2026-12-14
+
+The viewport has a compact wrapping Move/Rotate/Scale toolbar, W/E/R shortcuts
+while focused and editing, F framing and a View menu with front/perspective
+presets, scene-camera preview, reload and guide toggles. Display-only orientation
+changes validate finite yaw/safe pitch and preserve focus/distance and scene data.
+Optional ground grid, origin axes and orientation triad are clipped foreground
+guides, hidden during playback/authored-camera preview. The grid is off by default,
+fades near grazing angles and is not depth occluded. Toggles are session-local;
+scene captures continue to omit GUI/gizmos/guides.
+
+Full Windows Debug/Release configure/build/CTest passed 112/112 each, including
+25 GPU/four GUI tests per preset. Five focused Debug tests passed after final
+preset/fade refinements. New headless
+tests cover focused W/E/R/F, text/popup/gesture/capture/playback suppression, real
+View-menu preset selection, narrow wrapping, Vulkan-volume line clipping across
+near/far/behind-camera boundaries, finite bounded endpoints, invalid inputs,
+disabled/tiny guide rendering and clip-stack preservation on matrix rejection.
+Real GPU gizmo tests additionally check orientation changes, rejected pitch/yaw,
+unchanged focus/distance and front-view restoration. Formatting, entire diff
+review and git diff --check passed.
+
+Native Debug checks in private BlockFall copies confirmed W/E/R selection, scene
+camera suppression and F returning to editor framing. A first grid check exposed
+an edge-on overdraw band; after the fade correction, perspective overview showed
+the ground plane and rotated triad while Front view hid the grazing grid. Playback
+hid all guides, R still restarted captured gameplay, Escape released capture and
+Shift+F5 restored 25 stopped authoring entities. Both sessions exited zero without
+graphics diagnostic prefixes and project files were unchanged. Cross-platform CI
+is pending; branding/optional console remain Phase 2 work.
+
 ## Phase 2 component inspector — 2026-12-13
 
 The Inspector now shows attached components in collapsible sections and offers

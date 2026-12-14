@@ -147,6 +147,7 @@ if(ASTER_BUILD_GRAPHICS OR BUILD_TESTING)
     target_sources(AsterEditorPanels PRIVATE Editor/src/Aster/Editor/GameplayFocus.cpp)
     target_sources(AsterEditorPanels PRIVATE Editor/src/Aster/Editor/TextWidgets.cpp)
     target_sources(AsterEditorPanels PRIVATE Editor/src/Aster/Editor/InspectorSections.cpp)
+    target_sources(AsterEditorPanels PRIVATE Editor/src/Aster/Editor/ViewportTools.cpp Editor/src/Aster/Editor/ViewportGuides.cpp)
     target_link_libraries(AsterEditorPanels PUBLIC AsterEditorCore AsterImGui PRIVATE AsterBuildOptions)
     set_target_properties(AsterEditorPanels PROPERTIES CXX_EXTENSIONS OFF)
     # Preferences and dock geometry need ImGui core, but no platform/GPU backend.

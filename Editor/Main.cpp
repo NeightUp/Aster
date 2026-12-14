@@ -24,6 +24,7 @@
 #include "Aster/Editor/TextWidgets.h"
 #include "Aster/Editor/TransformGizmo.h"
 #include "Aster/Editor/ViewportImage.h"
+#include "Aster/Editor/ViewportTools.h"
 #include "Aster/Physics/PhysicsComponents.h"
 #include "Aster/Platform/Window.h"
 #include "Aster/Renderer/VulkanContext.h"
@@ -213,6 +214,7 @@ int main(int argc, char** argv)
 		Aster::GuiRenderer renderer(graphics.GetRHIDevice());
 		Aster::SceneViewport sceneViewport(graphics.GetRHIDevice(), renderer);
 		Aster::TransformGizmo gizmo;
+		Aster::ViewportTools viewportTools;
 		Aster::ExportPreview exportPreview;
 		Aster::TextWidgets textWidgets;
 		Aster::InspectorSections inspectorSections;
@@ -1287,12 +1289,23 @@ int main(int argc, char** argv)
 					const auto& visibleScene = play.GetScene() ? *play.GetScene() : document.GetScene();
 					const auto& currentSnapshot = visibleSnapshot.Refresh(document, play).Text;
 					const auto currentRoot = project.IsOpen() ? project.GetRoot() : std::filesystem::current_path();
-					ImGui::BeginDisabled(gizmo.IsActive());
-					if (ImGui::Button("Reload assets"))
+					const auto viewportRequests =
+						viewportTools.Draw(gizmo.GetOperation(), sceneViewport.IsSceneCameraRequested(),
+										   play.GetState() == Aster::PlayState::Stopped && !exporting, gizmo.IsActive(),
+										   gameplayFocus.IsCaptured());
+					if (viewportRequests.Operation)
+						gizmo.SetOperation(*viewportRequests.Operation);
+					if (viewportRequests.SceneCamera)
+						sceneViewport.SetSceneCamera(*viewportRequests.SceneCamera);
+					if (viewportRequests.EditorOrientation)
+						sceneViewport.SetEditorOrientation(viewportRequests.EditorOrientation->x,
+														   viewportRequests.EditorOrientation->y);
+					if (viewportRequests.Reload)
 					{
 						sceneViewport.ReloadAssets();
 						renderedSnapshot.clear();
 					}
+
 					if (currentSnapshot != renderedSnapshot || currentRoot != renderedRoot)
 					{
 						try
@@ -1309,8 +1322,7 @@ int main(int argc, char** argv)
 						renderedSnapshot = currentSnapshot;
 						renderedRoot = currentRoot;
 					}
-					ImGui::SameLine();
-					if (ImGui::Button("Frame all"))
+					if (viewportRequests.FrameAll)
 					{
 						try
 						{
@@ -1322,28 +1334,11 @@ int main(int argc, char** argv)
 							status = error.what();
 						}
 					}
-					ImGui::SameLine();
-					auto sceneCamera = sceneViewport.IsSceneCameraRequested();
-					if (ImGui::Checkbox("Scene camera", &sceneCamera))
-						sceneViewport.SetSceneCamera(sceneCamera);
-					ImGui::EndDisabled();
-					ImGui::BeginDisabled(gizmo.IsActive());
-					for (auto operation : {Aster::GizmoOperation::Translate, Aster::GizmoOperation::Rotate,
-										   Aster::GizmoOperation::Scale})
-					{
-						const char* label = operation == Aster::GizmoOperation::Translate ? "Translate"
-											: operation == Aster::GizmoOperation::Rotate  ? "Rotate"
-																						  : "Scale";
-						if (ImGui::RadioButton(label, gizmo.GetOperation() == operation))
-							gizmo.SetOperation(operation);
-						ImGui::SameLine();
-					}
-					ImGui::NewLine();
-					ImGui::EndDisabled();
+
 					ImGui::TextUnformatted(sceneViewport.IsUsingSceneCamera() ? "Scene camera preview"
 										   : sceneViewport.IsSceneCameraRequested()
 											   ? "No scene camera; editor view"
-											   : "Right: orbit | Middle: pan | Wheel: zoom | Esc: cancel drag");
+											   : "Editor view | Right: orbit | Middle: pan | Wheel: zoom");
 					if (play.GetState() == Aster::PlayState::Running)
 						ImGui::TextColored({0.4f, 0.7f, 1.0f, 1.0f},
 										   gameplayFocus.IsCaptured()
@@ -1359,6 +1354,19 @@ int main(int argc, char** argv)
 						const bool imageHovered = ImGui::IsItemHovered();
 						const auto imageStart = ImGui::GetItemRectMin();
 						const auto imageEnd = ImGui::GetItemRectMax();
+						try
+						{
+							(void)Aster::DrawViewportGuides(
+								sceneViewport.GetView(), sceneViewport.GetProjection(), sceneViewport.GetEditorFocus(),
+								sceneViewport.GetEditorDistance(), {imageStart.x, imageStart.y},
+								{available.x, available.y}, viewportTools.GetGuides(),
+								play.GetState() == Aster::PlayState::Stopped && !sceneViewport.IsUsingSceneCamera());
+						}
+						catch (const std::exception& error)
+						{
+							status = error.what();
+						}
+
 						const auto viewportOrigin = ImGui::GetMainViewport()->Pos;
 						gameplayImageMinimum = {imageStart.x - viewportOrigin.x, imageStart.y - viewportOrigin.y};
 						gameplayImageMaximum = {imageEnd.x - viewportOrigin.x, imageEnd.y - viewportOrigin.y};

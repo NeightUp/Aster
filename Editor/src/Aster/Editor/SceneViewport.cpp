@@ -172,6 +172,15 @@ namespace Aster
 			{distance, 0.1f, std::max({std::abs(center.x), std::abs(center.y), std::abs(center.z)}) * 0.00001f});
 	}
 
+	void SceneViewport::SetEditorOrientation(float yaw, float pitch)
+	{
+		if (!std::isfinite(yaw) || !std::isfinite(pitch) || pitch < -1.5f || pitch > 1.5f)
+			throw std::invalid_argument("Editor orientation requires finite yaw and pitch in [-1.5,1.5]");
+		m_Yaw = std::remainder(yaw, 6.2831853f);
+		m_Pitch = pitch;
+		m_SceneCameraRequested = false;
+	}
+
 	void SceneViewport::Navigate(glm::vec2 orbit, glm::vec2 pan, float zoom)
 	{
 		for (float value : {orbit.x, orbit.y, pan.x, pan.y, zoom})
