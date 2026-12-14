@@ -14,6 +14,7 @@
 #include "Aster/Editor/GameplayFocus.h"
 #include "Aster/Editor/GuiRenderer.h"
 #include "Aster/Editor/HierarchyPanel.h"
+#include "Aster/Editor/InspectorSections.h"
 #include "Aster/Editor/NativeProjectDialogs.h"
 #include "Aster/Editor/PlaySession.h"
 #include "Aster/Editor/ProjectDocument.h"
@@ -214,6 +215,7 @@ int main(int argc, char** argv)
 		Aster::TransformGizmo gizmo;
 		Aster::ExportPreview exportPreview;
 		Aster::TextWidgets textWidgets;
+		Aster::InspectorSections inspectorSections;
 		Aster::EditorChrome chrome;
 		auto appearance = session.GetAppearance();
 		float appliedScale = appearance.Scale;
@@ -840,407 +842,436 @@ int main(int argc, char** argv)
 			if (appearance.Inspector)
 			{
 				ImGui::SetNextWindowSize({340, 500}, ImGuiCond_FirstUseEver);
-				ImGui::Begin("Inspector", &appearance.Inspector);
-				ImGui::BeginDisabled(document.IsTransactionActive() || play.GetState() != Aster::PlayState::Stopped ||
-									 exporting);
-				for (size_t index = 0; index < snapshot["entities"].size(); ++index)
+				if (ImGui::Begin("Inspector", &appearance.Inspector))
 				{
-					const auto& entity = snapshot["entities"][index];
-					if (entity["id"] != selection)
-						continue;
-					ImGui::TextWrapped("%s", selection.c_str());
-					const auto prefix = "/entities/" + std::to_string(index);
-					const auto& components = entity["components"];
-					if (components.contains("Tag"))
+					bool inspected = false;
+					ImGui::BeginDisabled(document.IsTransactionActive() ||
+										 play.GetState() != Aster::PlayState::Stopped || exporting);
+					for (size_t index = 0; index < snapshot["entities"].size(); ++index)
 					{
-						std::array<char, 1024> name{};
-						const auto value = components["Tag"]["name"].get<std::string>();
-						if (value.size() < name.size())
+						const auto& entity = snapshot["entities"][index];
+						if (entity["id"] != selection)
+							continue;
+						inspected = true;
+						ImGui::PushID(selection.c_str());
+						ImGui::TextDisabled("Entity %s", selection.c_str());
+						ImGui::PushItemWidth(-150.0f * appearance.Scale);
+						const auto prefix = "/entities/" + std::to_string(index);
+						const auto& components = entity["components"];
+						inspectorSections.DrawAddMenu(selection, components);
+						if (inspectorSections.Begin("Tag", "Tag", components.contains("Tag")))
 						{
-							std::memcpy(name.data(), value.data(), value.size());
-							if (textWidgets.InputText("Name", name.data(), name.size(),
-													  ImGuiInputTextFlags_EnterReturnsTrue))
-								apply(nlohmann::json::array({{{"op", "replace"},
-															  {"path", prefix + "/components/Tag/name"},
-															  {"value", name.data()}}}));
-						}
-						else
-							ImGui::TextUnformatted("Name exceeds inline editor capacity");
-						if (ImGui::Button("Remove tag"))
-							apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/Tag"}}}));
-					}
-					else if (ImGui::Button("Add tag"))
-						apply(nlohmann::json::array(
-							{{{"op", "add"}, {"path", prefix + "/components/Tag"}, {"value", {{"name", "Entity"}}}}}));
-					if (components.contains("Transform"))
-					{
-						for (const char* field : {"position", "scale"})
-						{
-							auto value = components["Transform"][field].get<std::array<float, 3>>();
-							if (textWidgets.InputFloat3(field, value.data(), "%.3f",
-														ImGuiInputTextFlags_EnterReturnsTrue))
-								apply(nlohmann::json::array({{{"op", "replace"},
-															  {"path", prefix + "/components/Transform/" + field},
-															  {"value", value}}}));
-						}
-						auto rotation = components["Transform"]["rotation"].get<std::array<float, 4>>();
-						if (textWidgets.InputFloat4("Rotation (wxyz)", rotation.data(), "%.3f",
-													ImGuiInputTextFlags_EnterReturnsTrue))
-							apply(nlohmann::json::array({{{"op", "replace"},
-														  {"path", prefix + "/components/Transform/rotation"},
-														  {"value", rotation}}}));
-						if (ImGui::Button("Remove transform"))
-							apply(nlohmann::json::array(
-								{{{"op", "remove"}, {"path", prefix + "/components/Transform"}}}));
-					}
-					else if (ImGui::Button("Add transform"))
-					{
-						const nlohmann::json identity = {
-							{"position", {0, 0, 0}}, {"rotation", {1, 0, 0, 0}}, {"scale", {1, 1, 1}}};
-						apply(nlohmann::json::array(
-							{{{"op", "add"}, {"path", prefix + "/components/Transform"}, {"value", identity}}}));
-					}
-					const auto cameraSource = components.contains("Camera") ? components["Camera"].dump() : "";
-					if (cameraDraftEntity != selection || cameraDraftSource != cameraSource)
-					{
-						cameraDraft = {};
-						if (components.contains("Camera"))
-						{
-							cameraDraft.VerticalFovRadians = components["Camera"]["verticalFov"].get<float>();
-							cameraDraft.NearClip = components["Camera"]["near"].get<float>();
-							cameraDraft.FarClip = components["Camera"]["far"].get<float>();
-						}
-						cameraDraftEntity = selection;
-						cameraDraftSource = cameraSource;
-					}
-					ImGui::SeparatorText("Camera");
-					textWidgets.InputFloat("Vertical FOV (radians)", &cameraDraft.VerticalFovRadians);
-					textWidgets.InputFloat("Near clip", &cameraDraft.NearClip);
-					textWidgets.InputFloat("Far clip", &cameraDraft.FarClip);
-					if (ImGui::Button("Set camera"))
-						apply(nlohmann::json::array({{{"op", "add"},
-													  {"path", prefix + "/components/Camera"},
-													  {"value",
-													   {{"verticalFov", cameraDraft.VerticalFovRadians},
-														{"near", cameraDraft.NearClip},
-														{"far", cameraDraft.FarClip}}}}}));
-					if (components.contains("Camera") && ImGui::Button("Remove camera"))
-						apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/Camera"}}}));
-					const auto source = components.contains("MeshRenderer") ? components["MeshRenderer"].dump() : "";
-					if (meshDraftEntity != selection || meshDraftSource != source)
-					{
-						meshDraft.fill(0);
-						meshIndexDraft = 0;
-						if (components.contains("MeshRenderer"))
-						{
-							const auto asset = components["MeshRenderer"]["asset"].get<std::string>();
-							std::memcpy(meshDraft.data(), asset.data(), asset.size());
-							meshIndexDraft = components["MeshRenderer"]["mesh"].get<uint32_t>();
-						}
-						meshDraftEntity = selection;
-						meshDraftSource = source;
-					}
-					ImGui::SeparatorText("Mesh renderer");
-					textWidgets.InputText("Asset path", meshDraft.data(), meshDraft.size());
-					textWidgets.InputUnsigned("Mesh index", &meshIndexDraft);
-					if (ImGui::Button("Set mesh"))
-						apply(nlohmann::json::array(
-							{{{"op", "add"},
-							  {"path", prefix + "/components/MeshRenderer"},
-							  {"value", {{"asset", meshDraft.data()}, {"mesh", meshIndexDraft}}}}}));
-					if (components.contains("MeshRenderer") && ImGui::Button("Remove mesh"))
-						apply(
-							nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/MeshRenderer"}}}));
-					const auto environmentSource =
-						components.contains("Environment") ? components["Environment"].dump() : "";
-					if (environmentDraftEntity != selection || environmentDraftSource != environmentSource)
-					{
-						environmentDraft.fill(0);
-						environmentIntensity = 1;
-						environmentRotation = 0;
-						if (components.contains("Environment"))
-						{
-							const auto& environment = components["Environment"];
-							auto asset = environment["asset"].get<std::string>();
-							std::memcpy(environmentDraft.data(), asset.data(), asset.size());
-							environmentIntensity = environment["intensity"].get<float>();
-							environmentRotation = environment["rotation"].get<float>();
-						}
-						environmentDraftEntity = selection;
-						environmentDraftSource = environmentSource;
-					}
-					ImGui::SeparatorText("Environment lighting");
-					textWidgets.InputText("HDR asset", environmentDraft.data(), environmentDraft.size());
-					textWidgets.InputFloat("Intensity", &environmentIntensity);
-					textWidgets.InputFloat("Rotation (radians)", &environmentRotation);
-					if (ImGui::Button("Set environment"))
-						apply(nlohmann::json::array({{{"op", "add"},
-													  {"path", prefix + "/components/Environment"},
-													  {"value",
-													   {{"asset", environmentDraft.data()},
-														{"intensity", environmentIntensity},
-														{"rotation", environmentRotation}}}}}));
-					if (components.contains("Environment") && ImGui::Button("Remove environment"))
-						apply(
-							nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/Environment"}}}));
-					const auto lightSource =
-						components.contains("DirectionalLight") ? components["DirectionalLight"].dump() : "";
-					if (lightDraftEntity != selection || lightDraftSource != lightSource)
-					{
-						lightColor = {1, 1, 1};
-						lightIntensity = 3;
-						if (components.contains("DirectionalLight"))
-						{
-							lightColor = components["DirectionalLight"]["color"].get<std::array<float, 3>>();
-							lightIntensity = components["DirectionalLight"]["intensity"].get<float>();
-						}
-						lightDraftEntity = selection;
-						lightDraftSource = lightSource;
-					}
-					ImGui::SeparatorText("Directional light");
-					textWidgets.InputFloat3("Light color (linear)", lightColor.data());
-					textWidgets.InputFloat("Light intensity", &lightIntensity);
-					ImGui::TextUnformatted("Entity rotation aims local -Z along light travel.");
-					if (ImGui::Button("Set directional light"))
-						apply(nlohmann::json::array(
-							{{{"op", "add"},
-							  {"path", prefix + "/components/DirectionalLight"},
-							  {"value", {{"color", lightColor}, {"intensity", lightIntensity}}}}}));
-					if (components.contains("DirectionalLight") && ImGui::Button("Remove directional light"))
-						apply(nlohmann::json::array(
-							{{{"op", "remove"}, {"path", prefix + "/components/DirectionalLight"}}}));
-					const auto renderSource =
-						components.contains("RenderSettings") ? components["RenderSettings"].dump() : "";
-					if (renderDraftEntity != selection || renderDraftSource != renderSource)
-					{
-						renderDraft = {};
-						if (components.contains("RenderSettings"))
-						{
-							const auto& settings = components["RenderSettings"];
-							const auto& ambient = settings["ambientOcclusion"];
-							renderDraft.ExposureEV = settings["exposure"].get<float>();
-							renderDraft.ShadowsEnabled = settings["shadows"].get<bool>();
-							renderDraft.AmbientOcclusionEnabled = ambient["enabled"].get<bool>();
-							renderDraft.AmbientRadius = ambient["radius"].get<float>();
-							renderDraft.AmbientBias = ambient["bias"].get<float>();
-							renderDraft.AmbientStrength = ambient["strength"].get<float>();
-						}
-						renderDraftEntity = selection;
-						renderDraftSource = renderSource;
-					}
-					if (ImGui::CollapsingHeader("Scene rendering", components.contains("RenderSettings")
-																	   ? ImGuiTreeNodeFlags_DefaultOpen
-																	   : 0))
-					{
-						textWidgets.InputFloat("Exposure (stops)", &renderDraft.ExposureEV);
-						ImGui::Checkbox("Shadows", &renderDraft.ShadowsEnabled);
-						ImGui::Checkbox("Ambient occlusion", &renderDraft.AmbientOcclusionEnabled);
-						textWidgets.InputFloat("AO radius", &renderDraft.AmbientRadius);
-						textWidgets.InputFloat("AO bias", &renderDraft.AmbientBias);
-						textWidgets.InputFloat("AO strength", &renderDraft.AmbientStrength);
-						if (ImGui::Button("Set render settings"))
-							apply(nlohmann::json::array({{{"op", "add"},
-														  {"path", prefix + "/components/RenderSettings"},
-														  {"value",
-														   {{"exposure", renderDraft.ExposureEV},
-															{"shadows", renderDraft.ShadowsEnabled},
-															{"ambientOcclusion",
-															 {{"enabled", renderDraft.AmbientOcclusionEnabled},
-															  {"radius", renderDraft.AmbientRadius},
-															  {"bias", renderDraft.AmbientBias},
-															  {"strength", renderDraft.AmbientStrength}}}}}}}));
-						if (components.contains("RenderSettings") && ImGui::Button("Remove render settings"))
-							apply(nlohmann::json::array(
-								{{{"op", "remove"}, {"path", prefix + "/components/RenderSettings"}}}));
-					}
-					const auto physicsSource = components.contains("RigidBody")
-												   ? components["RigidBody"].dump() + components["Collider"].dump()
-												   : "";
-					if (physicsDraftEntity != selection || physicsDraftSource != physicsSource)
-					{
-						physicsBodyDraft = {};
-						colliderDraft = {};
-						if (components.contains("RigidBody"))
-						{
-							const auto& body = components["RigidBody"];
-							auto motion = body["motion"].get<std::string>();
-							physicsBodyDraft.Motion = motion == "static"	  ? Aster::BodyMotion::Static
-													  : motion == "kinematic" ? Aster::BodyMotion::Kinematic
-																			  : Aster::BodyMotion::Dynamic;
-							physicsBodyDraft.Mass = body["mass"].get<float>();
-							physicsBodyDraft.Friction = body["friction"].get<float>();
-							physicsBodyDraft.Restitution = body["restitution"].get<float>();
-							physicsBodyDraft.GravityScale = body["gravityScale"].get<float>();
-							physicsBodyDraft.Sensor = body["sensor"].get<bool>();
-							physicsBodyDraft.Continuous = body["continuous"].get<bool>();
-							const auto velocity = body["linearVelocity"].get<std::array<float, 3>>();
-							physicsBodyDraft.InitialLinearVelocity = {velocity[0], velocity[1], velocity[2]};
-							const auto& collider = components["Collider"];
-							auto shape = collider["shape"].get<std::string>();
-							colliderDraft.Shape = shape == "box"	  ? Aster::ColliderShape::Box
-												  : shape == "sphere" ? Aster::ColliderShape::Sphere
-																	  : Aster::ColliderShape::Capsule;
-							if (colliderDraft.Shape == Aster::ColliderShape::Box)
+							std::array<char, 1024> name{};
+							const auto value =
+								components.contains("Tag") ? components["Tag"]["name"].get<std::string>() : "Entity";
+							if (value.size() < name.size())
 							{
-								auto extents = collider["halfExtents"].get<std::array<float, 3>>();
-								colliderDraft.HalfExtents = {extents[0], extents[1], extents[2]};
+								std::memcpy(name.data(), value.data(), value.size());
+								const bool entered =
+									textWidgets.InputText("Name (Enter to apply)", name.data(), name.size(),
+														  ImGuiInputTextFlags_EnterReturnsTrue);
+								if (entered || (!components.contains("Tag") && ImGui::Button("Add tag")))
+									apply(nlohmann::json::array({{{"op", "add"},
+																  {"path", prefix + "/components/Tag"},
+																  {"value", {{"name", name.data()}}}}}));
 							}
 							else
-								colliderDraft.Radius = collider["radius"].get<float>();
-							if (colliderDraft.Shape == Aster::ColliderShape::Capsule)
-								colliderDraft.HalfHeight = collider["halfHeight"].get<float>();
+								ImGui::TextUnformatted("Name exceeds inline editor capacity");
+							if (components.contains("Tag") && ImGui::Button("Remove tag"))
+								apply(
+									nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/Tag"}}}));
 						}
-						physicsDraftEntity = selection;
-						physicsDraftSource = physicsSource;
-					}
-					if (ImGui::CollapsingHeader("Physics",
-												components.contains("RigidBody") ? ImGuiTreeNodeFlags_DefaultOpen : 0))
-					{
-						int motion = static_cast<int>(physicsBodyDraft.Motion),
-							shape = static_cast<int>(colliderDraft.Shape);
-						if (ImGui::Combo("Motion", &motion, "Static\0Kinematic\0Dynamic\0"))
-							physicsBodyDraft.Motion = static_cast<Aster::BodyMotion>(motion);
-						if (ImGui::Combo("Collider", &shape, "Box\0Sphere\0Capsule\0"))
-							colliderDraft.Shape = static_cast<Aster::ColliderShape>(shape);
-						if (colliderDraft.Shape == Aster::ColliderShape::Box)
-							textWidgets.InputFloat3("Half extents", &colliderDraft.HalfExtents.x);
-						else
-							textWidgets.InputFloat("Radius", &colliderDraft.Radius);
-						if (colliderDraft.Shape == Aster::ColliderShape::Capsule)
-							textWidgets.InputFloat("Cylinder half height", &colliderDraft.HalfHeight);
-						textWidgets.InputFloat("Mass (kg)", &physicsBodyDraft.Mass);
-						textWidgets.InputFloat("Friction", &physicsBodyDraft.Friction);
-						textWidgets.InputFloat("Restitution", &physicsBodyDraft.Restitution);
-						textWidgets.InputFloat("Gravity scale", &physicsBodyDraft.GravityScale);
-						textWidgets.InputFloat3("Initial velocity", &physicsBodyDraft.InitialLinearVelocity.x);
-						ImGui::Checkbox("Sensor", &physicsBodyDraft.Sensor);
-						ImGui::Checkbox("Continuous collision", &physicsBodyDraft.Continuous);
-						if (ImGui::Button("Set physics"))
+						if (components.contains("Transform") && inspectorSections.Begin("Transform", "Transform", true))
 						{
-							const char* motions[]{"static", "kinematic", "dynamic"};
-							nlohmann::json collider;
-							if (colliderDraft.Shape == Aster::ColliderShape::Box)
-								collider = {{"shape", "box"},
-											{"halfExtents",
-											 {colliderDraft.HalfExtents.x, colliderDraft.HalfExtents.y,
-											  colliderDraft.HalfExtents.z}}};
-							else if (colliderDraft.Shape == Aster::ColliderShape::Sphere)
-								collider = {{"shape", "sphere"}, {"radius", colliderDraft.Radius}};
-							else
-								collider = {{"shape", "capsule"},
-											{"radius", colliderDraft.Radius},
-											{"halfHeight", colliderDraft.HalfHeight}};
-							auto patch = nlohmann::json::array(
-								{{{"op", "add"},
-								  {"path", prefix + "/components/RigidBody"},
-								  {"value",
-								   {{"motion", motions[static_cast<int>(physicsBodyDraft.Motion)]},
-									{"mass", physicsBodyDraft.Mass},
-									{"friction", physicsBodyDraft.Friction},
-									{"restitution", physicsBodyDraft.Restitution},
-									{"gravityScale", physicsBodyDraft.GravityScale},
-									{"sensor", physicsBodyDraft.Sensor},
-									{"continuous", physicsBodyDraft.Continuous},
-									{"linearVelocity",
-									 {physicsBodyDraft.InitialLinearVelocity.x,
-									  physicsBodyDraft.InitialLinearVelocity.y,
-									  physicsBodyDraft.InitialLinearVelocity.z}}}}},
-								 {{"op", "add"}, {"path", prefix + "/components/Collider"}, {"value", collider}}});
-							if (!components.contains("Transform"))
-								patch.push_back(
-									{{"op", "add"},
-									 {"path", prefix + "/components/Transform"},
-									 {"value",
-									  {{"position", {0, 0, 0}}, {"rotation", {1, 0, 0, 0}}, {"scale", {1, 1, 1}}}}});
-							apply(patch);
+							for (const char* field : {"position", "scale"})
+							{
+								auto value = components["Transform"][field].get<std::array<float, 3>>();
+								if (textWidgets.InputFloat3(std::string_view(field) == "position" ? "Position"
+																								  : "Scale",
+															value.data(), "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+									apply(nlohmann::json::array({{{"op", "replace"},
+																  {"path", prefix + "/components/Transform/" + field},
+																  {"value", value}}}));
+							}
+							auto rotation = components["Transform"]["rotation"].get<std::array<float, 4>>();
+							if (textWidgets.InputFloat4("Rotation (wxyz)", rotation.data(), "%.3f",
+														ImGuiInputTextFlags_EnterReturnsTrue))
+								apply(nlohmann::json::array({{{"op", "replace"},
+															  {"path", prefix + "/components/Transform/rotation"},
+															  {"value", rotation}}}));
+							if (ImGui::Button("Remove transform"))
+								apply(nlohmann::json::array(
+									{{{"op", "remove"}, {"path", prefix + "/components/Transform"}}}));
 						}
-						if (components.contains("RigidBody") && ImGui::Button("Remove physics"))
-							apply(
-								nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/RigidBody"}},
-													   {{"op", "remove"}, {"path", prefix + "/components/Collider"}}}));
-					}
-					const auto scriptSource =
-						components.contains("Script") ? components["Script"]["asset"].get<std::string>() : "";
-					if (scriptDraftEntity != selection || scriptDraftSource != scriptSource)
-					{
-						scriptDraft.fill(0);
-						if (scriptSource.size() < scriptDraft.size())
-							std::memcpy(scriptDraft.data(), scriptSource.data(), scriptSource.size());
-						scriptDraftEntity = selection;
-						scriptDraftSource = scriptSource;
-					}
-					if (ImGui::CollapsingHeader("Lua script",
-												components.contains("Script") ? ImGuiTreeNodeFlags_DefaultOpen : 0))
-					{
-						textWidgets.InputText("Script asset", scriptDraft.data(), scriptDraft.size());
-						if (ImGui::Button("Set script"))
-							apply(nlohmann::json::array({{{"op", "add"},
-														  {"path", prefix + "/components/Script"},
-														  {"value", {{"asset", scriptDraft.data()}}}}}));
-						if (components.contains("Script") && ImGui::Button("Remove script"))
-							apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/Script"}}}));
-					}
-					const auto audioSource = components.contains("AudioSource") ? components["AudioSource"].dump() : "";
-					if (audioDraftEntity != selection || audioDraftSource != audioSource)
-					{
-						audioDraft = {};
-						audioDraftPath.fill(0);
-						if (components.contains("AudioSource"))
+						else if (!components.contains("Transform") &&
+								 inspectorSections.Begin("Transform", "Transform", false) &&
+								 ImGui::Button("Add identity transform"))
 						{
-							const auto& audioComponent = components["AudioSource"];
-							auto asset = audioComponent["asset"].get<std::string>();
-							if (asset.size() < audioDraftPath.size())
-								std::memcpy(audioDraftPath.data(), asset.data(), asset.size());
-							audioDraft.Volume = audioComponent["volume"].get<float>();
-							audioDraft.Loop = audioComponent["loop"].get<bool>();
-							audioDraft.Spatial = audioComponent["spatial"].get<bool>();
-							audioDraft.AutoPlay = audioComponent["autoPlay"].get<bool>();
-						}
-						audioDraftEntity = selection;
-						audioDraftSource = audioSource;
-					}
-					if (ImGui::CollapsingHeader(
-							"Audio source", components.contains("AudioSource") ? ImGuiTreeNodeFlags_DefaultOpen : 0))
-					{
-						textWidgets.InputText("Audio asset", audioDraftPath.data(), audioDraftPath.size());
-						textWidgets.InputFloat("Volume", &audioDraft.Volume);
-						ImGui::Checkbox("Loop", &audioDraft.Loop);
-						ImGui::Checkbox("Spatial", &audioDraft.Spatial);
-						ImGui::Checkbox("Auto play", &audioDraft.AutoPlay);
-						if (ImGui::Button("Set audio"))
-							apply(nlohmann::json::array({{{"op", "add"},
-														  {"path", prefix + "/components/AudioSource"},
-														  {"value",
-														   {{"asset", audioDraftPath.data()},
-															{"volume", audioDraft.Volume},
-															{"loop", audioDraft.Loop},
-															{"spatial", audioDraft.Spatial},
-															{"autoPlay", audioDraft.AutoPlay}}}}}));
-						if (components.contains("AudioSource") && ImGui::Button("Remove audio"))
+							const nlohmann::json identity = {
+								{"position", {0, 0, 0}}, {"rotation", {1, 0, 0, 0}}, {"scale", {1, 1, 1}}};
 							apply(nlohmann::json::array(
-								{{{"op", "remove"}, {"path", prefix + "/components/AudioSource"}}}));
-					}
-					if (ImGui::Button("Duplicate entity"))
-					{
-						try
-						{
-							selection = document.DuplicateEntity(Aster::UUID::Parse(selection)).ToString();
-							status = "Entity duplicated";
+								{{{"op", "add"}, {"path", prefix + "/components/Transform"}, {"value", identity}}}));
 						}
-						catch (const std::exception& error)
+						const auto cameraSource = components.contains("Camera") ? components["Camera"].dump() : "";
+						if (cameraDraftEntity != selection || cameraDraftSource != cameraSource)
 						{
-							status = error.what();
+							cameraDraft = {};
+							if (components.contains("Camera"))
+							{
+								cameraDraft.VerticalFovRadians = components["Camera"]["verticalFov"].get<float>();
+								cameraDraft.NearClip = components["Camera"]["near"].get<float>();
+								cameraDraft.FarClip = components["Camera"]["far"].get<float>();
+							}
+							cameraDraftEntity = selection;
+							cameraDraftSource = cameraSource;
 						}
+						if (inspectorSections.Begin("Camera", "Camera", components.contains("Camera")))
+						{
+							textWidgets.InputFloat("Vertical FOV (radians)", &cameraDraft.VerticalFovRadians);
+							textWidgets.InputFloat("Near clip", &cameraDraft.NearClip);
+							textWidgets.InputFloat("Far clip", &cameraDraft.FarClip);
+							if (ImGui::Button("Set camera"))
+								apply(nlohmann::json::array({{{"op", "add"},
+															  {"path", prefix + "/components/Camera"},
+															  {"value",
+															   {{"verticalFov", cameraDraft.VerticalFovRadians},
+																{"near", cameraDraft.NearClip},
+																{"far", cameraDraft.FarClip}}}}}));
+							if (components.contains("Camera") && ImGui::Button("Remove camera"))
+								apply(nlohmann::json::array(
+									{{{"op", "remove"}, {"path", prefix + "/components/Camera"}}}));
+						}
+						const auto source =
+							components.contains("MeshRenderer") ? components["MeshRenderer"].dump() : "";
+						if (meshDraftEntity != selection || meshDraftSource != source)
+						{
+							meshDraft.fill(0);
+							meshIndexDraft = 0;
+							if (components.contains("MeshRenderer"))
+							{
+								const auto asset = components["MeshRenderer"]["asset"].get<std::string>();
+								std::memcpy(meshDraft.data(), asset.data(), asset.size());
+								meshIndexDraft = components["MeshRenderer"]["mesh"].get<uint32_t>();
+							}
+							meshDraftEntity = selection;
+							meshDraftSource = source;
+						}
+						if (inspectorSections.Begin("MeshRenderer", "Mesh renderer",
+													components.contains("MeshRenderer")))
+						{
+							textWidgets.InputText("Asset path", meshDraft.data(), meshDraft.size());
+							textWidgets.InputUnsigned("Mesh index", &meshIndexDraft);
+							if (ImGui::Button("Set mesh"))
+								apply(nlohmann::json::array(
+									{{{"op", "add"},
+									  {"path", prefix + "/components/MeshRenderer"},
+									  {"value", {{"asset", meshDraft.data()}, {"mesh", meshIndexDraft}}}}}));
+							if (components.contains("MeshRenderer") && ImGui::Button("Remove mesh"))
+								apply(nlohmann::json::array(
+									{{{"op", "remove"}, {"path", prefix + "/components/MeshRenderer"}}}));
+						}
+						const auto environmentSource =
+							components.contains("Environment") ? components["Environment"].dump() : "";
+						if (environmentDraftEntity != selection || environmentDraftSource != environmentSource)
+						{
+							environmentDraft.fill(0);
+							environmentIntensity = 1;
+							environmentRotation = 0;
+							if (components.contains("Environment"))
+							{
+								const auto& environment = components["Environment"];
+								auto asset = environment["asset"].get<std::string>();
+								std::memcpy(environmentDraft.data(), asset.data(), asset.size());
+								environmentIntensity = environment["intensity"].get<float>();
+								environmentRotation = environment["rotation"].get<float>();
+							}
+							environmentDraftEntity = selection;
+							environmentDraftSource = environmentSource;
+						}
+						if (inspectorSections.Begin("Environment", "Environment lighting",
+													components.contains("Environment")))
+						{
+							textWidgets.InputText("HDR asset", environmentDraft.data(), environmentDraft.size());
+							textWidgets.InputFloat("Intensity", &environmentIntensity);
+							textWidgets.InputFloat("Rotation (radians)", &environmentRotation);
+							if (ImGui::Button("Set environment"))
+								apply(nlohmann::json::array({{{"op", "add"},
+															  {"path", prefix + "/components/Environment"},
+															  {"value",
+															   {{"asset", environmentDraft.data()},
+																{"intensity", environmentIntensity},
+																{"rotation", environmentRotation}}}}}));
+							if (components.contains("Environment") && ImGui::Button("Remove environment"))
+								apply(nlohmann::json::array(
+									{{{"op", "remove"}, {"path", prefix + "/components/Environment"}}}));
+						}
+						const auto lightSource =
+							components.contains("DirectionalLight") ? components["DirectionalLight"].dump() : "";
+						if (lightDraftEntity != selection || lightDraftSource != lightSource)
+						{
+							lightColor = {1, 1, 1};
+							lightIntensity = 3;
+							if (components.contains("DirectionalLight"))
+							{
+								lightColor = components["DirectionalLight"]["color"].get<std::array<float, 3>>();
+								lightIntensity = components["DirectionalLight"]["intensity"].get<float>();
+							}
+							lightDraftEntity = selection;
+							lightDraftSource = lightSource;
+						}
+						if (inspectorSections.Begin("DirectionalLight", "Directional light",
+													components.contains("DirectionalLight")))
+						{
+							textWidgets.InputFloat3("Light color (linear)", lightColor.data());
+							textWidgets.InputFloat("Light intensity", &lightIntensity);
+							ImGui::TextUnformatted("Entity rotation aims local -Z along light travel.");
+							if (ImGui::Button("Set directional light"))
+								apply(nlohmann::json::array(
+									{{{"op", "add"},
+									  {"path", prefix + "/components/DirectionalLight"},
+									  {"value", {{"color", lightColor}, {"intensity", lightIntensity}}}}}));
+							if (components.contains("DirectionalLight") && ImGui::Button("Remove directional light"))
+								apply(nlohmann::json::array(
+									{{{"op", "remove"}, {"path", prefix + "/components/DirectionalLight"}}}));
+						}
+						const auto renderSource =
+							components.contains("RenderSettings") ? components["RenderSettings"].dump() : "";
+						if (renderDraftEntity != selection || renderDraftSource != renderSource)
+						{
+							renderDraft = {};
+							if (components.contains("RenderSettings"))
+							{
+								const auto& settings = components["RenderSettings"];
+								const auto& ambient = settings["ambientOcclusion"];
+								renderDraft.ExposureEV = settings["exposure"].get<float>();
+								renderDraft.ShadowsEnabled = settings["shadows"].get<bool>();
+								renderDraft.AmbientOcclusionEnabled = ambient["enabled"].get<bool>();
+								renderDraft.AmbientRadius = ambient["radius"].get<float>();
+								renderDraft.AmbientBias = ambient["bias"].get<float>();
+								renderDraft.AmbientStrength = ambient["strength"].get<float>();
+							}
+							renderDraftEntity = selection;
+							renderDraftSource = renderSource;
+						}
+						if (inspectorSections.Begin("RenderSettings", "Scene rendering",
+													components.contains("RenderSettings")))
+						{
+							textWidgets.InputFloat("Exposure (stops)", &renderDraft.ExposureEV);
+							ImGui::Checkbox("Shadows", &renderDraft.ShadowsEnabled);
+							ImGui::Checkbox("Ambient occlusion", &renderDraft.AmbientOcclusionEnabled);
+							textWidgets.InputFloat("AO radius", &renderDraft.AmbientRadius);
+							textWidgets.InputFloat("AO bias", &renderDraft.AmbientBias);
+							textWidgets.InputFloat("AO strength", &renderDraft.AmbientStrength);
+							if (ImGui::Button("Set render settings"))
+								apply(nlohmann::json::array({{{"op", "add"},
+															  {"path", prefix + "/components/RenderSettings"},
+															  {"value",
+															   {{"exposure", renderDraft.ExposureEV},
+																{"shadows", renderDraft.ShadowsEnabled},
+																{"ambientOcclusion",
+																 {{"enabled", renderDraft.AmbientOcclusionEnabled},
+																  {"radius", renderDraft.AmbientRadius},
+																  {"bias", renderDraft.AmbientBias},
+																  {"strength", renderDraft.AmbientStrength}}}}}}}));
+							if (components.contains("RenderSettings") && ImGui::Button("Remove render settings"))
+								apply(nlohmann::json::array(
+									{{{"op", "remove"}, {"path", prefix + "/components/RenderSettings"}}}));
+						}
+						const auto physicsSource = components.contains("RigidBody")
+													   ? components["RigidBody"].dump() + components["Collider"].dump()
+													   : "";
+						if (physicsDraftEntity != selection || physicsDraftSource != physicsSource)
+						{
+							physicsBodyDraft = {};
+							colliderDraft = {};
+							if (components.contains("RigidBody"))
+							{
+								const auto& body = components["RigidBody"];
+								auto motion = body["motion"].get<std::string>();
+								physicsBodyDraft.Motion = motion == "static"	  ? Aster::BodyMotion::Static
+														  : motion == "kinematic" ? Aster::BodyMotion::Kinematic
+																				  : Aster::BodyMotion::Dynamic;
+								physicsBodyDraft.Mass = body["mass"].get<float>();
+								physicsBodyDraft.Friction = body["friction"].get<float>();
+								physicsBodyDraft.Restitution = body["restitution"].get<float>();
+								physicsBodyDraft.GravityScale = body["gravityScale"].get<float>();
+								physicsBodyDraft.Sensor = body["sensor"].get<bool>();
+								physicsBodyDraft.Continuous = body["continuous"].get<bool>();
+								const auto velocity = body["linearVelocity"].get<std::array<float, 3>>();
+								physicsBodyDraft.InitialLinearVelocity = {velocity[0], velocity[1], velocity[2]};
+								const auto& collider = components["Collider"];
+								auto shape = collider["shape"].get<std::string>();
+								colliderDraft.Shape = shape == "box"	  ? Aster::ColliderShape::Box
+													  : shape == "sphere" ? Aster::ColliderShape::Sphere
+																		  : Aster::ColliderShape::Capsule;
+								if (colliderDraft.Shape == Aster::ColliderShape::Box)
+								{
+									auto extents = collider["halfExtents"].get<std::array<float, 3>>();
+									colliderDraft.HalfExtents = {extents[0], extents[1], extents[2]};
+								}
+								else
+									colliderDraft.Radius = collider["radius"].get<float>();
+								if (colliderDraft.Shape == Aster::ColliderShape::Capsule)
+									colliderDraft.HalfHeight = collider["halfHeight"].get<float>();
+							}
+							physicsDraftEntity = selection;
+							physicsDraftSource = physicsSource;
+						}
+						if (inspectorSections.Begin("RigidBody", "Physics", components.contains("RigidBody")))
+						{
+							int motion = static_cast<int>(physicsBodyDraft.Motion),
+								shape = static_cast<int>(colliderDraft.Shape);
+							if (ImGui::Combo("Motion", &motion, "Static\0Kinematic\0Dynamic\0"))
+								physicsBodyDraft.Motion = static_cast<Aster::BodyMotion>(motion);
+							if (ImGui::Combo("Collider", &shape, "Box\0Sphere\0Capsule\0"))
+								colliderDraft.Shape = static_cast<Aster::ColliderShape>(shape);
+							if (colliderDraft.Shape == Aster::ColliderShape::Box)
+								textWidgets.InputFloat3("Half extents", &colliderDraft.HalfExtents.x);
+							else
+								textWidgets.InputFloat("Radius", &colliderDraft.Radius);
+							if (colliderDraft.Shape == Aster::ColliderShape::Capsule)
+								textWidgets.InputFloat("Cylinder half height", &colliderDraft.HalfHeight);
+							textWidgets.InputFloat("Mass (kg)", &physicsBodyDraft.Mass);
+							textWidgets.InputFloat("Friction", &physicsBodyDraft.Friction);
+							textWidgets.InputFloat("Restitution", &physicsBodyDraft.Restitution);
+							textWidgets.InputFloat("Gravity scale", &physicsBodyDraft.GravityScale);
+							textWidgets.InputFloat3("Initial velocity", &physicsBodyDraft.InitialLinearVelocity.x);
+							ImGui::Checkbox("Sensor", &physicsBodyDraft.Sensor);
+							ImGui::Checkbox("Continuous collision", &physicsBodyDraft.Continuous);
+							if (ImGui::Button("Set physics"))
+							{
+								const char* motions[]{"static", "kinematic", "dynamic"};
+								nlohmann::json collider;
+								if (colliderDraft.Shape == Aster::ColliderShape::Box)
+									collider = {{"shape", "box"},
+												{"halfExtents",
+												 {colliderDraft.HalfExtents.x, colliderDraft.HalfExtents.y,
+												  colliderDraft.HalfExtents.z}}};
+								else if (colliderDraft.Shape == Aster::ColliderShape::Sphere)
+									collider = {{"shape", "sphere"}, {"radius", colliderDraft.Radius}};
+								else
+									collider = {{"shape", "capsule"},
+												{"radius", colliderDraft.Radius},
+												{"halfHeight", colliderDraft.HalfHeight}};
+								auto patch = nlohmann::json::array(
+									{{{"op", "add"},
+									  {"path", prefix + "/components/RigidBody"},
+									  {"value",
+									   {{"motion", motions[static_cast<int>(physicsBodyDraft.Motion)]},
+										{"mass", physicsBodyDraft.Mass},
+										{"friction", physicsBodyDraft.Friction},
+										{"restitution", physicsBodyDraft.Restitution},
+										{"gravityScale", physicsBodyDraft.GravityScale},
+										{"sensor", physicsBodyDraft.Sensor},
+										{"continuous", physicsBodyDraft.Continuous},
+										{"linearVelocity",
+										 {physicsBodyDraft.InitialLinearVelocity.x,
+										  physicsBodyDraft.InitialLinearVelocity.y,
+										  physicsBodyDraft.InitialLinearVelocity.z}}}}},
+									 {{"op", "add"}, {"path", prefix + "/components/Collider"}, {"value", collider}}});
+								if (!components.contains("Transform"))
+									patch.push_back({{"op", "add"},
+													 {"path", prefix + "/components/Transform"},
+													 {"value",
+													  {{"position", {0, 0, 0}},
+													   {"rotation", {1, 0, 0, 0}},
+													   {"scale", {1, 1, 1}}}}});
+								apply(patch);
+							}
+							if (components.contains("RigidBody") && ImGui::Button("Remove physics"))
+								apply(nlohmann::json::array(
+									{{{"op", "remove"}, {"path", prefix + "/components/RigidBody"}},
+									 {{"op", "remove"}, {"path", prefix + "/components/Collider"}}}));
+						}
+						const auto scriptSource =
+							components.contains("Script") ? components["Script"]["asset"].get<std::string>() : "";
+						if (scriptDraftEntity != selection || scriptDraftSource != scriptSource)
+						{
+							scriptDraft.fill(0);
+							if (scriptSource.size() < scriptDraft.size())
+								std::memcpy(scriptDraft.data(), scriptSource.data(), scriptSource.size());
+							scriptDraftEntity = selection;
+							scriptDraftSource = scriptSource;
+						}
+						if (inspectorSections.Begin("Script", "Lua script", components.contains("Script")))
+						{
+							textWidgets.InputText("Script asset", scriptDraft.data(), scriptDraft.size());
+							if (ImGui::Button("Set script"))
+								apply(nlohmann::json::array({{{"op", "add"},
+															  {"path", prefix + "/components/Script"},
+															  {"value", {{"asset", scriptDraft.data()}}}}}));
+							if (components.contains("Script") && ImGui::Button("Remove script"))
+								apply(nlohmann::json::array(
+									{{{"op", "remove"}, {"path", prefix + "/components/Script"}}}));
+						}
+						const auto audioSource =
+							components.contains("AudioSource") ? components["AudioSource"].dump() : "";
+						if (audioDraftEntity != selection || audioDraftSource != audioSource)
+						{
+							audioDraft = {};
+							audioDraftPath.fill(0);
+							if (components.contains("AudioSource"))
+							{
+								const auto& audioComponent = components["AudioSource"];
+								auto asset = audioComponent["asset"].get<std::string>();
+								if (asset.size() < audioDraftPath.size())
+									std::memcpy(audioDraftPath.data(), asset.data(), asset.size());
+								audioDraft.Volume = audioComponent["volume"].get<float>();
+								audioDraft.Loop = audioComponent["loop"].get<bool>();
+								audioDraft.Spatial = audioComponent["spatial"].get<bool>();
+								audioDraft.AutoPlay = audioComponent["autoPlay"].get<bool>();
+							}
+							audioDraftEntity = selection;
+							audioDraftSource = audioSource;
+						}
+						if (inspectorSections.Begin("AudioSource", "Audio source", components.contains("AudioSource")))
+						{
+							textWidgets.InputText("Audio asset", audioDraftPath.data(), audioDraftPath.size());
+							textWidgets.InputFloat("Volume", &audioDraft.Volume);
+							ImGui::Checkbox("Loop", &audioDraft.Loop);
+							ImGui::Checkbox("Spatial", &audioDraft.Spatial);
+							ImGui::Checkbox("Auto play", &audioDraft.AutoPlay);
+							if (ImGui::Button("Set audio"))
+								apply(nlohmann::json::array({{{"op", "add"},
+															  {"path", prefix + "/components/AudioSource"},
+															  {"value",
+															   {{"asset", audioDraftPath.data()},
+																{"volume", audioDraft.Volume},
+																{"loop", audioDraft.Loop},
+																{"spatial", audioDraft.Spatial},
+																{"autoPlay", audioDraft.AutoPlay}}}}}));
+							if (components.contains("AudioSource") && ImGui::Button("Remove audio"))
+								apply(nlohmann::json::array(
+									{{{"op", "remove"}, {"path", prefix + "/components/AudioSource"}}}));
+						}
+						ImGui::Spacing();
+						ImGui::Separator();
+						if (ImGui::Button("Duplicate entity"))
+						{
+							try
+							{
+								selection = document.DuplicateEntity(Aster::UUID::Parse(selection)).ToString();
+								status = "Entity duplicated";
+							}
+							catch (const std::exception& error)
+							{
+								status = error.what();
+							}
+						}
+						ImGui::SameLine();
+						if (ImGui::Button("Delete entity"))
+						{
+							apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix}}}));
+							selection.clear();
+						}
+						ImGui::PopItemWidth();
+						ImGui::PopID();
+						break;
 					}
-					ImGui::SameLine();
-					if (ImGui::Button("Delete entity"))
-					{
-						apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix}}}));
-						selection.clear();
-					}
-					break;
+					if (!inspected)
+						ImGui::TextWrapped("Select an entity in the Hierarchy or viewport to inspect its components.");
+					ImGui::EndDisabled();
 				}
-				ImGui::EndDisabled();
 				ImGui::End();
 			}
 			if (appearance.Viewport)

@@ -1,5 +1,34 @@
 # Validation record
 
+## Phase 2 component inspector — 2026-12-13
+
+The Inspector now shows attached components in collapsible sections and offers
+missing types through Add Component. Requested components open cancellable drafts;
+only Apply/Enter uses the existing validated document commands. Physics keeps its
+body/collider transaction and transform dependency. Per-entity UUID widget scopes
+separate collapse/text state. Field widths align, the entity actions are separated,
+and an inactive dock tab does not submit its Inspector body.
+
+Editor.InspectorSections uses real ImGui mouse events to open the menu, select the
+first missing type, collapse sections and switch entity scopes. It checks draft
+ownership across selection/replacement, clearing after attachment and invalid
+requests/frame use. Existing document, physics and text tests retain validation,
+history/dependency and text-editing coverage. Full Windows Debug configure/build/
+CTest passed 111/111 in both Debug and Release, including 25 GPU and four GUI
+entries each. Five focused Debug checks passed after refinements; the final
+empty-selection hint passed a Debug rebuild/native smoke and full Release suite.
+Formatting, entire diff review and git diff --check passed.
+
+Native Debug checks in a private BlockFall copy showed only Tag/Transform/Camera
+on the camera entity; attached types were absent from Add Component. A light was
+added, undone and redone, with owner-thread read-only snapshots confirming the
+component data. Physics added both body and collider, preserved the existing
+transform and undid as one history entry, restoring the exact prior scene. A
+blank Lua path was rejected without changing scene/revision; Cancel removed the
+draft. Component collapse worked. The editor exited zero without graphics output
+errors and private project files were unchanged. Native CI is pending; viewport
+and branding work remains.
+
 ## Phase 2 compact workspace — 2026-12-13
 
 EditorChrome provides File/Edit/View/Project/Help menus, owned action requests,

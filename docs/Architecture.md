@@ -45,8 +45,16 @@ panel visibility, reset and 75–200% scale. A graphite/cool-blue style is rebui
 from base dimensions outside frames. Version-2 layout preferences retain scale
 and visibility while loading version-1 docking data with defaults. Keyboard
 shortcuts yield to text editing and gameplay capture. Newly exposed modal hosts
-settle before consuming queued project requests. Inspector, viewport and branding
-work remains pending.
+settle before consuming queued project requests.
+
+InspectorSections now exposes attached components as collapsible sections and
+an Add Component menu containing missing types. Requested components open owned
+UI drafts; asset paths and other values are validated only when applied through
+the existing SceneDocument transaction. Physics remains a paired body/collider
+operation, supplying an identity transform when absent. Cancelling a draft has
+no document/history effect. UUID-scoped widget IDs keep entity collapse/text
+state separate, property widths align and hidden Inspector bodies are skipped.
+Viewport and branding work remains pending.
 
 ## Delivered foundation
 
