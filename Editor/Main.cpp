@@ -10,6 +10,7 @@
 #include "Aster/Editor/EditorWorkspace.h"
 #include "Aster/Editor/ExportJob.h"
 #include "Aster/Editor/ExportPreview.h"
+#include "Aster/Editor/GameplayFocus.h"
 #include "Aster/Editor/GuiRenderer.h"
 #include "Aster/Editor/HierarchyPanel.h"
 #include "Aster/Editor/PlaySession.h"
@@ -365,7 +366,8 @@ int main(int argc, char** argv)
 			apply(nlohmann::json::array({{{"op", "add"}, {"path", "/entities/-"}, {"value", entity}}}));
 		};
 		bool running = true;
-		bool capturePlayInput = false;
+		Aster::GameplayFocus gameplayFocus;
+		glm::dvec2 gameplayImageMinimum{0}, gameplayImageMaximum{0};
 		auto previousTime = std::chrono::steady_clock::now();
 		while (running)
 		{
@@ -373,12 +375,17 @@ int main(int argc, char** argv)
 			const auto now = std::chrono::steady_clock::now();
 			const auto elapsed = std::chrono::duration<double>(now - previousTime).count();
 			previousTime = now;
-			if (capturePlayInput)
-				playInput = window.GetInput();
-			else
-				playInput.SetFocused(false);
 			if (agentServer)
 				agentServer->PumpOne([&](std::string_view request) { return agentController.Execute(request); });
+			const auto& nativeInput = window.GetInput();
+			const auto cursor = nativeInput.GetCursorPosition();
+			bool clickedOutside = false;
+			for (size_t button = 0; button < static_cast<size_t>(Aster::MouseButton::Count); ++button)
+				clickedOutside |= nativeInput.WasMousePressed(static_cast<Aster::MouseButton>(button)) &&
+								  (cursor.x < gameplayImageMinimum.x || cursor.y < gameplayImageMinimum.y ||
+								   cursor.x >= gameplayImageMaximum.x || cursor.y >= gameplayImageMaximum.y);
+			gameplayFocus.Update(nativeInput, play.GetState() == Aster::PlayState::Running, clickedOutside);
+			gameplayFocus.Route(playInput, nativeInput);
 			const bool exporting = exportJob && exportJob->GetStatus().State == Aster::ExportJobState::Running;
 			try
 			{
@@ -392,7 +399,7 @@ int main(int argc, char** argv)
 			{
 				status = error.what();
 			}
-			if (!capturePlayInput || play.GetState() != Aster::PlayState::Running)
+			if (!gameplayFocus.IsCaptured() || play.GetState() != Aster::PlayState::Running)
 				window.EndInputTick();
 			if (agentCloseRequested)
 				break;
@@ -404,6 +411,7 @@ int main(int argc, char** argv)
 			if (closeRequested)
 				window.SetShouldClose(false);
 			ImGui_ImplGlfw_NewFrame();
+			gameplayFocus.ApplyNavigation();
 			ImGui::NewFrame();
 			gizmo.BeginFrame(document);
 			if (closeRequested)
@@ -1027,7 +1035,8 @@ int main(int argc, char** argv)
 			ImGui::EndDisabled();
 			ImGui::End();
 			place(0.25f, 0.25f, 0.45f, 0.55f);
-			ImGui::Begin("Viewport");
+			if (!ImGui::Begin("Viewport", nullptr, gameplayFocus.IsCaptured() ? ImGuiWindowFlags_NoNavInputs : 0))
+				gameplayFocus.Release();
 			const auto& visibleScene = play.GetScene() ? *play.GetScene() : document.GetScene();
 			const auto& currentSnapshot = visibleSnapshot.Refresh(document, play).Text;
 			const auto currentRoot = project.IsOpen() ? project.GetRoot() : std::filesystem::current_path();
@@ -1088,8 +1097,12 @@ int main(int argc, char** argv)
 								   : sceneViewport.IsSceneCameraRequested()
 									   ? "No scene camera; editor view"
 									   : "Right: orbit | Middle: pan | Wheel: zoom | Esc: cancel drag");
+			if (play.GetState() == Aster::PlayState::Running)
+				ImGui::TextColored({0.4f, 0.7f, 1.0f, 1.0f},
+								   gameplayFocus.IsCaptured()
+									   ? "Gameplay input captured | Esc or click outside to release"
+									   : "Click the game to capture keyboard and mouse input");
 			const auto available = ImGui::GetContentRegionAvail();
-			capturePlayInput = false;
 			if (available.x >= 1 && available.y >= 1)
 			{
 				const auto scale = ImGui::GetIO().DisplayFramebufferScale;
@@ -1097,8 +1110,20 @@ int main(int argc, char** argv)
 									 static_cast<uint32_t>(std::clamp(available.y * scale.y, 1.0f, 4096.0f)));
 				ImGui::Image(sceneViewport.GetImage(), available);
 				const bool imageHovered = ImGui::IsItemHovered();
-				capturePlayInput = imageHovered && ImGui::IsWindowFocused() && !ImGui::IsAnyItemActive();
 				const auto imageStart = ImGui::GetItemRectMin();
+				const auto imageEnd = ImGui::GetItemRectMax();
+				const auto viewportOrigin = ImGui::GetMainViewport()->Pos;
+				gameplayImageMinimum = {imageStart.x - viewportOrigin.x, imageStart.y - viewportOrigin.y};
+				gameplayImageMaximum = {imageEnd.x - viewportOrigin.x, imageEnd.y - viewportOrigin.y};
+				if (!gameplayFocus.IsCaptured() && imageHovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left) &&
+					gameplayFocus.Capture(window.GetInput(), play.GetState() == Aster::PlayState::Running))
+				{
+					ImGui::SetWindowFocus();
+					ImGui::SetNavCursorVisible(false);
+					window.EndInputTick(); // The activation click is not a gameplay action.
+				}
+				if (!ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows))
+					gameplayFocus.Release();
 				try
 				{
 					if (play.GetState() == Aster::PlayState::Stopped && !exporting)
@@ -1109,8 +1134,8 @@ int main(int argc, char** argv)
 					gizmo.Cancel(document);
 					status = error.what();
 				}
-				if (imageHovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !gizmo.IsActive() &&
-					!gizmo.IsHovered())
+				if (play.GetState() != Aster::PlayState::Running && imageHovered &&
+					ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !gizmo.IsActive() && !gizmo.IsHovered())
 				{
 					const auto mouse = ImGui::GetMousePos();
 					try
@@ -1124,7 +1149,7 @@ int main(int argc, char** argv)
 						status = error.what();
 					}
 				}
-				if (imageHovered && !gizmo.IsActive())
+				if (imageHovered && !gizmo.IsActive() && !gameplayFocus.IsCaptured())
 				{
 					const auto& io = ImGui::GetIO();
 					const glm::vec2 delta{io.MouseDelta.x, io.MouseDelta.y};
@@ -1140,6 +1165,8 @@ int main(int argc, char** argv)
 					}
 				}
 			}
+			else
+				gameplayFocus.Release();
 			ImGui::End();
 			place(0, 0.8f, 1, 0.2f, true);
 			ImGui::Begin("Diagnostics", nullptr, barFlags);

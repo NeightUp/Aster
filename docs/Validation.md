@@ -1,5 +1,41 @@
 # Validation record
 
+## Phase 2 persistent gameplay focus — 2026-12-13
+
+The user reported that one physical arrow reached BlockFall, then ImGui keyboard
+navigation took over until another viewport click. Gameplay routing previously
+required hover/focus on every frame while ImGui navigation stayed globally active.
+The editor-only GameplayFocus owner now latches capture on a running image click,
+disables editor keyboard navigation before NewFrame and releases on Escape,
+outside clicks, application focus loss, pause/stop/fault or a hidden viewport.
+It consumes the activation click, preserves subsequent gameplay clicks and native
+input edges, and releases held controls through the existing accumulator. Editor
+camera navigation and picking do not compete with captured gameplay. A blue hint
+shows ownership and release controls. Runtime and core input behavior are unchanged.
+
+Windows Debug and Release configure/build/CTest passed 107/107 tests each on the
+GTX 1660 SUPER. The new headless Editor.GameplayFocus regression checks lifecycle,
+held/repeated/letter/arrow events, once-only releases, unchanged native input,
+application refocus without silent capture, and missing-context validation. It
+also pumps real ImGui key events through a horizontal button row: arrows, D,
+Space and Enter cannot navigate/activate editor controls during capture; keyboard
+navigation/activation works again after release.
+
+A real Release BlockFall session used native Computer Use keyboard input and a
+read-only agent observer (no simulated gameplay snapshots). Native letter D
+changed live x=4 to x=5 while capture stayed active. Console-based observation
+initially released focus by activating another process; moving observation to
+the existing automation process avoided that artifact. The tool's Right Arrow
+still did not move gameplay, matching its previously observed limitation. The
+user then confirmed repeated physical Right/Left arrows and D/A continued to
+control the game without editor navigation, and Escape changed the capture hint.
+The interactive editor exited cleanly with private project files unchanged.
+
+Full diff review, C++ formatting and git diff --check passed. Native CI for this
+increment is pending. The original Phase 2 brief is preserved in Phase2.md; its
+remaining clipboard, project-management, interface, inspector, viewport and
+branding work is not described as implemented. Mac publisher checks stay deferred.
+
 ## Final available acceptance gates — 2026-12-13
 
 All 14 jobs for [4451b91](https://github.com/NeightUp/Aster/actions/runs/49058018276)

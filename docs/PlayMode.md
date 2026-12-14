@@ -40,10 +40,17 @@ camera is active. With no camera it falls back to the editor view and shows that
 state. Frame all selects and frames the editor camera. The choice is session
 view state and creates no scene edit/history entry. It is available during play
 and edit mode; scene replacement/removal cannot retain component references.
-Gameplay input routes while the viewport is hovered/focused, using the preceding
-GUI frame's capture state. Outside it, held gameplay controls are released and
-pending window presses are discarded. Returning to edit mode restores authoring
-data; selection remains a UUID and cannot retain an expired simulation handle.
+Click the viewport image while running to capture gameplay keyboard/mouse input.
+A blue capture hint explains how to release it. Capture persists when the pointer
+moves away from the image; ImGui keyboard navigation is disabled while gameplay
+owns input. Escape or clicking outside the image releases it, as do application
+focus loss, pause/stop/fault and a hidden viewport. Refocusing the application or
+resuming play does not silently recapture: click the game again. The activation
+click is consumed; subsequent captured clicks reach gameplay. Held controls are
+released through the existing input accumulator and pending uncaptured presses
+are discarded. Editor orbit/pan/zoom and viewport picking are suspended during
+capture; the hierarchy remains available after release. Returning to edit mode
+restores authoring data; selection stays a UUID rather than an expired handle.
 
 Script or simulation failure faults the session and leaves its clone available
 for inspection. Stop still discards it, even if OnDestroy reports an error.

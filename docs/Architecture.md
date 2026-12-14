@@ -1,5 +1,23 @@
 # Aster architecture and delivery plan
 
+## Phase 2 editor work
+
+The user-authored brief is preserved in [Phase2.md](Phase2.md). Preserve the
+conditionally accepted engine/runtime foundation while improving the editor.
+Implement in order: persistent gameplay focus; text context menus; native project
+pickers/recent projects/startup; compact menus/toolbars/docking/theme/scaling;
+attached-component inspector; viewport grid/orientation/tools/shortcuts; branding
+and optional Windows console. These are pending until their implementations and
+checks are recorded. Mac publisher validation remains deferred.
+
+The first increment is implemented: an editor-only GameplayFocus owner
+captures on a running viewport click and releases on Escape, outside clicks,
+application focus loss, pause/stop/fault or a hidden viewport. Capture survives
+hover changes and temporarily disables ImGui keyboard navigation; editor camera
+navigation/picking remain separate. All 107 Debug/Release tests passed. Repeated physical arrow/letter controls and
+Escape release have user confirmation. Native CI outcomes and remaining Phase 2
+work are tracked in Validation.md.
+
 ## Delivered foundation
 
 - C++20 static `Aster` library with a public `Aster::Aster` CMake target.
