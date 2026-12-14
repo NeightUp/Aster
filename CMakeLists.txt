@@ -32,6 +32,11 @@ if(ASTER_ENABLE_THREAD_SANITIZER)
         message(FATAL_ERROR "Aster ThreadSanitizer requires 64-bit Linux with Clang or GCC")
     endif()
 endif()
+# Enable at the common directory scope before GLFW can enable it inside the
+# dependency function. Otherwise CMake's Objective-C compile rules stay local.
+if(APPLE AND ASTER_BUILD_GRAPHICS)
+    enable_language(OBJC)
+endif()
 include(cmake/Dependencies.cmake)
 include(cmake/WindowsApplication.cmake)
 

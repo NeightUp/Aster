@@ -1,5 +1,19 @@
 # Validation record
 
+## macOS dialog build correction — 2026-12-13
+
+The c33953c matrix completed with 12 successful jobs and two macOS graphics
+configuration failures. Both macOS headless presets and both sanitizer jobs
+passed; Windows and Linux graphics passed. The failing generators reported
+missing CMAKE_OBJC_COMPILE_OBJECT after Objective-C was first initialized under
+the dependency function used for GLFW. Enabling Objective-C later did not restore
+the root directory's compile rules. The root project now enables it before any
+dependencies, only for Apple graphics builds. The immutable dialog source is
+unchanged. Windows Debug/Release configure checks passed; native macOS confirmation
+is pending in the correction's CI run. This is unrelated to deferred publisher
+signing/notarization. Earlier 8bb96b3 and 2fb5b3a matrices were superseded/cancelled;
+they are not recorded as full passes.
+
 ## Phase 2 native project management — 2026-12-13
 
 The editor now offers native project-file and creation-parent pickers, manual
