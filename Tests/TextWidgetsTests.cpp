@@ -30,6 +30,8 @@ namespace
 		float Number = 1.25f;
 		uint32_t Unsigned = 7;
 		std::array<float, 4> Vector{1, 2, 3, 4};
+		float Width = 600, ItemWidth = -1, FontScale = 1;
+		bool Responsive = false;
 		Harness()
 		{
 			ImGui::SetCurrentContext(Context);
@@ -39,6 +41,9 @@ namespace
 			io.DeltaTime = 1.0f / 60;
 			io.ConfigInputTrickleEventQueue = false;
 			io.ConfigMacOSXBehaviors = false;
+			// Keep the original bitmap metrics explicit; scaling during this fixture
+			// must not change ImGui's implicit default-font selection heuristic.
+			io.Fonts->AddFontDefaultBitmap();
 			unsigned char* pixels = nullptr;
 			int width = 0, height = 0;
 			io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
@@ -60,6 +65,7 @@ namespace
 		}
 		void Frame()
 		{
+			ImGui::GetStyle().FontScaleMain = FontScale;
 			if (RebuildBuffer)
 			{
 				Buffer.fill(0);
@@ -67,10 +73,13 @@ namespace
 			}
 			ImGui::NewFrame();
 			ImGui::SetNextWindowPos({20, 20});
-			ImGui::SetNextWindowSize({600, 250});
+			ImGui::SetNextWindowSize({Width, 250});
 			ImGui::Begin("Fields", nullptr, ImGuiWindowFlags_NoSavedSettings);
 			ID = ImGui::GetID("Text");
 			ImGui::BeginDisabled(Disabled);
+			Widgets.SetResponsiveLabels(Responsive);
+			if (ItemWidth >= 0)
+				ImGui::SetNextItemWidth(ItemWidth);
 			if (Numeric == 1)
 				Changed = Widgets.InputFloat("Text", &Number, "%.3f", Flags);
 			else if (Numeric == 2)
@@ -82,8 +91,8 @@ namespace
 				ID = ImGui::GetID("");
 				ImGui::PopID();
 				ImGui::PopID();
-				Changed = Numeric == 3 ? Widgets.InputFloat3("Text", Vector.data())
-									   : Widgets.InputFloat4("Text", Vector.data());
+				Changed = Numeric == 3 ? Widgets.InputFloat3("Text", Vector.data(), "%.3f", Flags)
+									   : Widgets.InputFloat4("Text", Vector.data(), "%.3f", Flags);
 			}
 			else
 				Changed = Widgets.InputText("Text", Buffer.data(), Buffer.size(), Flags);
@@ -264,17 +273,159 @@ int main()
 		}
 		{
 			Harness enter;
+			enter.Responsive = true;
+			enter.Width = 200;
+			enter.ItemWidth = 1;
 			enter.Flags = ImGuiInputTextFlags_EnterReturnsTrue;
 			enter.RebuildBuffer = true; // Inspector callers rebuild from the document until Enter.
+			enter.Frame();
+			enter.Frame();
 			enter.Open();
 			enter.Choose(5);
 			enter.Clipboard = "New name";
 			enter.Open();
 			enter.Choose(3);
 			Check(std::string(enter.Buffer.data()) == "New name" && !enter.Changed);
+			const auto owner = enter.ID;
+			enter.Width = 600;
+			enter.ItemWidth = 400;
+			enter.Frame();
+			Check(enter.ID == owner && std::string(enter.Buffer.data()) == "New name" && !enter.Changed);
 			ImGui::GetIO().AddKeyEvent(ImGuiKey_Enter, true);
 			enter.Frame();
 			Check(enter.Changed);
+		}
+		{
+			Harness responsive;
+			responsive.Responsive = true;
+			responsive.Width = 200;
+			responsive.ItemWidth = 1;
+			responsive.Frame();
+			responsive.Frame();
+			Check(responsive.Field.GetWidth() > 150 && responsive.Field.GetWidth() < responsive.Width);
+			const auto owner = responsive.ID;
+			responsive.Open();
+			responsive.Choose(5);
+			responsive.Clipboard = "Reflowed name";
+			responsive.Open();
+			responsive.Choose(3);
+			Check(std::string(responsive.Buffer.data()) == "Reflowed name");
+			responsive.Width = 600;
+			responsive.ItemWidth = 400;
+			responsive.Frame();
+			responsive.Frame();
+			Check(responsive.ID == owner && ImGui::GetInputTextState(owner) != nullptr);
+			responsive.Open();
+			responsive.Choose(0);
+			Check(std::string(responsive.Buffer.data()) == "Alpha");
+		}
+		{
+			Harness responsive;
+			responsive.Numeric = 1;
+			responsive.Responsive = true;
+			responsive.Width = 200;
+			responsive.ItemWidth = 1;
+			responsive.Frame();
+			responsive.Frame();
+			responsive.Open();
+			responsive.Choose(5);
+			responsive.Clipboard = "12.5";
+			responsive.Open();
+			responsive.Choose(3);
+			Check(responsive.Number == 12.5f);
+			const auto owner = responsive.ID;
+			responsive.Width = 600;
+			responsive.ItemWidth = 400;
+			responsive.Frame();
+			responsive.Frame();
+			Check(responsive.ID == owner);
+			responsive.Open();
+			responsive.Choose(0);
+			Check(responsive.Number == 1.25f);
+		}
+		{
+			Harness responsive;
+			responsive.Numeric = 4;
+			responsive.Flags = ImGuiInputTextFlags_EnterReturnsTrue;
+			responsive.Responsive = true;
+			responsive.Width = 150;
+			responsive.ItemWidth = 1;
+			responsive.Frame();
+			responsive.Frame();
+			Check(responsive.Field.GetHeight() > ImGui::GetFrameHeight() * 2);
+			Check(responsive.Field.GetWidth() < responsive.Width);
+			const auto owner = responsive.ID;
+			responsive.Click(
+				{responsive.Field.Min.x + 10, responsive.Field.Min.y + ImGui::GetTextLineHeightWithSpacing() + 7});
+			Check(responsive.Context->ActiveId == owner);
+			responsive.Key(ImGuiKey_A, true);
+			responsive.Clipboard = "42";
+			responsive.Key(ImGuiKey_V, true);
+			Check(responsive.Vector[0] == 1);
+			responsive.Key(ImGuiKey_Enter);
+			Check(responsive.Vector == std::array<float, 4>{42, 2, 3, 4});
+			responsive.Width = 600;
+			responsive.ItemWidth = 400;
+			responsive.Frame();
+			responsive.Frame();
+			Check(responsive.ID == owner);
+		}
+		{
+			Harness scaled;
+			scaled.Responsive = true;
+			scaled.FontScale = 2;
+			scaled.Width = 200;
+			scaled.ItemWidth = 1;
+			scaled.Frame();
+			scaled.Frame();
+			Check(scaled.Field.GetWidth() > 150 && scaled.Field.GetWidth() < scaled.Width);
+			scaled.Numeric = 4;
+			scaled.Frame();
+			scaled.Frame();
+			Check(scaled.Field.GetHeight() > ImGui::GetFrameHeight() * 2);
+			Check(scaled.Field.GetWidth() < scaled.Width);
+		}
+		{
+			Harness validation;
+			validation.Widgets.SetResponsiveLabels(true);
+			ImGui::NewFrame();
+			ImGui::Begin("Validation");
+			auto* window = ImGui::GetCurrentWindow();
+			const int ids = window->IDStack.Size, widths = window->DC.ItemWidthStack.Size;
+			const int groups = validation.Context->GroupStack.Size;
+			const auto flags = validation.Context->NextItemData.ItemFlagsSet;
+			auto reject = [&](auto function)
+			{
+				bool rejected = false;
+				try
+				{
+					function();
+				}
+				catch (const std::invalid_argument&)
+				{
+					rejected = true;
+				}
+				Check(rejected && window->IDStack.Size == ids && window->DC.ItemWidthStack.Size == widths &&
+					  validation.Context->GroupStack.Size == groups &&
+					  validation.Context->NextItemData.ItemFlagsSet == flags);
+			};
+			reject([&] { validation.Widgets.InputFloat3("Vector", validation.Vector.data(), nullptr); });
+			reject([&] { validation.Widgets.InputFloat3(nullptr, validation.Vector.data()); });
+			reject(
+				[&]
+				{
+					validation.Widgets.InputFloat4("Vector", validation.Vector.data(), "%.3f",
+												   ImGuiInputTextFlags_CallbackAlways);
+				});
+			reject(
+				[&]
+				{
+					validation.Widgets.InputFloat("Number", &validation.Number, "%.3f",
+												  ImGuiInputTextFlags_CallbackAlways);
+				});
+			ImGui::End();
+			ImGui::Render();
+			reject([&] { validation.Widgets.InputFloat("No frame", &validation.Number); });
 		}
 		std::cout << "Text editing context menus passed\n";
 	}

@@ -16,6 +16,23 @@
 
 namespace Aster
 {
+#ifdef _WIN32
+	namespace
+	{
+		bool IsRedirected(HANDLE handle)
+		{
+			if (!handle || handle == INVALID_HANDLE_VALUE)
+				return false;
+			const auto type = GetFileType(handle);
+			if (type == FILE_TYPE_PIPE || type == FILE_TYPE_DISK)
+				return true;
+			DWORD mode = 0;
+			// NUL is a valid character device, but is not a console. Explicit
+			// suppression must not be replaced by a console or a modal error.
+			return type == FILE_TYPE_CHAR && !GetConsoleMode(handle, &mode);
+		}
+	}
+#endif
 	EditorConsole::~EditorConsole()
 	{
 #ifdef _WIN32
@@ -31,7 +48,9 @@ namespace Aster
 			}
 			std::fflush(stdout);
 			std::fflush(stderr);
-			FreeConsole();
+			// The process owns its console association. CRT exit/late DLL startup
+			// can still inspect standard handles after this local guard is gone;
+			// early FreeConsole invalidates them. Windows detaches at process exit.
 		}
 #endif
 	}
@@ -46,8 +65,7 @@ namespace Aster
 		for (size_t index = 0; index < original.size(); ++index)
 		{
 			original[index] = GetStdHandle(identifiers[index]);
-			const auto type = GetFileType(original[index]);
-			redirected[index] = type == FILE_TYPE_PIPE || type == FILE_TYPE_DISK;
+			redirected[index] = IsRedirected(original[index]);
 		}
 		// Fully redirected diagnostics already have a destination; no empty console.
 		if (redirected[1] && redirected[2])
@@ -106,8 +124,7 @@ namespace Aster
 			return;
 		for (const auto identifier : {STD_OUTPUT_HANDLE, STD_ERROR_HANDLE})
 		{
-			const auto type = GetFileType(GetStdHandle(identifier));
-			if (type == FILE_TYPE_PIPE || type == FILE_TYPE_DISK)
+			if (IsRedirected(GetStdHandle(identifier)))
 				return;
 		}
 		std::array<wchar_t, 8193> text{};

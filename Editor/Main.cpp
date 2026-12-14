@@ -877,6 +877,7 @@ int RunEditor(int argc, char** argv)
 						ImGui::PushID(selection.c_str());
 						ImGui::TextDisabled("Entity %s", selection.c_str());
 						ImGui::PushItemWidth(-150.0f * appearance.Scale);
+						textWidgets.SetResponsiveLabels(true);
 						const auto prefix = "/entities/" + std::to_string(index);
 						const auto& components = entity["components"];
 						inspectorSections.DrawAddMenu(selection, components);
@@ -907,15 +908,15 @@ int RunEditor(int argc, char** argv)
 							for (const char* field : {"position", "scale"})
 							{
 								auto value = components["Transform"][field].get<std::array<float, 3>>();
-								if (textWidgets.InputFloat3(std::string_view(field) == "position" ? "Position"
-																								  : "Scale",
+								if (textWidgets.InputFloat3(std::string_view(field) == "position" ? "Position (XYZ)"
+																								  : "Scale (XYZ)",
 															value.data(), "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
 									apply(nlohmann::json::array({{{"op", "replace"},
 																  {"path", prefix + "/components/Transform/" + field},
 																  {"value", value}}}));
 							}
 							auto rotation = components["Transform"]["rotation"].get<std::array<float, 4>>();
-							if (textWidgets.InputFloat4("Rotation (wxyz)", rotation.data(), "%.3f",
+							if (textWidgets.InputFloat4("Rotation (WXYZ)", rotation.data(), "%.3f",
 														ImGuiInputTextFlags_EnterReturnsTrue))
 								apply(nlohmann::json::array({{{"op", "replace"},
 															  {"path", prefix + "/components/Transform/rotation"},
@@ -1279,13 +1280,18 @@ int RunEditor(int argc, char** argv)
 								status = error.what();
 							}
 						}
-						ImGui::SameLine();
+						const float actionRight = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+						if (ImGui::GetItemRectMax().x + ImGui::CalcTextSize("Delete entity").x +
+								ImGui::GetStyle().FramePadding.x * 2 + ImGui::GetStyle().ItemSpacing.x <=
+							actionRight)
+							ImGui::SameLine();
 						if (ImGui::Button("Delete entity"))
 						{
 							apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix}}}));
 							selection.clear();
 						}
 						ImGui::PopItemWidth();
+						textWidgets.SetResponsiveLabels(false);
 						ImGui::PopID();
 						break;
 					}

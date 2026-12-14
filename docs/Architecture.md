@@ -4,11 +4,11 @@
 
 The user-authored brief is preserved in [Phase2.md](Phase2.md). Preserve the
 conditionally accepted engine/runtime foundation while improving the editor.
-Implement in order: persistent gameplay focus; text context menus; native project
+The delivered sequence is persistent gameplay focus; text context menus; native project
 pickers/recent projects/startup; compact menus/toolbars/docking/theme/scaling;
 attached-component inspector; viewport grid/orientation/tools/shortcuts; branding
-and optional Windows console. These are pending until their implementations and
-checks are recorded. Mac publisher validation remains deferred.
+and optional Windows console. Implementations and observed checks are recorded
+below and in Validation.md. Mac publisher validation remains deferred.
 
 The first increment is implemented: an editor-only GameplayFocus owner
 captures on a running viewport click and releases on Escape, outside clicks,
@@ -54,6 +54,11 @@ the existing SceneDocument transaction. Physics remains a paired body/collider
 operation, supplying an identity transform when absent. Cancelling a draft has
 no document/history effect. UUID-scoped widget IDs keep entity collapse/text
 state separate, property widths align and hidden Inspector bodies are skipped.
+Inspector text fields opt into responsive labels: narrow/scaled layouts move
+labels above full-width controls and wrap vector components in row-major order.
+Native text IDs, callback metadata, selection and undo records survive reflow.
+Input validation rejects invalid frames/arguments/callback flags before changing
+ImGui ID/width/group scopes. Entity action buttons wrap when necessary.
 ViewportTools now presents Move/Rotate/Scale buttons, focused W/E/R shortcuts,
 F framing, front/perspective presets and a View menu for scene-camera preview,
 asset reload and authoring guides. Shortcuts yield to text, popups, gestures,
@@ -73,7 +78,10 @@ same mark to the window/taskbar; shortcuts can inherit the executable icon. The
 editor now has a GUI entry point and an optional --console attachment, preserving
 redirected streams and agent/shutdown output. GUI launches without a diagnostic
 destination receive a bounded native error dialog on failure. CLI/runtime entry
-points remain separate. Other platforms use the wordmark and retain their native
+points remain separate. Console association is process-owned and retained through
+CRT teardown; early local detachment invalidated standard handles during a
+reproduced startup-error exit. Pipes, files and NUL suppression are preserved.
+Other platforms use the wordmark and retain their native
 window icons. Phase 2's requested feature increments are implemented; final
 cross-platform confirmation and usability review are tracked in Validation.md.
 

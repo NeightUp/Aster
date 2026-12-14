@@ -1,6 +1,6 @@
 # Production acceptance assessment
 
-Assessment date: 2026-12-13. Scope: [GameEngineDoc.md](../GameEngineDoc.md), with
+Assessment date: 2026-12-14. Scope: [GameEngineDoc.md](../GameEngineDoc.md), with
 the selected Aster name/repository and the user's deferred macOS publisher checks.
 
 The available original-scope implementation, automated and local hardware
@@ -9,6 +9,24 @@ envelope. All 14 jobs for [4451b91](https://github.com/NeightUp/Aster/actions/ru
 completed successfully, including both native graphics configurations on Linux
 and macOS with the strict real-process shutdown-output probes. Broader deployment
 sign-off remains conditional on the external gates and residual issue below.
+
+## Phase 2 editor acceptance
+
+The requested [Phase 2](Phase2.md) increments are implemented: persistent gameplay
+focus, text context menus, native project selection/recents/startup, compact
+dockable/scalable chrome, attached-component authoring, viewport guides/tools and
+draft branding/optional Windows console. Native checks include capture/keyboard
+separation, project transitions, layout restoration, component history, guide
+visibility, icons and readable 200% fields with deferred Enter/Undo. Detailed
+per-increment tests and final CI status are in [Validation.md](Validation.md).
+
+Local Debug/Release suites passed 116/116 each, including 26 GPU and five GUI
+tests per preset. Final cross-platform confirmation remains pending for the latest polish.
+The artwork is a swappable draft awaiting approval. The optional grid is a
+foreground guide and guide toggles are session-local. Platform icon integration
+outside Windows is additional work. The new partial-console exit correction is
+scoped to its reproduced startup-error case; the historical editor failure below
+remains undiagnosed. Mac publisher validation remains user-deferred.
 
 ## Original feature gates
 
@@ -35,8 +53,8 @@ were unchanged and the editor exited cleanly. The exact downloaded MSVC Release
 validation game also rendered through maximize/restore and exited cleanly after
 2864 frames with no changed payload files or stderr diagnostics.
 
-Engine/runtime/editor source is unchanged since 7be770e. Later acceptance work
-retains Windows QA artifacts and strengthens the validation harness. Detailed
+The original foundation assessment records source at 7be770e and harness work
+through 4451b91. Phase 2 editor changes have separate validation above. Detailed
 build IDs, artifact hashes, test outcomes and limitations are in
 [Validation.md](Validation.md); timings and hardware are in
 [Performance.md](Performance.md).

@@ -11,7 +11,7 @@ import uuid
 from AgentEditorSmoke import is_graphics_diagnostic
 
 
-def partial_console(executable, root):
+def partial_console(executable, root, smoke):
     import msvcrt
     # Detach only this disposable worker; never close/hide its parent's console.
     ctypes.windll.kernel32.FreeConsole()
@@ -22,12 +22,18 @@ def partial_console(executable, root):
         os.set_inheritable(write_fd, True)
         info = subprocess.STARTUPINFO()
         info.dwFlags |= subprocess.STARTF_USESTDHANDLES
-        info.hStdInput, info.hStdError = 0, 0
-        info.hStdOutput = msvcrt.get_osfhandle(write_fd)
-        info.lpAttributeList = {"handle_list": [info.hStdOutput]}
-        # The detached worker has no parent console. Only stdout is inherited,
-        # so --console must allocate/bind missing streams while retaining this pipe.
-        process = subprocess.Popen([str(executable), "--console", "--smoke", "--no-layout"],
+        info.hStdInput, info.hStdOutput, info.hStdError = 0, 0, 0
+        handle = msvcrt.get_osfhandle(write_fd)
+        if smoke:
+            info.hStdOutput = handle
+        else:
+            info.hStdError = handle
+        info.lpAttributeList = {"handle_list": [handle]}
+        # The detached worker has no parent console. Only one stream is inherited,
+        # requiring allocation/binding while retaining that exact pipe. The error
+        # variant also runs on MSVC CI hosts without Vulkan/display requirements.
+        options = ["--smoke", "--no-layout"] if smoke else ["--invalid-test-option"]
+        process = subprocess.Popen([str(executable), "--console"] + options,
                                    cwd=root, startupinfo=info, close_fds=True,
                                    creationflags=subprocess.DETACHED_PROCESS)
     finally:
@@ -43,13 +49,26 @@ def partial_console(executable, root):
                     process.kill()
                     process.wait(timeout=5)
             output = stream.read(65537)
-        assert process.returncode == 0 and len(output) <= 65536
-        assert "Aster editor closed cleanly" in output.decode("utf-8").splitlines(), repr(output)
+        assert process.returncode == (0 if smoke else 1) and len(output) <= 65536, (process.returncode, repr(output))
+        text = output.decode("utf-8")
+        assert ("Aster editor closed cleanly" in text.splitlines() if smoke
+                else text.startswith("Usage: AsterEditor ")), repr(output)
     finally:
         if process.poll() is None:
             process.kill()
             process.wait(timeout=5)
-    print("Allocated console retained the inherited stdout pipe")
+    print("Allocated console retained the inherited diagnostic pipe")
+
+
+def run_worker(executable, root, smoke):
+    command = [sys.executable, str(Path(__file__).resolve()), str(executable),
+               str(root / "allocated-console"), "--console-worker"]
+    if smoke:
+        command.append("--smoke")
+    worker = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True,
+                            encoding="utf-8", creationflags=subprocess.CREATE_NO_WINDOW, timeout=60)
+    assert worker.returncode == 0, (worker.returncode, worker.stdout, worker.stderr)
+    assert "Allocated console retained the inherited diagnostic pipe" in worker.stdout
 
 
 def windows_resources(executable):
@@ -99,7 +118,7 @@ def main():
     root = args.scratch.resolve() / str(uuid.uuid4()) / "Editor 工作目录"
     root.mkdir(parents=True)
     if args.console_worker:
-        partial_console(executable, root)
+        partial_console(executable, root, args.smoke)
         return
     if not args.smoke:
         if sys.platform == "win32":
@@ -110,6 +129,9 @@ def main():
                                      encoding="utf-8", errors="strict", timeout=30)
             assert process.returncode == 1 and process.stdout == "" and process.stderr.startswith("Usage: AsterEditor ")
             assert "--console" in process.stderr
+            suppressed = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.DEVNULL, cwd=root, timeout=30)
+            assert suppressed.returncode == 1  # NUL redirection must not open a modal dialog.
             for capture_error in (False, True):
                 path = root / f"redirect-{console}-{capture_error}.txt"
                 with path.open("wb") as stream:
@@ -120,6 +142,8 @@ def main():
                 error = path.read_bytes() if capture_error else process.stderr
                 output = process.stdout if capture_error else path.read_bytes()
                 assert process.returncode == 1 and output == b"" and error.startswith(b"Usage: AsterEditor ")
+        if sys.platform == "win32":
+            run_worker(executable, root, False)
         print("Editor GUI entry point, icon resources and redirected diagnostics passed")
         return
     command = [str(executable), "--console", "--smoke", "--no-layout"]
@@ -132,12 +156,7 @@ def main():
     assert process.returncode == 0 and "Aster editor closed cleanly\n" in process.stdout, (process.returncode, process.stdout, process.stderr)
     assert not any(is_graphics_diagnostic(line) for line in (process.stdout + process.stderr).splitlines())
     if sys.platform == "win32":
-        worker = subprocess.run([sys.executable, str(Path(__file__).resolve()), str(executable),
-                                 str(root / "allocated-console"), "--console-worker"],
-                                stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8",
-                                creationflags=subprocess.CREATE_NO_WINDOW, timeout=60)
-        assert worker.returncode == 0, (worker.returncode, worker.stdout, worker.stderr)
-        assert "Allocated console retained the inherited stdout pipe" in worker.stdout
+        run_worker(executable, root, True)
     print("Explicit console smoke retained output through successful native shutdown")
 
 

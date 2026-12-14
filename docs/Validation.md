@@ -1,5 +1,40 @@
 # Validation record
 
+## Phase 2 scaled forms and console lifetime — 2026-12-14
+
+A native 200% pass exposed the Inspector's fixed label reserve squeezing fields
+to near-zero width. Inspector-only responsive layout now places labels above controls
+when needed and wraps vector cells without changing their IDs. Vector labels
+identify XYZ/WXYZ order and entity actions wrap. The shared adapter preserves
+next-item metadata, native undo/selection and Enter-only commit boundaries.
+Invalid frames, null arguments and reserved callbacks reject before changing
+ImGui scopes. Other text-widget callers retain their existing layout.
+
+Headless text tests exercise narrow/full-width reflow, 2x font scale, retained text
+and numeric undo, wrapped vector ownership/editing, rebuilt document-backed drafts
+and deferred Enter commits. Rejection checks inspect ID/width/group stacks and
+metadata. The scaled fixture explicitly loads its default font so ImGui does not
+change its implicit font-selection heuristic during the test. Native 200% checks
+showed readable name/transform/camera fields. A letter-key edit left the scene and
+revision unchanged until Enter; scene Undo then restored the exact baseline.
+Sky bulk text injection did not insert in the GLFW field, so native-style letter
+keys were used. The private session exited zero with project files unchanged.
+
+Expanded Windows console tests cover stderr-only error exits without graphics,
+stdout-only native smoke, mixed pipe/file destinations and explicit NUL suppression.
+The new stderr-only case exposed a reproducible startup-error exit fault. An owned
+LLDB probe stopped in GetFileType beneath CRT exit/loader processing after early
+console detachment. Retaining the process-owned console association through CRT
+teardown resolved the reproducer; Windows releases it at process exit. Debug
+argument/console regressions now return the expected exit codes. Temporary debugger
+rendezvous code was removed. This new --console-path diagnosis does not identify
+the historical normal-editor c0000008 failure, which remains open.
+
+Full Debug/Release configure/build/CTest passed 116/116 each (26 GPU/five GUI per
+preset), with six focused Debug checks after final redirection refinements.
+Formatting, entire diff review and git diff --check passed. The final
+cross-platform matrix remains pending.
+
 ## Phase 2 branding and Windows application launch — 2026-12-14
 
 One bounded, original draft SVG now generates multi-size PNG-backed ICO entries,
@@ -43,9 +78,13 @@ graphics in both configurations, plus address/undefined and thread sanitizers.
 All four MSVC jobs failed compiling ViewportToolsTests.cpp because std::to_string
 was used without explicitly including string. The other toolchains supplied
 that declaration transitively. The test now includes string and cmath directly;
-the new branding test also explicitly includes string. Full MSVC confirmation
-remains pending in the next matrix. Superseded inspector/workspace runs were
+the new branding test also explicitly includes string. All four MSVC jobs later
+passed for b778bff, confirming the include correction. Superseded inspector/workspace runs were
 cancelled and are not full passes.
+
+The b778bff matrix finished with thirteen successful jobs and a cancelled macOS
+Release graphics job. It is not recorded as a full matrix pass; the final source
+revision will run the complete gate again.
 
 ## Phase 2 viewport tools and guides — 2026-12-14
 

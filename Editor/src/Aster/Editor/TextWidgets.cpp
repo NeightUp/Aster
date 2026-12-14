@@ -17,6 +17,30 @@ static_assert(IMGUI_VERSION_NUM == 19312);
 
 namespace Aster
 {
+	namespace
+	{
+		bool HasFrame()
+		{
+			const auto* context = ImGui::GetCurrentContext();
+			return context && context->WithinFrameScope && context->CurrentWindow;
+		}
+		void ValidateFlags(ImGuiInputTextFlags flags)
+		{
+			if (flags & (ImGuiInputTextFlags_CallbackAlways | ImGuiInputTextFlags_CallbackResize |
+						 ImGuiInputTextFlags_CallbackCharFilter | ImGuiInputTextFlags_CallbackEdit |
+						 ImGuiInputTextFlags_CallbackCompletion | ImGuiInputTextFlags_CallbackHistory))
+				throw std::invalid_argument("Text widget owns its editing callback");
+		}
+		void PropertyLabel(const char* label)
+		{
+			auto& context = *ImGui::GetCurrentContext();
+			const auto next = context.NextItemData;
+			ImGui::TextWrapped("%.*s", static_cast<int>(ImGui::FindRenderedTextEnd(label) - label), label);
+			// Label submission must not consume metadata intended for the input,
+			// notably InputNumber's NoMarkEdited flag and a caller's width.
+			context.NextItemData = next;
+		}
+	}
 	int TextWidgets::Callback(ImGuiInputTextCallbackData* data)
 	{
 		auto& self = *static_cast<TextWidgets*>(data->UserData);
@@ -34,17 +58,29 @@ namespace Aster
 		return 0;
 	}
 
+	bool TextWidgets::ShouldStack(const char* label, int count) const
+	{
+		if (!m_ResponsiveLabels || ImGui::FindRenderedTextEnd(label) == label)
+			return false;
+		const float width = ImGui::CalcItemWidth();
+		const float minimum = ImGui::CalcTextSize("-0.000").x + ImGui::GetStyle().FramePadding.x * 2;
+		return width < minimum * static_cast<float>(count) +
+						   ImGui::GetStyle().ItemInnerSpacing.x * static_cast<float>(count - 1) ||
+			   width + ImGui::CalcTextSize(label, ImGui::FindRenderedTextEnd(label)).x +
+					   ImGui::GetStyle().ItemInnerSpacing.x >
+				   ImGui::GetContentRegionAvail().x;
+	}
+
 	bool TextWidgets::InputText(const char* label, char* buffer, size_t capacity, ImGuiInputTextFlags flags)
 	{
-		if (!ImGui::GetCurrentContext() || !label || !buffer || capacity == 0 ||
+		if (!HasFrame() || !label || !buffer || capacity == 0 ||
 			capacity > static_cast<size_t>(std::numeric_limits<int>::max()) || !std::memchr(buffer, 0, capacity))
 			throw std::invalid_argument("Text widget requires a context and a nonempty buffer");
-		if (flags & (ImGuiInputTextFlags_CallbackAlways | ImGuiInputTextFlags_CallbackResize |
-					 ImGuiInputTextFlags_CallbackCharFilter | ImGuiInputTextFlags_CallbackEdit |
-					 ImGuiInputTextFlags_CallbackCompletion | ImGuiInputTextFlags_CallbackHistory))
-			throw std::invalid_argument("Text widget owns its editing callback");
+		ValidateFlags(flags);
 		auto& context = *ImGui::GetCurrentContext();
 		auto* window = ImGui::GetCurrentWindow();
+		if (window->SkipItems)
+			return false;
 		const auto id = window->GetID(label);
 		ImGui::PushID(label);
 		const auto popupID = ImGui::GetID("Text editing");
@@ -78,8 +114,19 @@ namespace Aster
 			if (m_Action != Action::Paste)
 				m_Action = Action::None;
 		}
-		const bool changed =
-			ImGui::InputText(label, buffer, capacity, flags | ImGuiInputTextFlags_CallbackAlways, Callback, this);
+		const bool stacked = ShouldStack(label);
+		if (stacked)
+		{
+			PropertyLabel(label);
+			ImGui::SetNextItemWidth(std::max(1.0f, ImGui::GetContentRegionAvail().x));
+			// Hashing an empty label with the existing ID as seed gives that exact
+			// ID. Text state, undo and context-menu ownership survive reflow.
+			ImGui::PushOverrideID(id);
+		}
+		const bool changed = ImGui::InputText(stacked ? "" : label, buffer, capacity,
+											  flags | ImGuiInputTextFlags_CallbackAlways, Callback, this);
+		if (stacked)
+			ImGui::PopID();
 		const auto item = context.LastItemData;
 		state = ImGui::GetInputTextState(id);
 		ImGui::PushID(label);
@@ -202,8 +249,9 @@ namespace Aster
 	bool TextWidgets::InputNumber(const char* label, ImGuiDataType type, void* value, const char* format,
 								  ImGuiInputTextFlags flags)
 	{
-		if (!ImGui::GetCurrentContext() || !value || !format)
+		if (!HasFrame() || !label || !value || !format)
 			throw std::invalid_argument("Numeric text widget requires a context, value and format");
+		ValidateFlags(flags);
 		auto& context = *ImGui::GetCurrentContext();
 		if (ImGui::GetCurrentWindow()->SkipItems)
 			return false;
@@ -227,26 +275,38 @@ namespace Aster
 	bool TextWidgets::InputFloats(const char* label, float* values, int count, const char* format,
 								  ImGuiInputTextFlags flags)
 	{
-		if (!ImGui::GetCurrentContext() || !values)
+		if (!HasFrame() || !label || !values || !format)
 			throw std::invalid_argument("Numeric text widget requires a context and values");
+		ValidateFlags(flags);
 		if (ImGui::GetCurrentWindow()->SkipItems)
 			return false;
 		bool changed = false;
+		const bool stacked = ShouldStack(label, count);
+		const float available = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+		const float gap = ImGui::GetStyle().ItemInnerSpacing.x;
+		const float minimum = ImGui::CalcTextSize("-0.000").x + ImGui::GetStyle().FramePadding.x * 2;
+		const int columns =
+			stacked ? std::clamp(static_cast<int>((available + gap) / (minimum + gap)), 1, count) : count;
 		ImGui::BeginGroup();
+		if (stacked)
+			PropertyLabel(label);
 		ImGui::PushID(label);
-		ImGui::PushMultiItemsWidths(count, ImGui::CalcItemWidth());
+		if (!stacked)
+			ImGui::PushMultiItemsWidths(count, ImGui::CalcItemWidth());
 		for (int index = 0; index < count; ++index)
 		{
 			ImGui::PushID(index);
-			if (index > 0)
+			if (index % columns > 0)
 				ImGui::SameLine(0, ImGui::GetStyle().ItemInnerSpacing.x);
+			if (stacked)
+				ImGui::PushItemWidth((available - gap * static_cast<float>(columns - 1)) / static_cast<float>(columns));
 			changed |= InputFloat("", values + index, format, flags);
 			ImGui::PopID();
 			ImGui::PopItemWidth();
 		}
 		ImGui::PopID();
 		const char* end = ImGui::FindRenderedTextEnd(label);
-		if (end != label)
+		if (!stacked && end != label)
 		{
 			ImGui::SameLine(0, ImGui::GetStyle().ItemInnerSpacing.x);
 			ImGui::TextUnformatted(label, end);

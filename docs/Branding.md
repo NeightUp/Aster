@@ -32,10 +32,12 @@ On Windows, the editor uses the GUI subsystem for ordinary launches. To show
 diagnostics interactively, launch `AsterEditor.exe --console`. It attaches to the
 parent console when possible or creates its own. Existing consoles are never
 hidden or closed. Captured stdout/stderr pipes and redirected files retain their
-destinations; a fully redirected launch does not create an empty console, even
+destinations, including explicit NUL suppression; a fully redirected launch does
+not create an empty console, even
 with `--console`. With partial redirection, missing streams use the console while
-the existing pipe/file is preserved. Owned console attachments detach after
-diagnostic flushing at shutdown.
+the existing pipe/file is preserved. The guard flushes diagnostics; the process
+retains its console association through CRT teardown and Windows detaches it at
+process exit. Detaching earlier would invalidate handles still used during exit.
 
 All argument parsing, exit codes, Unicode Windows arguments, opt-in agent output
 and shutdown diagnostics still use the existing CLI channels. Startup/fatal errors

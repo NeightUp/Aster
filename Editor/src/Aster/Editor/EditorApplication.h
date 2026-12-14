@@ -7,7 +7,8 @@ struct GLFWwindow;
 namespace Aster
 {
 	// Optional process-wide console attachment for the editor entry point only.
-	// Construct before its try/catch, so diagnostics precede detachment on error.
+	// Construct before its try/catch, so error diagnostics precede final flushing.
+	// The process-owned console association outlives CRT standard-stream teardown.
 	// Redirected stdout/stderr are retained. Never hides or closes a parent console.
 	class EditorConsole
 	{
