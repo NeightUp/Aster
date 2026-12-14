@@ -16,3 +16,4 @@
 *.wav binary
 third_party/licenses/LLVM.txt -text -whitespace
 third_party/licenses/MinGW-w64-runtime.txt -text -whitespace
+third_party/licenses/NFDe.txt -text -whitespace

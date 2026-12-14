@@ -27,8 +27,15 @@ filtered UTF-8, and oversized replacements are disabled rather than truncated.
 Numeric conversion uses ImGui's existing data-type adapter; document commits and
 validation stay with their existing callers. This adapter deliberately checks
 the exact ImGui version because it uses internal text-state/undo interfaces.
-Remaining project-management, workspace, inspector, viewport and branding work
-is still pending.
+Native project-file and parent-directory pickers now use pinned NFDe 1.2.1
+behind an editor-only synchronous adapter. Manual paths remain available.
+Startup offers New/Open/Recents, and all GUI open sources share an owned pending
+path and unsaved-change confirmation. RecentProjects keeps twelve bounded native
+paths in versioned UTF-8 preferences, with atomic publication/external-edit
+detection and no scene-history coupling. Preference errors preserve the file;
+smoke/no-layout sessions bypass persistence. Linux GTK 3 is an editor build
+dependency; runtime and headless targets do not acquire it. Remaining workspace,
+inspector, viewport and branding work is still pending.
 
 ## Delivered foundation
 

@@ -13,8 +13,10 @@
 #include "Aster/Editor/GameplayFocus.h"
 #include "Aster/Editor/GuiRenderer.h"
 #include "Aster/Editor/HierarchyPanel.h"
+#include "Aster/Editor/NativeProjectDialogs.h"
 #include "Aster/Editor/PlaySession.h"
 #include "Aster/Editor/ProjectDocument.h"
+#include "Aster/Editor/RecentProjects.h"
 #include "Aster/Editor/SceneDocument.h"
 #include "Aster/Editor/SceneViewport.h"
 #include "Aster/Editor/TextWidgets.h"
@@ -198,6 +200,25 @@ int main(int argc, char** argv)
 		Aster::TransformGizmo gizmo;
 		Aster::ExportPreview exportPreview;
 		Aster::TextWidgets textWidgets;
+		Aster::RecentProjects recentProjects(Aster::GetExecutablePath().parent_path() / "AsterEditor.recent.json");
+		bool persistRecents = false;
+		std::string recentError;
+		if (rememberLayout && !smoke)
+		{
+			try
+			{
+				recentProjects.Load();
+				persistRecents = true;
+			}
+			catch (const std::exception& error)
+			{
+				recentError = error.what();
+			}
+		}
+		std::filesystem::path rememberedProject, pendingProject;
+		std::optional<std::filesystem::path> requestedProject;
+		bool requestCreateProject = false;
+		bool showStartup = !project.IsOpen() && !smoke;
 		std::unique_ptr<Aster::ExportJob> exportJob;
 		std::string exportConfigurationError;
 		try
@@ -368,6 +389,49 @@ int main(int argc, char** argv)
 			apply(nlohmann::json::array({{{"op", "add"}, {"path", "/entities/-"}, {"value", entity}}}));
 		};
 		bool running = true;
+		auto setProjectPath = [&](const std::filesystem::path& path)
+		{
+			const auto text = Aster::PathToUTF8(path);
+			if (text.size() >= projectInput.size())
+				throw std::invalid_argument("Project path exceeds the editor path field capacity");
+			projectInput.fill(0);
+			std::memcpy(projectInput.data(), text.data(), text.size());
+		};
+		auto chooseProject = [&]
+		{
+			try
+			{
+				if (const auto path =
+						Aster::PickProjectFile(window.GetNativeHandle(),
+											   project.IsOpen() ? project.GetRoot() : std::filesystem::current_path()))
+				{
+					setProjectPath(*path);
+					requestedProject = *path;
+				}
+			}
+			catch (const std::exception& error)
+			{
+				status = error.what();
+			}
+		};
+		auto openProject = [&]
+		{
+			try
+			{
+				const auto canonical = std::filesystem::canonical(pendingProject);
+				if (Aster::PathToUTF8(canonical).size() >= projectInput.size())
+					throw std::invalid_argument("Project path exceeds the editor path field capacity");
+				project.Open(canonical);
+				selection.clear();
+				setProjectPath(project.GetProjectFile());
+				showStartup = false;
+				status = "Project opened";
+			}
+			catch (const std::exception& error)
+			{
+				status = error.what();
+			}
+		};
 		Aster::GameplayFocus gameplayFocus;
 		glm::dvec2 gameplayImageMinimum{0}, gameplayImageMaximum{0};
 		auto previousTime = std::chrono::steady_clock::now();
@@ -379,6 +443,21 @@ int main(int argc, char** argv)
 			previousTime = now;
 			if (agentServer)
 				agentServer->PumpOne([&](std::string_view request) { return agentController.Execute(request); });
+			if (project.IsOpen() && project.GetProjectFile() != rememberedProject)
+			{
+				rememberedProject = project.GetProjectFile();
+				showStartup = false;
+				try
+				{
+					recentProjects.Remember(rememberedProject);
+					if (persistRecents)
+						recentProjects.Save();
+				}
+				catch (const std::exception& error)
+				{
+					recentError = error.what();
+				}
+			}
 			const auto& nativeInput = window.GetInput();
 			const auto cursor = nativeInput.GetCursorPosition();
 			bool clickedOutside = false;
@@ -493,37 +572,35 @@ int main(int argc, char** argv)
 			ImGui::SameLine();
 			if (ImGui::Button("Open"))
 			{
-				if (project.IsModified())
+				try
+				{
+					requestedProject = Aster::PathFromUTF8(projectInput.data());
+				}
+				catch (const std::exception& error)
+				{
+					status = error.what();
+				}
+			}
+			ImGui::SameLine();
+			if (ImGui::Button("Browse..."))
+				chooseProject();
+			if (requestedProject)
+			{
+				pendingProject = std::move(*requestedProject);
+				requestedProject.reset();
+				if (document.IsTransactionActive() || play.GetState() != Aster::PlayState::Stopped || exporting)
+					status = "Stop playback and finish active edits or exports before opening a project";
+				else if (project.IsModified())
 					ImGui::OpenPopup("Discard unsaved changes?");
 				else
-				{
-					try
-					{
-						project.Open(Aster::PathFromUTF8(projectInput.data()));
-						selection.clear();
-						status = "Project opened";
-					}
-					catch (const std::exception& error)
-					{
-						status = error.what();
-					}
-				}
+					openProject();
 			}
 			if (ImGui::BeginPopupModal("Discard unsaved changes?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
 			{
 				ImGui::TextUnformatted("Opening another project will discard unsaved scene changes.");
 				if (ImGui::Button("Discard and open"))
 				{
-					try
-					{
-						project.Open(Aster::PathFromUTF8(projectInput.data()));
-						selection.clear();
-						status = "Project opened";
-					}
-					catch (const std::exception& error)
-					{
-						status = error.what();
-					}
+					openProject();
 					ImGui::CloseCurrentPopup();
 				}
 				ImGui::SameLine();
@@ -533,16 +610,63 @@ int main(int argc, char** argv)
 			}
 			ImGui::SameLine();
 			if (ImGui::Button("New project"))
+				requestCreateProject = true;
+			ImGui::SameLine();
+			if (ImGui::Button("Recent projects"))
+				ImGui::OpenPopup("Recent projects");
+			if (ImGui::BeginPopup("Recent projects"))
 			{
+				if (recentProjects.GetProjects().empty())
+					ImGui::TextDisabled("No recent projects");
+				int recentIndex = 0;
+				for (const auto& path : recentProjects.GetProjects())
+				{
+					ImGui::PushID(recentIndex++);
+					if (ImGui::MenuItem(Aster::PathToUTF8(path).c_str()))
+						requestedProject = path;
+					ImGui::PopID();
+				}
+				ImGui::EndPopup();
+			}
+			if (requestCreateProject)
+			{
+				requestCreateProject = false;
 				discardForNewProject = false;
 				newProjectError.clear();
-				ImGui::OpenPopup("Create project");
+				if (!document.IsTransactionActive() && play.GetState() == Aster::PlayState::Stopped && !exporting)
+					ImGui::OpenPopup("Create project");
 			}
 			if (ImGui::BeginPopupModal("Create project", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
 			{
 				ImGui::TextUnformatted("Creates a new directory. Its parent must already exist.");
 				ImGui::SetNextItemWidth(400);
 				textWidgets.InputText("Directory", newProjectDirectory.data(), newProjectDirectory.size());
+				ImGui::SameLine();
+				if (ImGui::Button("Choose parent..."))
+				{
+					try
+					{
+						if (const auto parent = Aster::PickProjectDirectory(
+								window.GetNativeHandle(),
+								project.IsOpen() ? project.GetRoot().parent_path() : std::filesystem::current_path()))
+						{
+							auto child = Aster::PathFromUTF8(newProjectName.data());
+							if (child.empty() || child.has_parent_path() || child.has_root_path() || child == "." ||
+								child == "..")
+								child = "New Project";
+							const auto path = Aster::PathToUTF8(*parent / child);
+							if (path.size() >= newProjectDirectory.size())
+								throw std::invalid_argument(
+									"New project directory exceeds the editor path field capacity");
+							newProjectDirectory.fill(0);
+							std::memcpy(newProjectDirectory.data(), path.data(), path.size());
+						}
+					}
+					catch (const std::exception& error)
+					{
+						newProjectError = error.what();
+					}
+				}
 				textWidgets.InputText("Name", newProjectName.data(), newProjectName.size());
 				if (project.IsModified())
 					ImGui::Checkbox("Discard unsaved scene changes", &discardForNewProject);
@@ -560,6 +684,7 @@ int main(int argc, char** argv)
 						if (path.size() < projectInput.size())
 							std::memcpy(projectInput.data(), path.data(), path.size());
 						status = "Project created";
+						showStartup = false;
 						ImGui::CloseCurrentPopup();
 					}
 					catch (const std::exception& error)
@@ -1179,7 +1304,45 @@ int main(int argc, char** argv)
 			ImGui::TextUnformatted(status.c_str());
 			if (!session.GetLayoutError().empty())
 				ImGui::TextWrapped("Layout preferences: %s", session.GetLayoutError().c_str());
+			if (!recentError.empty())
+				ImGui::TextWrapped("Recent projects: %s", recentError.c_str());
 			ImGui::End();
+			if (showStartup)
+			{
+				ImGui::SetNextWindowPos({viewport->WorkPos.x + viewport->WorkSize.x * 0.5f,
+										 viewport->WorkPos.y + viewport->WorkSize.y * 0.5f},
+										ImGuiCond_Appearing, {0.5f, 0.5f});
+				ImGui::SetNextWindowSize({650, 390}, ImGuiCond_FirstUseEver);
+				if (ImGui::Begin("Welcome to Aster", &showStartup, ImGuiWindowFlags_NoDocking))
+				{
+					ImGui::TextUnformatted("ASTER");
+					ImGui::TextUnformatted("Create a project or open an existing one to begin.");
+					ImGui::BeginDisabled(document.IsTransactionActive() ||
+										 play.GetState() != Aster::PlayState::Stopped || exporting);
+					if (ImGui::Button("New Project"))
+						requestCreateProject = true;
+					ImGui::SameLine();
+					if (ImGui::Button("Open Project..."))
+						chooseProject();
+					ImGui::SeparatorText("Recent projects");
+					if (recentProjects.GetProjects().empty())
+						ImGui::TextDisabled("Your opened projects will appear here.");
+					int recentIndex = 0;
+					for (const auto& path : recentProjects.GetProjects())
+					{
+						ImGui::PushID(recentIndex++);
+						const auto text = Aster::PathToUTF8(path);
+						if (ImGui::Selectable(text.c_str()))
+							requestedProject = path;
+						if (ImGui::IsItemHovered())
+							ImGui::SetTooltip("%s", text.c_str());
+						ImGui::PopID();
+					}
+					ImGui::EndDisabled();
+					ImGui::TextWrapped("%s", status.c_str());
+				}
+				ImGui::End();
+			}
 			gizmo.EndFrame(document);
 			auto verification = smoke && frame == 0 ? renderer.PrepareReadback(true) : Aster::GuiReadbackTest{};
 			ImGui::Render();

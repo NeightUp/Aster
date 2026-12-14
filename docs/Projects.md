@@ -20,12 +20,32 @@ directory), display name and initial scene:
 }
 ```
 
-Open it with `AsterEditor --project path/to/Game.asterproject`, or enter its path in
-the editor's Project file field and choose Open. The checked-in
+Open it with `AsterEditor --project path/to/Game.asterproject`, enter its path in
+the editor's Project file field and choose Open, or use **Browse...** for a native
+project-file picker. A project-free launch shows **New Project**, **Open Project**
+and recent projects. The checked-in
 `Examples/Validation.asterproject` is a working example. Choose New project in
 the Scene panel to create a project. Enter a new directory whose parent already
-exists and a display name. Existing directories/files are never overwritten.
+exists and a display name. **Choose parent...** opens a native directory picker
+and fills a new child directory; the full directory remains manually editable.
+Existing directories/files are never overwritten.
 If the current scene is modified, save it or explicitly select the discard option.
+
+Picker and recent selections use the same validated project-open operation and
+unsaved-change confirmation as manual paths. Canceling a picker does not alter
+the project or path draft. Errors leave the current project available. Native
+dialogs run synchronously on the editor thread; live-agent requests may time out
+while a dialog is open, and transport workers still never access scene data.
+
+The twelve most recently opened/created projects are stored in adjacent
+`AsterEditor.recent.json`, separately from scene history and layout. Paths use
+bounded UTF-8/native conversion; missing entries remain visible and are validated
+when opened. Saving is atomic with external-edit detection. Invalid/conflicting
+preference files produce a diagnostic and are preserved. `--no-layout` and
+`--smoke` also bypass recent-project persistence for isolated testing. Native
+dialogs use pinned, zlib-licensed Native File Dialog Extended only in the editor:
+Windows IFileDialog, macOS AppKit and Linux GTK 3. Linux graphics/editor builds
+require `libgtk-3-dev`; standalone game/runtime and headless builds do not.
 
 Window positions and docking are remembered per development editor build in
 adjacent `EditorResources/EditorLayout.json`. The bounded, versioned preference

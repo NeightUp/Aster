@@ -1,5 +1,39 @@
 # Validation record
 
+## Phase 2 native project management — 2026-12-13
+
+The editor now offers native project-file and creation-parent pickers, manual
+paths, a New/Open/Recents startup window and a twelve-entry recent list. An owned
+pending path unifies GUI open requests and preserves the unsaved-change prompt;
+queued transitions are rejected during playback, exports and active gestures.
+The native adapter uses immutable NFDe 1.2.1 (zlib notice retained), RAII dialog
+initialization/path ownership and UTF-8/native paths. Linux GTK initialization
+does not change the engine numeric locale. Runtime/headless targets do not link
+the dialog adapter or GTK; Linux graphics CI now installs libgtk-3-dev.
+
+RecentProjects has headless behavior tests for ordering/bounds, lexical and
+Windows Unicode case duplicates, Unicode round trips, missing entries, removal,
+malformed/duplicate-key/version/type/relative-path/oversized data, publication
+conflicts and staging cleanup. Invalid loads preserve memory and cannot save;
+external preference edits are preserved. Smoke/no-layout sessions bypass disk
+persistence. Debug and Release configure/build/CTest passed 109/109 tests each,
+including 25 GPU and four GUI entries. Final UI refinements passed five focused
+project/editor checks in both presets. Formatting, full diff review, actionlint
+and git diff --check passed. The upstream license retains its original bytes.
+
+Native Windows Debug checks opened the startup screen and real file dialog,
+loaded private BlockFall content, reopened it from Recents, added an entity and
+verified that Cancel on the recent-open unsaved prompt preserved all 26 entities.
+Undo returned to 25 without writing project files. Directory-picker cancellation
+preserved the draft. A subsequent real Release directory selection filled the
+owned parent/My Game path and Create opened the expected one-camera starter
+project; its manifest was inspected. Both sessions exited cleanly with their
+original private example files unchanged. Owned-modal accessibility typing was
+unreliable in automation, so the final directory check selected the known initial
+directory using visible controls. Native Linux/macOS picker interaction and
+Wayland parent-window behavior remain unverified; hosted compile/smoke results
+will be recorded separately. Mac publisher checks remain deferred.
+
 ## Phase 2 text editing menus — 2026-12-13
 
 TextWidgets supplies right-click Undo, Cut, Copy, Paste, Delete and Select All

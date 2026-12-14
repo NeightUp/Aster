@@ -49,7 +49,8 @@ compiler: use a fresh directory when switching toolchains.
 
 Dependencies are fetched at their pinned Git commits on first configure. Graphics
 builds require the platform development libraries used by GLFW; on Ubuntu install
-the X11/Wayland development packages listed in `.github/workflows/ci.yml`. A
+the X11/Wayland development packages and `libgtk-3-dev` listed in
+`.github/workflows/ci.yml` (GTK is used only by editor project dialogs). A
 Vulkan-capable driver is needed to run graphics. macOS builds fetch and bundle
 the pinned MoltenVK provider automatically; see [game export](docs/Export.md).
 For a CPU-only build use `-DASTER_BUILD_GRAPHICS=OFF`, or `Build.ps1 -Headless`.

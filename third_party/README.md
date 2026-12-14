@@ -24,6 +24,7 @@ These additional notices do not make editor libraries dependencies of a game.
 | Lua | 5.5.1 / `7579fc9d7ed90240487251dfb69168f8e64e9294` | MIT | `licenses/Lua.txt` |
 | Jolt Physics (CPU only) | 5.7.0 / `cf16769bb0ede9c45d57d06068ff0689e9702f5c` | MIT | `licenses/Jolt.txt` |
 | Dear ImGui (editor only) | docking / `c1e71618a602b32b56e00cd2924775acd0f4f512` | MIT | `licenses/ImGui.txt` |
+| Native File Dialog Extended (editor only) | 1.2.1 / `86d5f2005fe1c00747348a12070fec493ea2407e` | zlib | `licenses/NFDe.txt` |
 | ImGuizmo (editor only) | `5b473bc30438dc128520b90b688745bca85c4a91` | MIT | `licenses/ImGuizmo.txt` |
 | cpp-httplib (editor agent only) | 0.70.0 / `1f59c57662156cc07bd7638b68534d90b430dff1` | MIT | `licenses/cpp-httplib.txt` |
 | GLFW | 3.4 / `7b6aead9fb88b3623e3b3725ebb42670cbe4c579` | zlib | `licenses/GLFW.txt` |
