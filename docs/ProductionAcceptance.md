@@ -21,7 +21,10 @@ visibility, icons and readable 200% fields with deferred Enter/Undo. Detailed
 per-increment tests and final CI status are in [Validation.md](Validation.md).
 
 Local Debug/Release suites passed 116/116 each, including 26 GPU and five GUI
-tests per preset. Final cross-platform confirmation remains pending for the latest polish.
+tests per preset. All fourteen CI jobs for source `239841b` passed in
+[run 49388232224, attempt 2](https://github.com/NeightUp/Aster/actions/runs/49388232224),
+including the retried macOS Release graphics job. Phase 2's implementation and
+validation gates are reasonably satisfied within this tested envelope.
 The artwork is a swappable draft awaiting approval. The optional grid is a
 foreground guide and guide toggles are session-local. Platform icon integration
 outside Windows is additional work. The new partial-console exit correction is

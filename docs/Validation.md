@@ -1,5 +1,26 @@
 # Validation record
 
+## Phase 2 acceptance gate — 2026-12-14
+
+All 14 jobs for source commit `239841b` completed successfully in
+[CI run 49388232224, attempt 2](https://github.com/NeightUp/Aster/actions/runs/49388232224):
+Windows, Linux and macOS Debug/Release headless and graphics configurations,
+plus address/undefined and thread sanitizers. Attempt 1 had thirteen successful
+jobs and a cancelled macOS Release graphics job with no runner or executed
+steps. Retrying that job succeeded; the overall run is now completed/success.
+No source changes followed this tested commit in this acceptance update.
+
+The requested Phase 2 implementation and validation gates are reasonably
+satisfied within the tested envelope. Local Debug/Release suites passed 116/116
+each, including 26 GPU/five GUI tests per preset, with the rebuilt Debug test
+rechecked after the test-only shadow correction below. Native usability checks
+and the user's physical gameplay-input confirmation are recorded per increment.
+The replaceable logo remains a draft, guide toggles are session-local, and the
+grid is a foreground overlay. Native non-Windows icon integration, physical
+platform/device coverage and the historical unreproduced Windows editor exit
+issue remain limitations. macOS publisher validation remains user-deferred;
+this CI result does not establish signing, notarization or Gatekeeper acceptance.
+
 ## Phase 2 sanitizer compilation correction — 2026-12-14
 
 The cedf429 CI sanitizer job rejected a test-local `rejected` variable that
@@ -8,8 +29,9 @@ to `invalidArgument` preserves the rejection checks and changes no product code.
 The full Debug suite passed 116/116 before this rename; its rebuilt TextWidgets
 test also passed afterward. The full Release suite passed 116/116 after the
 rename (26 GPU/five GUI tests, 106.46 seconds). Formatting, full diff review and
-git diff --check passed. Replacement CI remains pending. Usage documentation now
-reflects the viewport View menu and the attached-component inspector.
+git diff --check passed. Replacement CI passed all fourteen jobs as recorded
+above. Usage documentation now reflects the viewport View menu and the
+attached-component inspector.
 
 ## Phase 2 scaled forms and console lifetime — 2026-12-14
 

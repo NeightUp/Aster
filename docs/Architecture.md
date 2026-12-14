@@ -82,8 +82,12 @@ points remain separate. Console association is process-owned and retained throug
 CRT teardown; early local detachment invalidated standard handles during a
 reproduced startup-error exit. Pipes, files and NUL suppression are preserved.
 Other platforms use the wordmark and retain their native
-window icons. Phase 2's requested feature increments are implemented; final
-cross-platform confirmation and usability review are tracked in Validation.md.
+window icons. Phase 2's requested feature increments are implemented and its
+acceptance gates are reasonably satisfied within the tested envelope. All 14
+jobs for source `239841b` passed in
+[CI run 49388232224](https://github.com/NeightUp/Aster/actions/runs/49388232224),
+including the retried macOS Release graphics job. Native usability checks and
+remaining limitations are recorded in Validation.md and ProductionAcceptance.md.
 
 ## Delivered foundation
 
