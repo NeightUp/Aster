@@ -182,16 +182,36 @@ namespace Aster
 		if (!ImGui::GetCurrentContext() || ImGui::GetFrameCount() != 0 || m_Context)
 			throw std::logic_error("Load layout once before the first GUI frame");
 		auto original = Read(m_File);
+		EditorAppearance appearance;
 		if (original)
 		{
 			const auto document = Detail::ParseJsonDocument(*original, s_MaxBytes);
-			if (!document.is_object() || document.size() != 4 ||
-				document.value("format", "") != "aster.editor.layout" || !document.contains("version") ||
-				!document["version"].is_number_integer() || document["version"] != 1 ||
+			if (!document.is_object() || document.value("format", "") != "aster.editor.layout" ||
+				!document.contains("version") || !document["version"].is_number_integer() ||
+				!((document["version"] == 1 && document.size() == 4) ||
+				  (document["version"] == 2 && document.size() == 5 && document.contains("appearance"))) ||
 				!document.contains("imguiVersion") || !document["imguiVersion"].is_number_integer() ||
 				document["imguiVersion"] != IMGUI_VERSION_NUM || !document.contains("ini") ||
 				!document["ini"].is_string())
 				throw std::invalid_argument("Unsupported editor layout format or ImGui version");
+			if (document["version"] == 2)
+			{
+				const auto& values = document["appearance"];
+				if (!values.is_object() || values.size() != 7 || !values.contains("scale") ||
+					!values["scale"].is_number())
+					throw std::invalid_argument("Invalid editor appearance preferences");
+				for (const char* field : {"hierarchy", "inspector", "viewport", "assets", "diagnostics", "project"})
+					if (!values.contains(field) || !values[field].is_boolean())
+						throw std::invalid_argument("Invalid editor panel visibility");
+				appearance.Scale = values["scale"].get<float>();
+				appearance.Hierarchy = values["hierarchy"].get<bool>();
+				appearance.Inspector = values["inspector"].get<bool>();
+				appearance.Viewport = values["viewport"].get<bool>();
+				appearance.Assets = values["assets"].get<bool>();
+				appearance.Diagnostics = values["diagnostics"].get<bool>();
+				appearance.Project = values["project"].get<bool>();
+				ValidateEditorAppearance(appearance);
+			}
 			const auto& ini = document["ini"].get_ref<const std::string&>();
 			if (ini.size() > s_MaxBytes / 2 || ini.find('\0') != std::string::npos)
 				throw std::invalid_argument("Invalid editor layout data");
@@ -200,7 +220,19 @@ namespace Aster
 				ImGui::LoadIniSettingsFromMemory(ini.data(), ini.size());
 		}
 		m_Original = std::move(original);
+		m_Appearance = appearance;
 		m_Context = ImGui::GetCurrentContext();
+	}
+	void EditorLayout::SetAppearance(const EditorAppearance& appearance)
+	{
+		ValidateEditorAppearance(appearance);
+		if (!m_Context || m_Context != ImGui::GetCurrentContext())
+			throw std::logic_error("Editor appearance requires its loaded, live GUI context");
+		if (m_Appearance != appearance)
+		{
+			m_Appearance = appearance;
+			ImGui::GetIO().WantSaveIniSettings = true;
+		}
 	}
 	void EditorLayout::Save()
 	{
@@ -212,9 +244,17 @@ namespace Aster
 			throw std::invalid_argument("Editor layout data exceeds its limit");
 		ValidateDocking(std::string_view(data, size));
 		auto text = nlohmann::json{{"format", "aster.editor.layout"},
-								   {"version", 1},
+								   {"version", 2},
 								   {"imguiVersion", IMGUI_VERSION_NUM},
-								   {"ini", std::string(data, size)}}
+								   {"ini", std::string(data, size)},
+								   {"appearance",
+									{{"scale", m_Appearance.Scale},
+									 {"hierarchy", m_Appearance.Hierarchy},
+									 {"inspector", m_Appearance.Inspector},
+									 {"viewport", m_Appearance.Viewport},
+									 {"assets", m_Appearance.Assets},
+									 {"diagnostics", m_Appearance.Diagnostics},
+									 {"project", m_Appearance.Project}}}}
 						.dump();
 		if (text.size() > s_MaxBytes)
 			throw std::invalid_argument("Serialized layout exceeds 256 KiB");

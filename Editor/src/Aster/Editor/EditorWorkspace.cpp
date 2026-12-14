@@ -1,14 +1,24 @@
 #include "Aster/Editor/EditorWorkspace.h"
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <imgui_internal.h>
+#include <stdexcept>
 
 namespace Aster
 {
-	ImGuiID DrawEditorWorkspace(bool reset)
+	ImGuiID DrawEditorWorkspace(bool reset, float topInset, float bottomInset)
 	{
+		if (!ImGui::GetCurrentContext() || !ImGui::GetCurrentContext()->WithinFrameScope)
+			throw std::logic_error("Editor workspace requires a live ImGui context");
+		if (!std::isfinite(topInset) || !std::isfinite(bottomInset) || topInset < 0 || bottomInset < 0)
+			throw std::invalid_argument("Editor workspace insets must be finite and nonnegative");
 		const auto* viewport = ImGui::GetMainViewport();
-		const ImVec2 position{viewport->WorkPos.x, viewport->WorkPos.y + viewport->WorkSize.y * 0.25f};
-		const ImVec2 size{viewport->WorkSize.x, viewport->WorkSize.y * 0.55f};
+		topInset = std::min(topInset, std::max(0.0f, viewport->WorkSize.y - 1));
+		bottomInset = std::min(bottomInset, std::max(0.0f, viewport->WorkSize.y - topInset - 1));
+		const ImVec2 position{viewport->WorkPos.x, viewport->WorkPos.y + topInset};
+		const ImVec2 size{std::max(1.0f, viewport->WorkSize.x),
+						  std::max(1.0f, viewport->WorkSize.y - topInset - bottomInset)};
 		ImGui::SetNextWindowPos(position);
 		ImGui::SetNextWindowSize(size);
 		ImGui::SetNextWindowViewport(viewport->ID);
@@ -33,11 +43,15 @@ namespace Aster
 			ImGui::DockBuilderSetNodePos(id, position);
 			ImGui::DockBuilderSetNodeSize(id, size);
 			auto center = id;
-			const auto left = ImGui::DockBuilderSplitNode(center, ImGuiDir_Left, 0.25f, nullptr, &center);
-			const auto right = ImGui::DockBuilderSplitNode(center, ImGuiDir_Right, 0.4f, nullptr, &center);
+			const auto bottom = ImGui::DockBuilderSplitNode(center, ImGuiDir_Down, 0.25f, nullptr, &center);
+			const auto left = ImGui::DockBuilderSplitNode(center, ImGuiDir_Left, 0.22f, nullptr, &center);
+			const auto right = ImGui::DockBuilderSplitNode(center, ImGuiDir_Right, 0.36f, nullptr, &center);
 			ImGui::DockBuilderDockWindow("Hierarchy", left);
 			ImGui::DockBuilderDockWindow("Inspector", right);
 			ImGui::DockBuilderDockWindow("Viewport", center);
+			ImGui::DockBuilderDockWindow("Assets", bottom);
+			ImGui::DockBuilderDockWindow("Diagnostics", bottom);
+			ImGui::DockBuilderDockWindow("Project", bottom);
 			ImGui::DockBuilderFinish(id);
 		}
 		ImGui::DockSpace(id);

@@ -7,7 +7,8 @@
 
 namespace Aster
 {
-	void ExportPreview::Draw(const ProjectDocument& project, ExportJob* job, bool busy, std::string_view unavailable)
+	void ExportPreview::Draw(const ProjectDocument& project, ExportJob* job, bool busy, std::string_view unavailable,
+							 bool requestOpen)
 	{
 		const auto jobStatus = job ? job->GetStatus() : ExportJobStatus{};
 		const bool running = jobStatus.State == ExportJobState::Running;
@@ -36,7 +37,7 @@ namespace Aster
 			m_Error.clear();
 		}
 		ImGui::BeginDisabled(!project.IsOpen());
-		if (ImGui::Button("Export game"))
+		if (ImGui::Button("Export game") || (requestOpen && project.IsOpen()))
 			ImGui::OpenPopup("Game export");
 		ImGui::EndDisabled();
 		const auto area = ImGui::GetMainViewport()->WorkSize;

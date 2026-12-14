@@ -1,4 +1,5 @@
 #pragma once
+#include "Aster/Editor/EditorAppearance.h"
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -16,6 +17,11 @@ namespace Aster
 		explicit EditorLayout(const std::filesystem::path& file);
 		void Load();
 		void Save();
+		const EditorAppearance& GetAppearance() const
+		{
+			return m_Appearance;
+		}
+		void SetAppearance(const EditorAppearance& appearance);
 		EditorLayout(const EditorLayout&) = delete;
 		EditorLayout& operator=(const EditorLayout&) = delete;
 
@@ -23,5 +29,6 @@ namespace Aster
 		std::filesystem::path m_File;
 		std::optional<std::string> m_Original;
 		ImGuiContext* m_Context = nullptr; // Borrowed until the owning GUI session ends.
+		EditorAppearance m_Appearance;
 	};
 }

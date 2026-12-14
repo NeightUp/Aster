@@ -1,5 +1,43 @@
 # Validation record
 
+## Phase 2 compact workspace — 2026-12-13
+
+EditorChrome provides File/Edit/View/Project/Help menus, owned action requests,
+a compact playback toolbar and status bar. Scene operations remain in the owner
+and shared document model. Hierarchy, Inspector and Viewport share the main dock;
+Assets/Diagnostics and optional Project tools occupy the lower dock. View handles
+closed-panel restoration/reset and 75–200% scale. Theme dimensions are rebuilt
+outside frames. Version-2 layout data stores visibility/scale and migrates v1
+docking data. Invalid appearance data preserves the source file. Runtime/core
+and live transport ownership are unchanged.
+
+Full Windows Debug/Release configure/build/CTest passed 110/110 each, with 25 GPU
+and four GUI tests. Final refinements passed five focused layout/chrome/native
+editor checks in both presets. Editor.Chrome exercises actual ImGui menu clicks,
+disabled actions, Ctrl/Cmd mapping, play/pause/resume/stop shortcuts, text/gameplay
+shortcut suppression, repeated scale changes, 800x600/1280x800 dock bounds and
+Release-visible context/frame/scale validation. Layout tests cover v1 migration,
+v2 visibility/scale round trips and malformed appearance data. A queued-modal
+regression waits for newly exposed hosts to settle; native Ctrl+N and File > Export
+then opened on their first request from a hidden Project pane.
+
+Native Debug/Release checks reviewed the graphite workspace and corrected an
+initial Assets footer that left too little list height. File rows and controls
+are now visible at default height. Inspector closed/reopened through View. An
+isolated Release editor saved 125% scale and a closed Inspector, then reloaded
+both after restart. Reset restored Inspector without changing scale; its saved
+JSON was checked. Toolbar Play and real D moved BlockFall x=4 to x=5 with capture
+retained. F6 did not pause captured gameplay; after Escape, F6 paused, F5 resumed
+and Shift+F5 restored the 25-entity authoring scene. All private sessions exited
+cleanly with original project files unchanged. Automated splitter dragging did
+not establish physical resize behavior; restored/resized/reset dock geometry is
+covered headlessly, and earlier physical docking checks remain separate.
+
+Formatting, full diff review and git diff --check passed. Native cross-platform
+CI for this workspace increment is pending. The preceding Objective-C correction
+has an observed macOS Debug graphics pass; the remaining matrix is still pending.
+Inspector presentation, viewport tools/overlays and branding remain Phase 2 work.
+
 ## macOS dialog build correction — 2026-12-13
 
 The c33953c matrix completed with 12 successful jobs and two macOS graphics

@@ -7,7 +7,10 @@ Audible play explicitly selects the default output device. The authoring documen
 undo/redo history and saved scene remain unchanged. Stop discards the clone.
 There is no apply-play-changes operation.
 
-The Scene panel provides Play, Pause, Resume, Step and Stop. Pause clears pending
+The compact playback toolbar provides Play/Resume, Pause, Step and Stop. The
+Play control becomes Resume while paused. F5 starts/resumes, F6 pauses/resumes,
+and Shift+F5 stops when text editing and gameplay capture are inactive. Escape
+first releases gameplay capture. Pause clears pending
 clock debt; Step advances exactly one 1/60-second tick while paused. Resume does
 not catch up time spent paused. Running catch-up retains the clock's eight-tick
 limit and dropped-time reporting. Scripts run before physics, then audio sources

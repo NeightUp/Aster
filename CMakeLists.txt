@@ -151,6 +151,7 @@ if(ASTER_BUILD_GRAPHICS OR BUILD_TESTING)
     # Preferences and dock geometry need ImGui core, but no platform/GPU backend.
     add_library(AsterEditorPreferences STATIC Editor/src/Aster/Editor/EditorLayout.cpp Editor/src/Aster/Editor/EditorWorkspace.cpp)
     target_sources(AsterEditorPreferences PRIVATE Editor/src/Aster/Editor/RecentProjects.cpp)
+    target_sources(AsterEditorPreferences PRIVATE Editor/src/Aster/Editor/EditorAppearance.cpp Editor/src/Aster/Editor/EditorChrome.cpp)
     target_include_directories(AsterEditorPreferences PUBLIC Editor/src)
     target_link_libraries(AsterEditorPreferences PUBLIC Aster::Aster AsterImGui PRIVATE AsterBuildOptions nlohmann_json::nlohmann_json)
     set_target_properties(AsterEditorPreferences PROPERTIES CXX_EXTENSIONS OFF)

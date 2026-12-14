@@ -5,6 +5,7 @@
 #include "Aster/Editor/AgentController.h"
 #include "Aster/Editor/AgentServer.h"
 #include "Aster/Editor/AssetBrowser.h"
+#include "Aster/Editor/EditorChrome.h"
 #include "Aster/Editor/EditorLayout.h"
 #include "Aster/Editor/EditorSceneSnapshot.h"
 #include "Aster/Editor/EditorWorkspace.h"
@@ -67,7 +68,6 @@ namespace
 			{
 				ImGui::GetIO().IniFilename = nullptr;
 				ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_NavEnableKeyboard;
-				ImGui::StyleColorsDark();
 				const auto path =
 					Aster::GetExecutablePath().parent_path() / "EditorResources/NotoSansCJKsc-Regular.otf";
 				if (!std::filesystem::is_regular_file(path))
@@ -85,7 +85,7 @@ namespace
 				ImFontConfig configuration;
 				configuration.FontDataOwnedByAtlas = false;
 				if (!ImGui::GetIO().Fonts->AddFontFromMemoryTTF(m_FontData.data(), static_cast<int>(m_FontData.size()),
-																13.0f, &configuration))
+																14.0f, &configuration))
 					throw std::runtime_error("Cannot load the bundled editor font");
 				if (rememberLayout)
 				{
@@ -94,6 +94,7 @@ namespace
 						auto layout = std::make_unique<Aster::EditorLayout>(Aster::GetExecutablePath().parent_path() /
 																			"EditorResources/EditorLayout.json");
 						layout->Load();
+						m_Appearance = layout->GetAppearance();
 						m_Layout = std::move(layout);
 					}
 					catch (const std::exception& error)
@@ -101,6 +102,7 @@ namespace
 						m_LayoutError = error.what();
 					}
 				}
+				Aster::ApplyEditorAppearance(m_Appearance);
 				if (!ImGui_ImplGlfw_InitForVulkan(window, true))
 					throw std::runtime_error("Editor platform initialization failed");
 			}
@@ -145,12 +147,24 @@ namespace
 		{
 			return m_LayoutError;
 		}
+		const Aster::EditorAppearance& GetAppearance() const
+		{
+			return m_Appearance;
+		}
+		void SetAppearance(const Aster::EditorAppearance& appearance)
+		{
+			Aster::ValidateEditorAppearance(appearance);
+			m_Appearance = appearance;
+			if (m_Layout)
+				m_Layout->SetAppearance(appearance);
+		}
 
 	private:
 		// ImGui's dynamic glyph baking borrows these bytes until context shutdown.
 		std::vector<unsigned char> m_FontData;
 		std::unique_ptr<Aster::EditorLayout> m_Layout;
 		std::string m_LayoutError;
+		Aster::EditorAppearance m_Appearance;
 	};
 }
 
@@ -200,6 +214,9 @@ int main(int argc, char** argv)
 		Aster::TransformGizmo gizmo;
 		Aster::ExportPreview exportPreview;
 		Aster::TextWidgets textWidgets;
+		Aster::EditorChrome chrome;
+		auto appearance = session.GetAppearance();
+		float appliedScale = appearance.Scale;
 		Aster::RecentProjects recentProjects(Aster::GetExecutablePath().parent_path() / "AsterEditor.recent.json");
 		bool persistRecents = false;
 		std::string recentError;
@@ -218,6 +235,7 @@ int main(int argc, char** argv)
 		std::filesystem::path rememberedProject, pendingProject;
 		std::optional<std::filesystem::path> requestedProject;
 		bool requestCreateProject = false;
+		bool requestExportGame = false;
 		bool showStartup = !project.IsOpen() && !smoke;
 		std::unique_ptr<Aster::ExportJob> exportJob;
 		std::string exportConfigurationError;
@@ -434,6 +452,34 @@ int main(int argc, char** argv)
 		};
 		Aster::GameplayFocus gameplayFocus;
 		glm::dvec2 gameplayImageMinimum{0}, gameplayImageMaximum{0};
+		auto makeChromeState = [&](bool exporting)
+		{
+			Aster::EditorChromeState result;
+			const auto playState = play.GetState();
+			result.ProjectName = project.IsOpen() ? project.GetName() : "Untitled";
+			result.DeviceName = graphics.GetDeviceName();
+			result.Status = status;
+			result.Playback = playState == Aster::PlayState::Running   ? "Playing"
+							  : playState == Aster::PlayState::Paused  ? "Paused"
+							  : playState == Aster::PlayState::Faulted ? "Faulted"
+																	   : "Stopped";
+			result.Recents = recentProjects.GetProjects();
+			result.Entities =
+				play.GetScene() ? play.GetScene()->GetEntityCount() : document.GetScene().GetEntityCount();
+			result.PlayTicks = play.GetTickCount();
+			result.Modified = project.IsModified();
+			const bool ready = !document.IsTransactionActive() && !exporting;
+			result.CanEdit = ready && playState == Aster::PlayState::Stopped;
+			result.CanSave = result.CanEdit && project.IsOpen();
+			result.CanUndo = result.CanEdit && document.CanUndo();
+			result.CanRedo = result.CanEdit && document.CanRedo();
+			result.CanPlay = result.CanEdit;
+			result.CanPause = ready && playState == Aster::PlayState::Running;
+			result.CanResume = result.CanStep = ready && playState == Aster::PlayState::Paused;
+			result.CanStop = ready && playState != Aster::PlayState::Stopped;
+			result.GameplayCaptured = gameplayFocus.IsCaptured();
+			return result;
+		};
 		auto previousTime = std::chrono::steady_clock::now();
 		while (running)
 		{
@@ -491,6 +537,11 @@ int main(int argc, char** argv)
 				break;
 			if (closeRequested)
 				window.SetShouldClose(false);
+			if (appliedScale != appearance.Scale)
+			{
+				Aster::ApplyEditorAppearance(appearance);
+				appliedScale = appearance.Scale;
+			}
 			ImGui_ImplGlfw_NewFrame();
 			gameplayFocus.ApplyNavigation();
 			ImGui::NewFrame();
@@ -510,199 +561,30 @@ int main(int argc, char** argv)
 					ImGui::CloseCurrentPopup();
 				ImGui::EndPopup();
 			}
-			Aster::DrawEditorWorkspace(resetWorkspace);
-			resetWorkspace = false;
-			const auto* viewport = ImGui::GetMainViewport();
-			auto place = [&](float x, float y, float width, float height, bool fixed = false)
+			Aster::EditorRequests requests;
+			auto chromeState = makeChromeState(exporting);
+			const bool projectWasVisible = appearance.Project;
+			chrome.DrawMenus(chromeState, appearance, requests);
+			if (requests.ResetWorkspace && !document.IsTransactionActive())
 			{
-				ImGui::SetNextWindowPos(
-					{viewport->WorkPos.x + x * viewport->WorkSize.x, viewport->WorkPos.y + y * viewport->WorkSize.y},
-					fixed ? ImGuiCond_Always : ImGuiCond_FirstUseEver);
-				ImGui::SetNextWindowSize({width * viewport->WorkSize.x, height * viewport->WorkSize.y},
-										 fixed ? ImGuiCond_Always : ImGuiCond_FirstUseEver);
-			};
-			constexpr auto barFlags = ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings |
-									  ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
-			place(0, 0, 1, 0.25f, true);
-			ImGui::Begin("Scene", nullptr, barFlags);
-			for (const char* action : {"start", "pause", "resume", "step", "stop"})
-			{
-				const auto state = play.GetState();
-				const std::string_view command(action);
-				const bool enabled = !document.IsTransactionActive() && !exporting &&
-									 (command == "start"						 ? state == Aster::PlayState::Stopped
-									  : command == "pause"						 ? state == Aster::PlayState::Running
-									  : command == "resume" || command == "step" ? state == Aster::PlayState::Paused
-																				 : state != Aster::PlayState::Stopped);
-				ImGui::BeginDisabled(!enabled);
-				const char* label = command == "start"	  ? "Play"
-									: command == "pause"  ? "Pause"
-									: command == "resume" ? "Resume"
-									: command == "step"	  ? "Step"
-														  : "Stop";
-				if (ImGui::Button(label))
-				{
-					try
-					{
-						playAction(action);
-						status = std::string(label) + " completed";
-					}
-					catch (const std::exception& error)
-					{
-						status = error.what();
-					}
-				}
-				ImGui::EndDisabled();
-				ImGui::SameLine();
+				resetWorkspace = true;
+				appearance.Hierarchy = appearance.Inspector = appearance.Viewport = appearance.Assets =
+					appearance.Diagnostics = true;
+				appearance.Project = false;
 			}
-			ImGui::BeginDisabled(document.IsTransactionActive() || play.GetState() != Aster::PlayState::Stopped ||
-								 exporting);
-			ImGui::Checkbox("Audible play", &audiblePlay);
-			ImGui::EndDisabled();
-			ImGui::Text("Play ticks: %llu | %s", static_cast<unsigned long long>(play.GetTickCount()),
-						play.GetAudioOutput() == Aster::AudioOutput::Device ? "Device audio preview"
-																			: "Silent preview");
-			ImGui::BeginDisabled(document.IsTransactionActive() || play.GetState() != Aster::PlayState::Stopped ||
-								 exporting);
-			ImGui::TextUnformatted("Aster scene document");
-			ImGui::Text("Project: %s%s", project.IsOpen() ? project.GetName().c_str() : "Untitled",
-						project.IsModified() ? " *" : "");
-			ImGui::SetNextItemWidth(400);
-			textWidgets.InputText("Project file", projectInput.data(), projectInput.size());
-			ImGui::SameLine();
-			if (ImGui::Button("Open"))
-			{
-				try
-				{
-					requestedProject = Aster::PathFromUTF8(projectInput.data());
-				}
-				catch (const std::exception& error)
-				{
-					status = error.what();
-				}
-			}
-			ImGui::SameLine();
-			if (ImGui::Button("Browse..."))
-				chooseProject();
-			if (requestedProject)
-			{
-				pendingProject = std::move(*requestedProject);
-				requestedProject.reset();
-				if (document.IsTransactionActive() || play.GetState() != Aster::PlayState::Stopped || exporting)
-					status = "Stop playback and finish active edits or exports before opening a project";
-				else if (project.IsModified())
-					ImGui::OpenPopup("Discard unsaved changes?");
-				else
-					openProject();
-			}
-			if (ImGui::BeginPopupModal("Discard unsaved changes?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
-			{
-				ImGui::TextUnformatted("Opening another project will discard unsaved scene changes.");
-				if (ImGui::Button("Discard and open"))
-				{
-					openProject();
-					ImGui::CloseCurrentPopup();
-				}
-				ImGui::SameLine();
-				if (ImGui::Button("Cancel"))
-					ImGui::CloseCurrentPopup();
-				ImGui::EndPopup();
-			}
-			ImGui::SameLine();
-			if (ImGui::Button("New project"))
+			if (requests.Welcome)
+				showStartup = true;
+			if (requests.Close)
+				window.SetShouldClose(true);
+			if (requests.NewProject)
 				requestCreateProject = true;
-			ImGui::SameLine();
-			if (ImGui::Button("Recent projects"))
-				ImGui::OpenPopup("Recent projects");
-			if (ImGui::BeginPopup("Recent projects"))
-			{
-				if (recentProjects.GetProjects().empty())
-					ImGui::TextDisabled("No recent projects");
-				int recentIndex = 0;
-				for (const auto& path : recentProjects.GetProjects())
-				{
-					ImGui::PushID(recentIndex++);
-					if (ImGui::MenuItem(Aster::PathToUTF8(path).c_str()))
-						requestedProject = path;
-					ImGui::PopID();
-				}
-				ImGui::EndPopup();
-			}
-			if (requestCreateProject)
-			{
-				requestCreateProject = false;
-				discardForNewProject = false;
-				newProjectError.clear();
-				if (!document.IsTransactionActive() && play.GetState() == Aster::PlayState::Stopped && !exporting)
-					ImGui::OpenPopup("Create project");
-			}
-			if (ImGui::BeginPopupModal("Create project", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
-			{
-				ImGui::TextUnformatted("Creates a new directory. Its parent must already exist.");
-				ImGui::SetNextItemWidth(400);
-				textWidgets.InputText("Directory", newProjectDirectory.data(), newProjectDirectory.size());
-				ImGui::SameLine();
-				if (ImGui::Button("Choose parent..."))
-				{
-					try
-					{
-						if (const auto parent = Aster::PickProjectDirectory(
-								window.GetNativeHandle(),
-								project.IsOpen() ? project.GetRoot().parent_path() : std::filesystem::current_path()))
-						{
-							auto child = Aster::PathFromUTF8(newProjectName.data());
-							if (child.empty() || child.has_parent_path() || child.has_root_path() || child == "." ||
-								child == "..")
-								child = "New Project";
-							const auto path = Aster::PathToUTF8(*parent / child);
-							if (path.size() >= newProjectDirectory.size())
-								throw std::invalid_argument(
-									"New project directory exceeds the editor path field capacity");
-							newProjectDirectory.fill(0);
-							std::memcpy(newProjectDirectory.data(), path.data(), path.size());
-						}
-					}
-					catch (const std::exception& error)
-					{
-						newProjectError = error.what();
-					}
-				}
-				textWidgets.InputText("Name", newProjectName.data(), newProjectName.size());
-				if (project.IsModified())
-					ImGui::Checkbox("Discard unsaved scene changes", &discardForNewProject);
-				ImGui::BeginDisabled(!newProjectDirectory[0] || !newProjectName[0] ||
-									 (project.IsModified() && !discardForNewProject));
-				if (ImGui::Button("Create"))
-				{
-					try
-					{
-						project.Create(Aster::PathFromUTF8(newProjectDirectory.data()), newProjectName.data(),
-									   discardForNewProject);
-						selection.clear();
-						const auto path = Aster::PathToUTF8(project.GetProjectFile());
-						projectInput.fill(0);
-						if (path.size() < projectInput.size())
-							std::memcpy(projectInput.data(), path.data(), path.size());
-						status = "Project created";
-						showStartup = false;
-						ImGui::CloseCurrentPopup();
-					}
-					catch (const std::exception& error)
-					{
-						newProjectError = error.what();
-					}
-				}
-				ImGui::EndDisabled();
-				ImGui::SameLine();
-				if (ImGui::Button("Cancel"))
-					ImGui::CloseCurrentPopup();
-				if (!newProjectError.empty())
-					ImGui::TextWrapped("%s", newProjectError.c_str());
-				ImGui::EndPopup();
-			}
-			ImGui::SameLine();
-			ImGui::BeginDisabled(!project.IsOpen());
-			if (ImGui::Button("Save scene"))
+			if (requests.Export)
+				requestExportGame = true;
+			if (requests.Recent)
+				requestedProject = std::move(requests.Recent);
+			if (requests.OpenProject)
+				chooseProject();
+			if (requests.Save && chromeState.CanSave)
 			{
 				try
 				{
@@ -714,37 +596,221 @@ int main(int argc, char** argv)
 					status = error.what();
 				}
 			}
-			ImGui::EndDisabled();
-			ImGui::SameLine();
-			ImGui::EndDisabled();
-			exportPreview.Draw(project, exportJob.get(),
-							   document.IsTransactionActive() || play.GetState() != Aster::PlayState::Stopped,
-							   exportConfigurationError);
-			ImGui::BeginDisabled(document.IsTransactionActive() || play.GetState() != Aster::PlayState::Stopped ||
-								 exporting);
-			ImGui::BeginDisabled(!document.CanUndo());
-			if (ImGui::Button("Undo"))
+			if (requests.Undo && chromeState.CanUndo)
 				document.Undo();
-			ImGui::EndDisabled();
-			ImGui::SameLine();
-			ImGui::BeginDisabled(!document.CanRedo());
-			if (ImGui::Button("Redo"))
+			if (requests.Redo && chromeState.CanRedo)
 				document.Redo();
-			ImGui::EndDisabled();
-			ImGui::Text("Entities: %zu",
-						play.GetScene() ? play.GetScene()->GetEntityCount() : document.GetScene().GetEntityCount());
-			if (ImGui::Button("Add entity"))
+			if (requests.AddEntity && chromeState.CanEdit)
 				addEntity();
-			ImGui::EndDisabled();
+			const auto* viewport = ImGui::GetMainViewport();
+			const float toolbarHeight = Aster::EditorChrome::GetToolbarHeight();
+			const float statusHeight = Aster::EditorChrome::GetStatusHeight();
+			Aster::DrawEditorWorkspace(resetWorkspace, toolbarHeight, statusHeight);
+			resetWorkspace = false;
+			constexpr auto barFlags = ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings |
+									  ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
+									  ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar;
+			ImGui::SetNextWindowPos(viewport->WorkPos);
+			ImGui::SetNextWindowSize({viewport->WorkSize.x, toolbarHeight});
+			ImGui::Begin("##AsterToolbar", nullptr, barFlags | ImGuiWindowFlags_HorizontalScrollbar);
+			chrome.DrawToolbar(chromeState, requests);
 			ImGui::SameLine();
-			ImGui::BeginDisabled(document.IsTransactionActive());
-			if (ImGui::Button("Reset workspace"))
-				resetWorkspace = true;
+			ImGui::BeginDisabled(!chromeState.CanEdit);
+			ImGui::Checkbox("Audible play", &audiblePlay);
 			ImGui::EndDisabled();
-			ImGui::SameLine();
-			if (auto prefab =
-					assetBrowser.Draw(project, !document.IsTransactionActive() &&
-												   play.GetState() == Aster::PlayState::Stopped && !exporting))
+			ImGui::End();
+			if (!requests.Playback.empty())
+			{
+				try
+				{
+					playAction(requests.Playback);
+				}
+				catch (const std::exception& error)
+				{
+					status = error.what();
+				}
+			}
+			if (requestedProject || requestCreateProject || requestExportGame)
+				appearance.Project = true;
+			if (appearance.Project)
+			{
+				if (!projectWasVisible || requestedProject || requestCreateProject || requestExportGame ||
+					requests.ProjectTools)
+				{
+					ImGui::SetNextWindowCollapsed(false);
+					ImGui::SetNextWindowFocus();
+				}
+				ImGui::SetNextWindowSize({900, 240}, ImGuiCond_FirstUseEver);
+				if (ImGui::Begin("Project", &appearance.Project, ImGuiWindowFlags_HorizontalScrollbar))
+				{
+					const bool modalHostReady = Aster::EditorChrome::IsModalHostReady();
+					ImGui::BeginDisabled(document.IsTransactionActive() ||
+										 play.GetState() != Aster::PlayState::Stopped || exporting);
+					ImGui::TextUnformatted("Aster scene document");
+					ImGui::Text("Project: %s%s", project.IsOpen() ? project.GetName().c_str() : "Untitled",
+								project.IsModified() ? " *" : "");
+					ImGui::SetNextItemWidth(400);
+					textWidgets.InputText("Project file", projectInput.data(), projectInput.size());
+					ImGui::SameLine();
+					if (ImGui::Button("Open"))
+					{
+						try
+						{
+							requestedProject = Aster::PathFromUTF8(projectInput.data());
+						}
+						catch (const std::exception& error)
+						{
+							status = error.what();
+						}
+					}
+					ImGui::SameLine();
+					if (ImGui::Button("Browse..."))
+						chooseProject();
+					if (requestedProject && modalHostReady)
+					{
+						pendingProject = std::move(*requestedProject);
+						requestedProject.reset();
+						if (document.IsTransactionActive() || play.GetState() != Aster::PlayState::Stopped || exporting)
+							status = "Stop playback and finish active edits or exports before opening a project";
+						else if (project.IsModified())
+							ImGui::OpenPopup("Discard unsaved changes?");
+						else
+							openProject();
+					}
+					if (ImGui::BeginPopupModal("Discard unsaved changes?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+					{
+						ImGui::TextUnformatted("Opening another project will discard unsaved scene changes.");
+						if (ImGui::Button("Discard and open"))
+						{
+							openProject();
+							ImGui::CloseCurrentPopup();
+						}
+						ImGui::SameLine();
+						if (ImGui::Button("Cancel"))
+							ImGui::CloseCurrentPopup();
+						ImGui::EndPopup();
+					}
+					ImGui::SameLine();
+					if (ImGui::Button("New project"))
+						requestCreateProject = true;
+					ImGui::SameLine();
+					if (ImGui::Button("Recent projects"))
+						ImGui::OpenPopup("Recent projects");
+					if (ImGui::BeginPopup("Recent projects"))
+					{
+						if (recentProjects.GetProjects().empty())
+							ImGui::TextDisabled("No recent projects");
+						int recentIndex = 0;
+						for (const auto& path : recentProjects.GetProjects())
+						{
+							ImGui::PushID(recentIndex++);
+							if (ImGui::MenuItem(Aster::PathToUTF8(path).c_str()))
+								requestedProject = path;
+							ImGui::PopID();
+						}
+						ImGui::EndPopup();
+					}
+					if (requestCreateProject && modalHostReady)
+					{
+						requestCreateProject = false;
+						discardForNewProject = false;
+						newProjectError.clear();
+						if (!document.IsTransactionActive() && play.GetState() == Aster::PlayState::Stopped &&
+							!exporting)
+							ImGui::OpenPopup("Create project");
+					}
+					if (ImGui::BeginPopupModal("Create project", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+					{
+						ImGui::TextUnformatted("Creates a new directory. Its parent must already exist.");
+						ImGui::SetNextItemWidth(400);
+						textWidgets.InputText("Directory", newProjectDirectory.data(), newProjectDirectory.size());
+						ImGui::SameLine();
+						if (ImGui::Button("Choose parent..."))
+						{
+							try
+							{
+								if (const auto parent = Aster::PickProjectDirectory(
+										window.GetNativeHandle(), project.IsOpen() ? project.GetRoot().parent_path()
+																				   : std::filesystem::current_path()))
+								{
+									auto child = Aster::PathFromUTF8(newProjectName.data());
+									if (child.empty() || child.has_parent_path() || child.has_root_path() ||
+										child == "." || child == "..")
+										child = "New Project";
+									const auto path = Aster::PathToUTF8(*parent / child);
+									if (path.size() >= newProjectDirectory.size())
+										throw std::invalid_argument(
+											"New project directory exceeds the editor path field capacity");
+									newProjectDirectory.fill(0);
+									std::memcpy(newProjectDirectory.data(), path.data(), path.size());
+								}
+							}
+							catch (const std::exception& error)
+							{
+								newProjectError = error.what();
+							}
+						}
+						textWidgets.InputText("Name", newProjectName.data(), newProjectName.size());
+						if (project.IsModified())
+							ImGui::Checkbox("Discard unsaved scene changes", &discardForNewProject);
+						ImGui::BeginDisabled(!newProjectDirectory[0] || !newProjectName[0] ||
+											 (project.IsModified() && !discardForNewProject));
+						if (ImGui::Button("Create"))
+						{
+							try
+							{
+								project.Create(Aster::PathFromUTF8(newProjectDirectory.data()), newProjectName.data(),
+											   discardForNewProject);
+								selection.clear();
+								const auto path = Aster::PathToUTF8(project.GetProjectFile());
+								projectInput.fill(0);
+								if (path.size() < projectInput.size())
+									std::memcpy(projectInput.data(), path.data(), path.size());
+								status = "Project created";
+								showStartup = false;
+								ImGui::CloseCurrentPopup();
+							}
+							catch (const std::exception& error)
+							{
+								newProjectError = error.what();
+							}
+						}
+						ImGui::EndDisabled();
+						ImGui::SameLine();
+						if (ImGui::Button("Cancel"))
+							ImGui::CloseCurrentPopup();
+						if (!newProjectError.empty())
+							ImGui::TextWrapped("%s", newProjectError.c_str());
+						ImGui::EndPopup();
+					}
+					ImGui::SameLine();
+					ImGui::BeginDisabled(!project.IsOpen());
+					if (ImGui::Button("Save scene"))
+					{
+						try
+						{
+							project.SaveScene();
+							status = "Scene saved";
+						}
+						catch (const std::exception& error)
+						{
+							status = error.what();
+						}
+					}
+					ImGui::EndDisabled();
+					ImGui::SameLine();
+					ImGui::EndDisabled();
+					exportPreview.Draw(project, exportJob.get(),
+									   document.IsTransactionActive() || play.GetState() != Aster::PlayState::Stopped,
+									   exportConfigurationError, requestExportGame && modalHostReady);
+					if (modalHostReady)
+						requestExportGame = false;
+				}
+				ImGui::End();
+			}
+			if (auto prefab = assetBrowser.Draw(project, appearance.Assets,
+												!document.IsTransactionActive() &&
+													play.GetState() == Aster::PlayState::Stopped && !exporting))
 			{
 				try
 				{
@@ -758,555 +824,596 @@ int main(int argc, char** argv)
 					status = error.what();
 				}
 			}
-			ImGui::End();
 			const auto& display = visibleSnapshot.Refresh(document, play);
 			const auto& snapshot = display.Document;
-			place(0, 0.25f, 0.25f, 0.55f);
-			ImGui::Begin("Hierarchy");
-			ImGui::BeginDisabled(document.IsTransactionActive());
-			Aster::DrawHierarchy(display, selection);
-			ImGui::EndDisabled();
-			ImGui::End();
-			place(0.7f, 0.25f, 0.3f, 0.55f);
-			ImGui::Begin("Inspector");
-			ImGui::BeginDisabled(document.IsTransactionActive() || play.GetState() != Aster::PlayState::Stopped ||
-								 exporting);
-			for (size_t index = 0; index < snapshot["entities"].size(); ++index)
+			if (appearance.Hierarchy)
 			{
-				const auto& entity = snapshot["entities"][index];
-				if (entity["id"] != selection)
-					continue;
-				ImGui::TextWrapped("%s", selection.c_str());
-				const auto prefix = "/entities/" + std::to_string(index);
-				const auto& components = entity["components"];
-				if (components.contains("Tag"))
+				ImGui::SetNextWindowSize({260, 420}, ImGuiCond_FirstUseEver);
+				if (ImGui::Begin("Hierarchy", &appearance.Hierarchy))
 				{
-					std::array<char, 1024> name{};
-					const auto value = components["Tag"]["name"].get<std::string>();
-					if (value.size() < name.size())
+					ImGui::BeginDisabled(document.IsTransactionActive());
+					Aster::DrawHierarchy(display, selection);
+					ImGui::EndDisabled();
+				}
+				ImGui::End();
+			}
+			if (appearance.Inspector)
+			{
+				ImGui::SetNextWindowSize({340, 500}, ImGuiCond_FirstUseEver);
+				ImGui::Begin("Inspector", &appearance.Inspector);
+				ImGui::BeginDisabled(document.IsTransactionActive() || play.GetState() != Aster::PlayState::Stopped ||
+									 exporting);
+				for (size_t index = 0; index < snapshot["entities"].size(); ++index)
+				{
+					const auto& entity = snapshot["entities"][index];
+					if (entity["id"] != selection)
+						continue;
+					ImGui::TextWrapped("%s", selection.c_str());
+					const auto prefix = "/entities/" + std::to_string(index);
+					const auto& components = entity["components"];
+					if (components.contains("Tag"))
 					{
-						std::memcpy(name.data(), value.data(), value.size());
-						if (textWidgets.InputText("Name", name.data(), name.size(),
-												  ImGuiInputTextFlags_EnterReturnsTrue))
-							apply(nlohmann::json::array({{{"op", "replace"},
-														  {"path", prefix + "/components/Tag/name"},
-														  {"value", name.data()}}}));
-					}
-					else
-						ImGui::TextUnformatted("Name exceeds inline editor capacity");
-					if (ImGui::Button("Remove tag"))
-						apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/Tag"}}}));
-				}
-				else if (ImGui::Button("Add tag"))
-					apply(nlohmann::json::array(
-						{{{"op", "add"}, {"path", prefix + "/components/Tag"}, {"value", {{"name", "Entity"}}}}}));
-				if (components.contains("Transform"))
-				{
-					for (const char* field : {"position", "scale"})
-					{
-						auto value = components["Transform"][field].get<std::array<float, 3>>();
-						if (textWidgets.InputFloat3(field, value.data(), "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-							apply(nlohmann::json::array({{{"op", "replace"},
-														  {"path", prefix + "/components/Transform/" + field},
-														  {"value", value}}}));
-					}
-					auto rotation = components["Transform"]["rotation"].get<std::array<float, 4>>();
-					if (textWidgets.InputFloat4("Rotation (wxyz)", rotation.data(), "%.3f",
-												ImGuiInputTextFlags_EnterReturnsTrue))
-						apply(nlohmann::json::array({{{"op", "replace"},
-													  {"path", prefix + "/components/Transform/rotation"},
-													  {"value", rotation}}}));
-					if (ImGui::Button("Remove transform"))
-						apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/Transform"}}}));
-				}
-				else if (ImGui::Button("Add transform"))
-				{
-					const nlohmann::json identity = {
-						{"position", {0, 0, 0}}, {"rotation", {1, 0, 0, 0}}, {"scale", {1, 1, 1}}};
-					apply(nlohmann::json::array(
-						{{{"op", "add"}, {"path", prefix + "/components/Transform"}, {"value", identity}}}));
-				}
-				const auto cameraSource = components.contains("Camera") ? components["Camera"].dump() : "";
-				if (cameraDraftEntity != selection || cameraDraftSource != cameraSource)
-				{
-					cameraDraft = {};
-					if (components.contains("Camera"))
-					{
-						cameraDraft.VerticalFovRadians = components["Camera"]["verticalFov"].get<float>();
-						cameraDraft.NearClip = components["Camera"]["near"].get<float>();
-						cameraDraft.FarClip = components["Camera"]["far"].get<float>();
-					}
-					cameraDraftEntity = selection;
-					cameraDraftSource = cameraSource;
-				}
-				ImGui::SeparatorText("Camera");
-				textWidgets.InputFloat("Vertical FOV (radians)", &cameraDraft.VerticalFovRadians);
-				textWidgets.InputFloat("Near clip", &cameraDraft.NearClip);
-				textWidgets.InputFloat("Far clip", &cameraDraft.FarClip);
-				if (ImGui::Button("Set camera"))
-					apply(nlohmann::json::array({{{"op", "add"},
-												  {"path", prefix + "/components/Camera"},
-												  {"value",
-												   {{"verticalFov", cameraDraft.VerticalFovRadians},
-													{"near", cameraDraft.NearClip},
-													{"far", cameraDraft.FarClip}}}}}));
-				if (components.contains("Camera") && ImGui::Button("Remove camera"))
-					apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/Camera"}}}));
-				const auto source = components.contains("MeshRenderer") ? components["MeshRenderer"].dump() : "";
-				if (meshDraftEntity != selection || meshDraftSource != source)
-				{
-					meshDraft.fill(0);
-					meshIndexDraft = 0;
-					if (components.contains("MeshRenderer"))
-					{
-						const auto asset = components["MeshRenderer"]["asset"].get<std::string>();
-						std::memcpy(meshDraft.data(), asset.data(), asset.size());
-						meshIndexDraft = components["MeshRenderer"]["mesh"].get<uint32_t>();
-					}
-					meshDraftEntity = selection;
-					meshDraftSource = source;
-				}
-				ImGui::SeparatorText("Mesh renderer");
-				textWidgets.InputText("Asset path", meshDraft.data(), meshDraft.size());
-				textWidgets.InputUnsigned("Mesh index", &meshIndexDraft);
-				if (ImGui::Button("Set mesh"))
-					apply(
-						nlohmann::json::array({{{"op", "add"},
-												{"path", prefix + "/components/MeshRenderer"},
-												{"value", {{"asset", meshDraft.data()}, {"mesh", meshIndexDraft}}}}}));
-				if (components.contains("MeshRenderer") && ImGui::Button("Remove mesh"))
-					apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/MeshRenderer"}}}));
-				const auto environmentSource =
-					components.contains("Environment") ? components["Environment"].dump() : "";
-				if (environmentDraftEntity != selection || environmentDraftSource != environmentSource)
-				{
-					environmentDraft.fill(0);
-					environmentIntensity = 1;
-					environmentRotation = 0;
-					if (components.contains("Environment"))
-					{
-						const auto& environment = components["Environment"];
-						auto asset = environment["asset"].get<std::string>();
-						std::memcpy(environmentDraft.data(), asset.data(), asset.size());
-						environmentIntensity = environment["intensity"].get<float>();
-						environmentRotation = environment["rotation"].get<float>();
-					}
-					environmentDraftEntity = selection;
-					environmentDraftSource = environmentSource;
-				}
-				ImGui::SeparatorText("Environment lighting");
-				textWidgets.InputText("HDR asset", environmentDraft.data(), environmentDraft.size());
-				textWidgets.InputFloat("Intensity", &environmentIntensity);
-				textWidgets.InputFloat("Rotation (radians)", &environmentRotation);
-				if (ImGui::Button("Set environment"))
-					apply(nlohmann::json::array({{{"op", "add"},
-												  {"path", prefix + "/components/Environment"},
-												  {"value",
-												   {{"asset", environmentDraft.data()},
-													{"intensity", environmentIntensity},
-													{"rotation", environmentRotation}}}}}));
-				if (components.contains("Environment") && ImGui::Button("Remove environment"))
-					apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/Environment"}}}));
-				const auto lightSource =
-					components.contains("DirectionalLight") ? components["DirectionalLight"].dump() : "";
-				if (lightDraftEntity != selection || lightDraftSource != lightSource)
-				{
-					lightColor = {1, 1, 1};
-					lightIntensity = 3;
-					if (components.contains("DirectionalLight"))
-					{
-						lightColor = components["DirectionalLight"]["color"].get<std::array<float, 3>>();
-						lightIntensity = components["DirectionalLight"]["intensity"].get<float>();
-					}
-					lightDraftEntity = selection;
-					lightDraftSource = lightSource;
-				}
-				ImGui::SeparatorText("Directional light");
-				textWidgets.InputFloat3("Light color (linear)", lightColor.data());
-				textWidgets.InputFloat("Light intensity", &lightIntensity);
-				ImGui::TextUnformatted("Entity rotation aims local -Z along light travel.");
-				if (ImGui::Button("Set directional light"))
-					apply(nlohmann::json::array({{{"op", "add"},
-												  {"path", prefix + "/components/DirectionalLight"},
-												  {"value", {{"color", lightColor}, {"intensity", lightIntensity}}}}}));
-				if (components.contains("DirectionalLight") && ImGui::Button("Remove directional light"))
-					apply(
-						nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/DirectionalLight"}}}));
-				const auto renderSource =
-					components.contains("RenderSettings") ? components["RenderSettings"].dump() : "";
-				if (renderDraftEntity != selection || renderDraftSource != renderSource)
-				{
-					renderDraft = {};
-					if (components.contains("RenderSettings"))
-					{
-						const auto& settings = components["RenderSettings"];
-						const auto& ambient = settings["ambientOcclusion"];
-						renderDraft.ExposureEV = settings["exposure"].get<float>();
-						renderDraft.ShadowsEnabled = settings["shadows"].get<bool>();
-						renderDraft.AmbientOcclusionEnabled = ambient["enabled"].get<bool>();
-						renderDraft.AmbientRadius = ambient["radius"].get<float>();
-						renderDraft.AmbientBias = ambient["bias"].get<float>();
-						renderDraft.AmbientStrength = ambient["strength"].get<float>();
-					}
-					renderDraftEntity = selection;
-					renderDraftSource = renderSource;
-				}
-				if (ImGui::CollapsingHeader("Scene rendering",
-											components.contains("RenderSettings") ? ImGuiTreeNodeFlags_DefaultOpen : 0))
-				{
-					textWidgets.InputFloat("Exposure (stops)", &renderDraft.ExposureEV);
-					ImGui::Checkbox("Shadows", &renderDraft.ShadowsEnabled);
-					ImGui::Checkbox("Ambient occlusion", &renderDraft.AmbientOcclusionEnabled);
-					textWidgets.InputFloat("AO radius", &renderDraft.AmbientRadius);
-					textWidgets.InputFloat("AO bias", &renderDraft.AmbientBias);
-					textWidgets.InputFloat("AO strength", &renderDraft.AmbientStrength);
-					if (ImGui::Button("Set render settings"))
-						apply(nlohmann::json::array({{{"op", "add"},
-													  {"path", prefix + "/components/RenderSettings"},
-													  {"value",
-													   {{"exposure", renderDraft.ExposureEV},
-														{"shadows", renderDraft.ShadowsEnabled},
-														{"ambientOcclusion",
-														 {{"enabled", renderDraft.AmbientOcclusionEnabled},
-														  {"radius", renderDraft.AmbientRadius},
-														  {"bias", renderDraft.AmbientBias},
-														  {"strength", renderDraft.AmbientStrength}}}}}}}));
-					if (components.contains("RenderSettings") && ImGui::Button("Remove render settings"))
-						apply(nlohmann::json::array(
-							{{{"op", "remove"}, {"path", prefix + "/components/RenderSettings"}}}));
-				}
-				const auto physicsSource = components.contains("RigidBody")
-											   ? components["RigidBody"].dump() + components["Collider"].dump()
-											   : "";
-				if (physicsDraftEntity != selection || physicsDraftSource != physicsSource)
-				{
-					physicsBodyDraft = {};
-					colliderDraft = {};
-					if (components.contains("RigidBody"))
-					{
-						const auto& body = components["RigidBody"];
-						auto motion = body["motion"].get<std::string>();
-						physicsBodyDraft.Motion = motion == "static"	  ? Aster::BodyMotion::Static
-												  : motion == "kinematic" ? Aster::BodyMotion::Kinematic
-																		  : Aster::BodyMotion::Dynamic;
-						physicsBodyDraft.Mass = body["mass"].get<float>();
-						physicsBodyDraft.Friction = body["friction"].get<float>();
-						physicsBodyDraft.Restitution = body["restitution"].get<float>();
-						physicsBodyDraft.GravityScale = body["gravityScale"].get<float>();
-						physicsBodyDraft.Sensor = body["sensor"].get<bool>();
-						physicsBodyDraft.Continuous = body["continuous"].get<bool>();
-						const auto velocity = body["linearVelocity"].get<std::array<float, 3>>();
-						physicsBodyDraft.InitialLinearVelocity = {velocity[0], velocity[1], velocity[2]};
-						const auto& collider = components["Collider"];
-						auto shape = collider["shape"].get<std::string>();
-						colliderDraft.Shape = shape == "box"	  ? Aster::ColliderShape::Box
-											  : shape == "sphere" ? Aster::ColliderShape::Sphere
-																  : Aster::ColliderShape::Capsule;
-						if (colliderDraft.Shape == Aster::ColliderShape::Box)
+						std::array<char, 1024> name{};
+						const auto value = components["Tag"]["name"].get<std::string>();
+						if (value.size() < name.size())
 						{
-							auto extents = collider["halfExtents"].get<std::array<float, 3>>();
-							colliderDraft.HalfExtents = {extents[0], extents[1], extents[2]};
+							std::memcpy(name.data(), value.data(), value.size());
+							if (textWidgets.InputText("Name", name.data(), name.size(),
+													  ImGuiInputTextFlags_EnterReturnsTrue))
+								apply(nlohmann::json::array({{{"op", "replace"},
+															  {"path", prefix + "/components/Tag/name"},
+															  {"value", name.data()}}}));
 						}
 						else
-							colliderDraft.Radius = collider["radius"].get<float>();
-						if (colliderDraft.Shape == Aster::ColliderShape::Capsule)
-							colliderDraft.HalfHeight = collider["halfHeight"].get<float>();
+							ImGui::TextUnformatted("Name exceeds inline editor capacity");
+						if (ImGui::Button("Remove tag"))
+							apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/Tag"}}}));
 					}
-					physicsDraftEntity = selection;
-					physicsDraftSource = physicsSource;
-				}
-				if (ImGui::CollapsingHeader("Physics",
-											components.contains("RigidBody") ? ImGuiTreeNodeFlags_DefaultOpen : 0))
-				{
-					int motion = static_cast<int>(physicsBodyDraft.Motion),
-						shape = static_cast<int>(colliderDraft.Shape);
-					if (ImGui::Combo("Motion", &motion, "Static\0Kinematic\0Dynamic\0"))
-						physicsBodyDraft.Motion = static_cast<Aster::BodyMotion>(motion);
-					if (ImGui::Combo("Collider", &shape, "Box\0Sphere\0Capsule\0"))
-						colliderDraft.Shape = static_cast<Aster::ColliderShape>(shape);
-					if (colliderDraft.Shape == Aster::ColliderShape::Box)
-						textWidgets.InputFloat3("Half extents", &colliderDraft.HalfExtents.x);
-					else
-						textWidgets.InputFloat("Radius", &colliderDraft.Radius);
-					if (colliderDraft.Shape == Aster::ColliderShape::Capsule)
-						textWidgets.InputFloat("Cylinder half height", &colliderDraft.HalfHeight);
-					textWidgets.InputFloat("Mass (kg)", &physicsBodyDraft.Mass);
-					textWidgets.InputFloat("Friction", &physicsBodyDraft.Friction);
-					textWidgets.InputFloat("Restitution", &physicsBodyDraft.Restitution);
-					textWidgets.InputFloat("Gravity scale", &physicsBodyDraft.GravityScale);
-					textWidgets.InputFloat3("Initial velocity", &physicsBodyDraft.InitialLinearVelocity.x);
-					ImGui::Checkbox("Sensor", &physicsBodyDraft.Sensor);
-					ImGui::Checkbox("Continuous collision", &physicsBodyDraft.Continuous);
-					if (ImGui::Button("Set physics"))
+					else if (ImGui::Button("Add tag"))
+						apply(nlohmann::json::array(
+							{{{"op", "add"}, {"path", prefix + "/components/Tag"}, {"value", {{"name", "Entity"}}}}}));
+					if (components.contains("Transform"))
 					{
-						const char* motions[]{"static", "kinematic", "dynamic"};
-						nlohmann::json collider;
-						if (colliderDraft.Shape == Aster::ColliderShape::Box)
-							collider = {{"shape", "box"},
-										{"halfExtents",
-										 {colliderDraft.HalfExtents.x, colliderDraft.HalfExtents.y,
-										  colliderDraft.HalfExtents.z}}};
-						else if (colliderDraft.Shape == Aster::ColliderShape::Sphere)
-							collider = {{"shape", "sphere"}, {"radius", colliderDraft.Radius}};
-						else
-							collider = {{"shape", "capsule"},
-										{"radius", colliderDraft.Radius},
-										{"halfHeight", colliderDraft.HalfHeight}};
-						auto patch = nlohmann::json::array(
-							{{{"op", "add"},
-							  {"path", prefix + "/components/RigidBody"},
-							  {"value",
-							   {{"motion", motions[static_cast<int>(physicsBodyDraft.Motion)]},
-								{"mass", physicsBodyDraft.Mass},
-								{"friction", physicsBodyDraft.Friction},
-								{"restitution", physicsBodyDraft.Restitution},
-								{"gravityScale", physicsBodyDraft.GravityScale},
-								{"sensor", physicsBodyDraft.Sensor},
-								{"continuous", physicsBodyDraft.Continuous},
-								{"linearVelocity",
-								 {physicsBodyDraft.InitialLinearVelocity.x, physicsBodyDraft.InitialLinearVelocity.y,
-								  physicsBodyDraft.InitialLinearVelocity.z}}}}},
-							 {{"op", "add"}, {"path", prefix + "/components/Collider"}, {"value", collider}}});
-						if (!components.contains("Transform"))
-							patch.push_back(
-								{{"op", "add"},
-								 {"path", prefix + "/components/Transform"},
-								 {"value",
-								  {{"position", {0, 0, 0}}, {"rotation", {1, 0, 0, 0}}, {"scale", {1, 1, 1}}}}});
-						apply(patch);
+						for (const char* field : {"position", "scale"})
+						{
+							auto value = components["Transform"][field].get<std::array<float, 3>>();
+							if (textWidgets.InputFloat3(field, value.data(), "%.3f",
+														ImGuiInputTextFlags_EnterReturnsTrue))
+								apply(nlohmann::json::array({{{"op", "replace"},
+															  {"path", prefix + "/components/Transform/" + field},
+															  {"value", value}}}));
+						}
+						auto rotation = components["Transform"]["rotation"].get<std::array<float, 4>>();
+						if (textWidgets.InputFloat4("Rotation (wxyz)", rotation.data(), "%.3f",
+													ImGuiInputTextFlags_EnterReturnsTrue))
+							apply(nlohmann::json::array({{{"op", "replace"},
+														  {"path", prefix + "/components/Transform/rotation"},
+														  {"value", rotation}}}));
+						if (ImGui::Button("Remove transform"))
+							apply(nlohmann::json::array(
+								{{{"op", "remove"}, {"path", prefix + "/components/Transform"}}}));
 					}
-					if (components.contains("RigidBody") && ImGui::Button("Remove physics"))
-						apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/RigidBody"}},
-													 {{"op", "remove"}, {"path", prefix + "/components/Collider"}}}));
-				}
-				const auto scriptSource =
-					components.contains("Script") ? components["Script"]["asset"].get<std::string>() : "";
-				if (scriptDraftEntity != selection || scriptDraftSource != scriptSource)
-				{
-					scriptDraft.fill(0);
-					if (scriptSource.size() < scriptDraft.size())
-						std::memcpy(scriptDraft.data(), scriptSource.data(), scriptSource.size());
-					scriptDraftEntity = selection;
-					scriptDraftSource = scriptSource;
-				}
-				if (ImGui::CollapsingHeader("Lua script",
-											components.contains("Script") ? ImGuiTreeNodeFlags_DefaultOpen : 0))
-				{
-					textWidgets.InputText("Script asset", scriptDraft.data(), scriptDraft.size());
-					if (ImGui::Button("Set script"))
-						apply(nlohmann::json::array({{{"op", "add"},
-													  {"path", prefix + "/components/Script"},
-													  {"value", {{"asset", scriptDraft.data()}}}}}));
-					if (components.contains("Script") && ImGui::Button("Remove script"))
-						apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/Script"}}}));
-				}
-				const auto audioSource = components.contains("AudioSource") ? components["AudioSource"].dump() : "";
-				if (audioDraftEntity != selection || audioDraftSource != audioSource)
-				{
-					audioDraft = {};
-					audioDraftPath.fill(0);
-					if (components.contains("AudioSource"))
+					else if (ImGui::Button("Add transform"))
 					{
-						const auto& audioComponent = components["AudioSource"];
-						auto asset = audioComponent["asset"].get<std::string>();
-						if (asset.size() < audioDraftPath.size())
-							std::memcpy(audioDraftPath.data(), asset.data(), asset.size());
-						audioDraft.Volume = audioComponent["volume"].get<float>();
-						audioDraft.Loop = audioComponent["loop"].get<bool>();
-						audioDraft.Spatial = audioComponent["spatial"].get<bool>();
-						audioDraft.AutoPlay = audioComponent["autoPlay"].get<bool>();
+						const nlohmann::json identity = {
+							{"position", {0, 0, 0}}, {"rotation", {1, 0, 0, 0}}, {"scale", {1, 1, 1}}};
+						apply(nlohmann::json::array(
+							{{{"op", "add"}, {"path", prefix + "/components/Transform"}, {"value", identity}}}));
 					}
-					audioDraftEntity = selection;
-					audioDraftSource = audioSource;
-				}
-				if (ImGui::CollapsingHeader("Audio source",
-											components.contains("AudioSource") ? ImGuiTreeNodeFlags_DefaultOpen : 0))
-				{
-					textWidgets.InputText("Audio asset", audioDraftPath.data(), audioDraftPath.size());
-					textWidgets.InputFloat("Volume", &audioDraft.Volume);
-					ImGui::Checkbox("Loop", &audioDraft.Loop);
-					ImGui::Checkbox("Spatial", &audioDraft.Spatial);
-					ImGui::Checkbox("Auto play", &audioDraft.AutoPlay);
-					if (ImGui::Button("Set audio"))
+					const auto cameraSource = components.contains("Camera") ? components["Camera"].dump() : "";
+					if (cameraDraftEntity != selection || cameraDraftSource != cameraSource)
+					{
+						cameraDraft = {};
+						if (components.contains("Camera"))
+						{
+							cameraDraft.VerticalFovRadians = components["Camera"]["verticalFov"].get<float>();
+							cameraDraft.NearClip = components["Camera"]["near"].get<float>();
+							cameraDraft.FarClip = components["Camera"]["far"].get<float>();
+						}
+						cameraDraftEntity = selection;
+						cameraDraftSource = cameraSource;
+					}
+					ImGui::SeparatorText("Camera");
+					textWidgets.InputFloat("Vertical FOV (radians)", &cameraDraft.VerticalFovRadians);
+					textWidgets.InputFloat("Near clip", &cameraDraft.NearClip);
+					textWidgets.InputFloat("Far clip", &cameraDraft.FarClip);
+					if (ImGui::Button("Set camera"))
 						apply(nlohmann::json::array({{{"op", "add"},
-													  {"path", prefix + "/components/AudioSource"},
+													  {"path", prefix + "/components/Camera"},
 													  {"value",
-													   {{"asset", audioDraftPath.data()},
-														{"volume", audioDraft.Volume},
-														{"loop", audioDraft.Loop},
-														{"spatial", audioDraft.Spatial},
-														{"autoPlay", audioDraft.AutoPlay}}}}}));
-					if (components.contains("AudioSource") && ImGui::Button("Remove audio"))
+													   {{"verticalFov", cameraDraft.VerticalFovRadians},
+														{"near", cameraDraft.NearClip},
+														{"far", cameraDraft.FarClip}}}}}));
+					if (components.contains("Camera") && ImGui::Button("Remove camera"))
+						apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/Camera"}}}));
+					const auto source = components.contains("MeshRenderer") ? components["MeshRenderer"].dump() : "";
+					if (meshDraftEntity != selection || meshDraftSource != source)
+					{
+						meshDraft.fill(0);
+						meshIndexDraft = 0;
+						if (components.contains("MeshRenderer"))
+						{
+							const auto asset = components["MeshRenderer"]["asset"].get<std::string>();
+							std::memcpy(meshDraft.data(), asset.data(), asset.size());
+							meshIndexDraft = components["MeshRenderer"]["mesh"].get<uint32_t>();
+						}
+						meshDraftEntity = selection;
+						meshDraftSource = source;
+					}
+					ImGui::SeparatorText("Mesh renderer");
+					textWidgets.InputText("Asset path", meshDraft.data(), meshDraft.size());
+					textWidgets.InputUnsigned("Mesh index", &meshIndexDraft);
+					if (ImGui::Button("Set mesh"))
+						apply(nlohmann::json::array(
+							{{{"op", "add"},
+							  {"path", prefix + "/components/MeshRenderer"},
+							  {"value", {{"asset", meshDraft.data()}, {"mesh", meshIndexDraft}}}}}));
+					if (components.contains("MeshRenderer") && ImGui::Button("Remove mesh"))
 						apply(
-							nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/AudioSource"}}}));
-				}
-				if (ImGui::Button("Duplicate entity"))
-				{
-					try
+							nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/MeshRenderer"}}}));
+					const auto environmentSource =
+						components.contains("Environment") ? components["Environment"].dump() : "";
+					if (environmentDraftEntity != selection || environmentDraftSource != environmentSource)
 					{
-						selection = document.DuplicateEntity(Aster::UUID::Parse(selection)).ToString();
-						status = "Entity duplicated";
+						environmentDraft.fill(0);
+						environmentIntensity = 1;
+						environmentRotation = 0;
+						if (components.contains("Environment"))
+						{
+							const auto& environment = components["Environment"];
+							auto asset = environment["asset"].get<std::string>();
+							std::memcpy(environmentDraft.data(), asset.data(), asset.size());
+							environmentIntensity = environment["intensity"].get<float>();
+							environmentRotation = environment["rotation"].get<float>();
+						}
+						environmentDraftEntity = selection;
+						environmentDraftSource = environmentSource;
 					}
-					catch (const std::exception& error)
+					ImGui::SeparatorText("Environment lighting");
+					textWidgets.InputText("HDR asset", environmentDraft.data(), environmentDraft.size());
+					textWidgets.InputFloat("Intensity", &environmentIntensity);
+					textWidgets.InputFloat("Rotation (radians)", &environmentRotation);
+					if (ImGui::Button("Set environment"))
+						apply(nlohmann::json::array({{{"op", "add"},
+													  {"path", prefix + "/components/Environment"},
+													  {"value",
+													   {{"asset", environmentDraft.data()},
+														{"intensity", environmentIntensity},
+														{"rotation", environmentRotation}}}}}));
+					if (components.contains("Environment") && ImGui::Button("Remove environment"))
+						apply(
+							nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/Environment"}}}));
+					const auto lightSource =
+						components.contains("DirectionalLight") ? components["DirectionalLight"].dump() : "";
+					if (lightDraftEntity != selection || lightDraftSource != lightSource)
 					{
-						status = error.what();
+						lightColor = {1, 1, 1};
+						lightIntensity = 3;
+						if (components.contains("DirectionalLight"))
+						{
+							lightColor = components["DirectionalLight"]["color"].get<std::array<float, 3>>();
+							lightIntensity = components["DirectionalLight"]["intensity"].get<float>();
+						}
+						lightDraftEntity = selection;
+						lightDraftSource = lightSource;
 					}
+					ImGui::SeparatorText("Directional light");
+					textWidgets.InputFloat3("Light color (linear)", lightColor.data());
+					textWidgets.InputFloat("Light intensity", &lightIntensity);
+					ImGui::TextUnformatted("Entity rotation aims local -Z along light travel.");
+					if (ImGui::Button("Set directional light"))
+						apply(nlohmann::json::array(
+							{{{"op", "add"},
+							  {"path", prefix + "/components/DirectionalLight"},
+							  {"value", {{"color", lightColor}, {"intensity", lightIntensity}}}}}));
+					if (components.contains("DirectionalLight") && ImGui::Button("Remove directional light"))
+						apply(nlohmann::json::array(
+							{{{"op", "remove"}, {"path", prefix + "/components/DirectionalLight"}}}));
+					const auto renderSource =
+						components.contains("RenderSettings") ? components["RenderSettings"].dump() : "";
+					if (renderDraftEntity != selection || renderDraftSource != renderSource)
+					{
+						renderDraft = {};
+						if (components.contains("RenderSettings"))
+						{
+							const auto& settings = components["RenderSettings"];
+							const auto& ambient = settings["ambientOcclusion"];
+							renderDraft.ExposureEV = settings["exposure"].get<float>();
+							renderDraft.ShadowsEnabled = settings["shadows"].get<bool>();
+							renderDraft.AmbientOcclusionEnabled = ambient["enabled"].get<bool>();
+							renderDraft.AmbientRadius = ambient["radius"].get<float>();
+							renderDraft.AmbientBias = ambient["bias"].get<float>();
+							renderDraft.AmbientStrength = ambient["strength"].get<float>();
+						}
+						renderDraftEntity = selection;
+						renderDraftSource = renderSource;
+					}
+					if (ImGui::CollapsingHeader("Scene rendering", components.contains("RenderSettings")
+																	   ? ImGuiTreeNodeFlags_DefaultOpen
+																	   : 0))
+					{
+						textWidgets.InputFloat("Exposure (stops)", &renderDraft.ExposureEV);
+						ImGui::Checkbox("Shadows", &renderDraft.ShadowsEnabled);
+						ImGui::Checkbox("Ambient occlusion", &renderDraft.AmbientOcclusionEnabled);
+						textWidgets.InputFloat("AO radius", &renderDraft.AmbientRadius);
+						textWidgets.InputFloat("AO bias", &renderDraft.AmbientBias);
+						textWidgets.InputFloat("AO strength", &renderDraft.AmbientStrength);
+						if (ImGui::Button("Set render settings"))
+							apply(nlohmann::json::array({{{"op", "add"},
+														  {"path", prefix + "/components/RenderSettings"},
+														  {"value",
+														   {{"exposure", renderDraft.ExposureEV},
+															{"shadows", renderDraft.ShadowsEnabled},
+															{"ambientOcclusion",
+															 {{"enabled", renderDraft.AmbientOcclusionEnabled},
+															  {"radius", renderDraft.AmbientRadius},
+															  {"bias", renderDraft.AmbientBias},
+															  {"strength", renderDraft.AmbientStrength}}}}}}}));
+						if (components.contains("RenderSettings") && ImGui::Button("Remove render settings"))
+							apply(nlohmann::json::array(
+								{{{"op", "remove"}, {"path", prefix + "/components/RenderSettings"}}}));
+					}
+					const auto physicsSource = components.contains("RigidBody")
+												   ? components["RigidBody"].dump() + components["Collider"].dump()
+												   : "";
+					if (physicsDraftEntity != selection || physicsDraftSource != physicsSource)
+					{
+						physicsBodyDraft = {};
+						colliderDraft = {};
+						if (components.contains("RigidBody"))
+						{
+							const auto& body = components["RigidBody"];
+							auto motion = body["motion"].get<std::string>();
+							physicsBodyDraft.Motion = motion == "static"	  ? Aster::BodyMotion::Static
+													  : motion == "kinematic" ? Aster::BodyMotion::Kinematic
+																			  : Aster::BodyMotion::Dynamic;
+							physicsBodyDraft.Mass = body["mass"].get<float>();
+							physicsBodyDraft.Friction = body["friction"].get<float>();
+							physicsBodyDraft.Restitution = body["restitution"].get<float>();
+							physicsBodyDraft.GravityScale = body["gravityScale"].get<float>();
+							physicsBodyDraft.Sensor = body["sensor"].get<bool>();
+							physicsBodyDraft.Continuous = body["continuous"].get<bool>();
+							const auto velocity = body["linearVelocity"].get<std::array<float, 3>>();
+							physicsBodyDraft.InitialLinearVelocity = {velocity[0], velocity[1], velocity[2]};
+							const auto& collider = components["Collider"];
+							auto shape = collider["shape"].get<std::string>();
+							colliderDraft.Shape = shape == "box"	  ? Aster::ColliderShape::Box
+												  : shape == "sphere" ? Aster::ColliderShape::Sphere
+																	  : Aster::ColliderShape::Capsule;
+							if (colliderDraft.Shape == Aster::ColliderShape::Box)
+							{
+								auto extents = collider["halfExtents"].get<std::array<float, 3>>();
+								colliderDraft.HalfExtents = {extents[0], extents[1], extents[2]};
+							}
+							else
+								colliderDraft.Radius = collider["radius"].get<float>();
+							if (colliderDraft.Shape == Aster::ColliderShape::Capsule)
+								colliderDraft.HalfHeight = collider["halfHeight"].get<float>();
+						}
+						physicsDraftEntity = selection;
+						physicsDraftSource = physicsSource;
+					}
+					if (ImGui::CollapsingHeader("Physics",
+												components.contains("RigidBody") ? ImGuiTreeNodeFlags_DefaultOpen : 0))
+					{
+						int motion = static_cast<int>(physicsBodyDraft.Motion),
+							shape = static_cast<int>(colliderDraft.Shape);
+						if (ImGui::Combo("Motion", &motion, "Static\0Kinematic\0Dynamic\0"))
+							physicsBodyDraft.Motion = static_cast<Aster::BodyMotion>(motion);
+						if (ImGui::Combo("Collider", &shape, "Box\0Sphere\0Capsule\0"))
+							colliderDraft.Shape = static_cast<Aster::ColliderShape>(shape);
+						if (colliderDraft.Shape == Aster::ColliderShape::Box)
+							textWidgets.InputFloat3("Half extents", &colliderDraft.HalfExtents.x);
+						else
+							textWidgets.InputFloat("Radius", &colliderDraft.Radius);
+						if (colliderDraft.Shape == Aster::ColliderShape::Capsule)
+							textWidgets.InputFloat("Cylinder half height", &colliderDraft.HalfHeight);
+						textWidgets.InputFloat("Mass (kg)", &physicsBodyDraft.Mass);
+						textWidgets.InputFloat("Friction", &physicsBodyDraft.Friction);
+						textWidgets.InputFloat("Restitution", &physicsBodyDraft.Restitution);
+						textWidgets.InputFloat("Gravity scale", &physicsBodyDraft.GravityScale);
+						textWidgets.InputFloat3("Initial velocity", &physicsBodyDraft.InitialLinearVelocity.x);
+						ImGui::Checkbox("Sensor", &physicsBodyDraft.Sensor);
+						ImGui::Checkbox("Continuous collision", &physicsBodyDraft.Continuous);
+						if (ImGui::Button("Set physics"))
+						{
+							const char* motions[]{"static", "kinematic", "dynamic"};
+							nlohmann::json collider;
+							if (colliderDraft.Shape == Aster::ColliderShape::Box)
+								collider = {{"shape", "box"},
+											{"halfExtents",
+											 {colliderDraft.HalfExtents.x, colliderDraft.HalfExtents.y,
+											  colliderDraft.HalfExtents.z}}};
+							else if (colliderDraft.Shape == Aster::ColliderShape::Sphere)
+								collider = {{"shape", "sphere"}, {"radius", colliderDraft.Radius}};
+							else
+								collider = {{"shape", "capsule"},
+											{"radius", colliderDraft.Radius},
+											{"halfHeight", colliderDraft.HalfHeight}};
+							auto patch = nlohmann::json::array(
+								{{{"op", "add"},
+								  {"path", prefix + "/components/RigidBody"},
+								  {"value",
+								   {{"motion", motions[static_cast<int>(physicsBodyDraft.Motion)]},
+									{"mass", physicsBodyDraft.Mass},
+									{"friction", physicsBodyDraft.Friction},
+									{"restitution", physicsBodyDraft.Restitution},
+									{"gravityScale", physicsBodyDraft.GravityScale},
+									{"sensor", physicsBodyDraft.Sensor},
+									{"continuous", physicsBodyDraft.Continuous},
+									{"linearVelocity",
+									 {physicsBodyDraft.InitialLinearVelocity.x,
+									  physicsBodyDraft.InitialLinearVelocity.y,
+									  physicsBodyDraft.InitialLinearVelocity.z}}}}},
+								 {{"op", "add"}, {"path", prefix + "/components/Collider"}, {"value", collider}}});
+							if (!components.contains("Transform"))
+								patch.push_back(
+									{{"op", "add"},
+									 {"path", prefix + "/components/Transform"},
+									 {"value",
+									  {{"position", {0, 0, 0}}, {"rotation", {1, 0, 0, 0}}, {"scale", {1, 1, 1}}}}});
+							apply(patch);
+						}
+						if (components.contains("RigidBody") && ImGui::Button("Remove physics"))
+							apply(
+								nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/RigidBody"}},
+													   {{"op", "remove"}, {"path", prefix + "/components/Collider"}}}));
+					}
+					const auto scriptSource =
+						components.contains("Script") ? components["Script"]["asset"].get<std::string>() : "";
+					if (scriptDraftEntity != selection || scriptDraftSource != scriptSource)
+					{
+						scriptDraft.fill(0);
+						if (scriptSource.size() < scriptDraft.size())
+							std::memcpy(scriptDraft.data(), scriptSource.data(), scriptSource.size());
+						scriptDraftEntity = selection;
+						scriptDraftSource = scriptSource;
+					}
+					if (ImGui::CollapsingHeader("Lua script",
+												components.contains("Script") ? ImGuiTreeNodeFlags_DefaultOpen : 0))
+					{
+						textWidgets.InputText("Script asset", scriptDraft.data(), scriptDraft.size());
+						if (ImGui::Button("Set script"))
+							apply(nlohmann::json::array({{{"op", "add"},
+														  {"path", prefix + "/components/Script"},
+														  {"value", {{"asset", scriptDraft.data()}}}}}));
+						if (components.contains("Script") && ImGui::Button("Remove script"))
+							apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix + "/components/Script"}}}));
+					}
+					const auto audioSource = components.contains("AudioSource") ? components["AudioSource"].dump() : "";
+					if (audioDraftEntity != selection || audioDraftSource != audioSource)
+					{
+						audioDraft = {};
+						audioDraftPath.fill(0);
+						if (components.contains("AudioSource"))
+						{
+							const auto& audioComponent = components["AudioSource"];
+							auto asset = audioComponent["asset"].get<std::string>();
+							if (asset.size() < audioDraftPath.size())
+								std::memcpy(audioDraftPath.data(), asset.data(), asset.size());
+							audioDraft.Volume = audioComponent["volume"].get<float>();
+							audioDraft.Loop = audioComponent["loop"].get<bool>();
+							audioDraft.Spatial = audioComponent["spatial"].get<bool>();
+							audioDraft.AutoPlay = audioComponent["autoPlay"].get<bool>();
+						}
+						audioDraftEntity = selection;
+						audioDraftSource = audioSource;
+					}
+					if (ImGui::CollapsingHeader(
+							"Audio source", components.contains("AudioSource") ? ImGuiTreeNodeFlags_DefaultOpen : 0))
+					{
+						textWidgets.InputText("Audio asset", audioDraftPath.data(), audioDraftPath.size());
+						textWidgets.InputFloat("Volume", &audioDraft.Volume);
+						ImGui::Checkbox("Loop", &audioDraft.Loop);
+						ImGui::Checkbox("Spatial", &audioDraft.Spatial);
+						ImGui::Checkbox("Auto play", &audioDraft.AutoPlay);
+						if (ImGui::Button("Set audio"))
+							apply(nlohmann::json::array({{{"op", "add"},
+														  {"path", prefix + "/components/AudioSource"},
+														  {"value",
+														   {{"asset", audioDraftPath.data()},
+															{"volume", audioDraft.Volume},
+															{"loop", audioDraft.Loop},
+															{"spatial", audioDraft.Spatial},
+															{"autoPlay", audioDraft.AutoPlay}}}}}));
+						if (components.contains("AudioSource") && ImGui::Button("Remove audio"))
+							apply(nlohmann::json::array(
+								{{{"op", "remove"}, {"path", prefix + "/components/AudioSource"}}}));
+					}
+					if (ImGui::Button("Duplicate entity"))
+					{
+						try
+						{
+							selection = document.DuplicateEntity(Aster::UUID::Parse(selection)).ToString();
+							status = "Entity duplicated";
+						}
+						catch (const std::exception& error)
+						{
+							status = error.what();
+						}
+					}
+					ImGui::SameLine();
+					if (ImGui::Button("Delete entity"))
+					{
+						apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix}}}));
+						selection.clear();
+					}
+					break;
 				}
-				ImGui::SameLine();
-				if (ImGui::Button("Delete entity"))
-				{
-					apply(nlohmann::json::array({{{"op", "remove"}, {"path", prefix}}}));
-					selection.clear();
-				}
-				break;
+				ImGui::EndDisabled();
+				ImGui::End();
 			}
-			ImGui::EndDisabled();
-			ImGui::End();
-			place(0.25f, 0.25f, 0.45f, 0.55f);
-			if (!ImGui::Begin("Viewport", nullptr, gameplayFocus.IsCaptured() ? ImGuiWindowFlags_NoNavInputs : 0))
-				gameplayFocus.Release();
-			const auto& visibleScene = play.GetScene() ? *play.GetScene() : document.GetScene();
-			const auto& currentSnapshot = visibleSnapshot.Refresh(document, play).Text;
-			const auto currentRoot = project.IsOpen() ? project.GetRoot() : std::filesystem::current_path();
-			ImGui::BeginDisabled(gizmo.IsActive());
-			if (ImGui::Button("Reload assets"))
+			if (appearance.Viewport)
 			{
-				sceneViewport.ReloadAssets();
-				renderedSnapshot.clear();
-			}
-			if (currentSnapshot != renderedSnapshot || currentRoot != renderedRoot)
-			{
-				try
+				ImGui::SetNextWindowSize({640, 480}, ImGuiCond_FirstUseEver);
+				if (!ImGui::Begin("Viewport", &appearance.Viewport,
+								  gameplayFocus.IsCaptured() ? ImGuiWindowFlags_NoNavInputs : 0))
 				{
-					sceneViewport.Update(visibleScene, currentRoot);
-					viewportError.clear();
-				}
-				catch (const std::exception& error)
-				{
-					sceneViewport.ClearScene();
-					status = error.what();
-					viewportError = error.what();
-				}
-				renderedSnapshot = currentSnapshot;
-				renderedRoot = currentRoot;
-			}
-			ImGui::SameLine();
-			if (ImGui::Button("Frame all"))
-			{
-				try
-				{
-					sceneViewport.SetSceneCamera(false);
-					sceneViewport.FrameAll();
-				}
-				catch (const std::exception& error)
-				{
-					status = error.what();
-				}
-			}
-			ImGui::SameLine();
-			auto sceneCamera = sceneViewport.IsSceneCameraRequested();
-			if (ImGui::Checkbox("Scene camera", &sceneCamera))
-				sceneViewport.SetSceneCamera(sceneCamera);
-			ImGui::EndDisabled();
-			ImGui::BeginDisabled(gizmo.IsActive());
-			for (auto operation :
-				 {Aster::GizmoOperation::Translate, Aster::GizmoOperation::Rotate, Aster::GizmoOperation::Scale})
-			{
-				const char* label = operation == Aster::GizmoOperation::Translate ? "Translate"
-									: operation == Aster::GizmoOperation::Rotate  ? "Rotate"
-																				  : "Scale";
-				if (ImGui::RadioButton(label, gizmo.GetOperation() == operation))
-					gizmo.SetOperation(operation);
-				ImGui::SameLine();
-			}
-			ImGui::NewLine();
-			ImGui::EndDisabled();
-			ImGui::TextUnformatted(sceneViewport.IsUsingSceneCamera() ? "Scene camera preview"
-								   : sceneViewport.IsSceneCameraRequested()
-									   ? "No scene camera; editor view"
-									   : "Right: orbit | Middle: pan | Wheel: zoom | Esc: cancel drag");
-			if (play.GetState() == Aster::PlayState::Running)
-				ImGui::TextColored({0.4f, 0.7f, 1.0f, 1.0f},
-								   gameplayFocus.IsCaptured()
-									   ? "Gameplay input captured | Esc or click outside to release"
-									   : "Click the game to capture keyboard and mouse input");
-			const auto available = ImGui::GetContentRegionAvail();
-			if (available.x >= 1 && available.y >= 1)
-			{
-				const auto scale = ImGui::GetIO().DisplayFramebufferScale;
-				sceneViewport.Resize(static_cast<uint32_t>(std::clamp(available.x * scale.x, 1.0f, 4096.0f)),
-									 static_cast<uint32_t>(std::clamp(available.y * scale.y, 1.0f, 4096.0f)));
-				ImGui::Image(sceneViewport.GetImage(), available);
-				const bool imageHovered = ImGui::IsItemHovered();
-				const auto imageStart = ImGui::GetItemRectMin();
-				const auto imageEnd = ImGui::GetItemRectMax();
-				const auto viewportOrigin = ImGui::GetMainViewport()->Pos;
-				gameplayImageMinimum = {imageStart.x - viewportOrigin.x, imageStart.y - viewportOrigin.y};
-				gameplayImageMaximum = {imageEnd.x - viewportOrigin.x, imageEnd.y - viewportOrigin.y};
-				if (!gameplayFocus.IsCaptured() && imageHovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left) &&
-					gameplayFocus.Capture(window.GetInput(), play.GetState() == Aster::PlayState::Running))
-				{
-					ImGui::SetWindowFocus();
-					ImGui::SetNavCursorVisible(false);
-					window.EndInputTick(); // The activation click is not a gameplay action.
-				}
-				if (!ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows))
 					gameplayFocus.Release();
-				try
-				{
-					if (play.GetState() == Aster::PlayState::Stopped && !exporting)
-						gizmo.Draw(document, selection, sceneViewport, ImGui::GetItemRectMin(), available);
 				}
-				catch (const std::exception& error)
+				else
 				{
-					gizmo.Cancel(document);
-					status = error.what();
+					const auto& visibleScene = play.GetScene() ? *play.GetScene() : document.GetScene();
+					const auto& currentSnapshot = visibleSnapshot.Refresh(document, play).Text;
+					const auto currentRoot = project.IsOpen() ? project.GetRoot() : std::filesystem::current_path();
+					ImGui::BeginDisabled(gizmo.IsActive());
+					if (ImGui::Button("Reload assets"))
+					{
+						sceneViewport.ReloadAssets();
+						renderedSnapshot.clear();
+					}
+					if (currentSnapshot != renderedSnapshot || currentRoot != renderedRoot)
+					{
+						try
+						{
+							sceneViewport.Update(visibleScene, currentRoot);
+							viewportError.clear();
+						}
+						catch (const std::exception& error)
+						{
+							sceneViewport.ClearScene();
+							status = error.what();
+							viewportError = error.what();
+						}
+						renderedSnapshot = currentSnapshot;
+						renderedRoot = currentRoot;
+					}
+					ImGui::SameLine();
+					if (ImGui::Button("Frame all"))
+					{
+						try
+						{
+							sceneViewport.SetSceneCamera(false);
+							sceneViewport.FrameAll();
+						}
+						catch (const std::exception& error)
+						{
+							status = error.what();
+						}
+					}
+					ImGui::SameLine();
+					auto sceneCamera = sceneViewport.IsSceneCameraRequested();
+					if (ImGui::Checkbox("Scene camera", &sceneCamera))
+						sceneViewport.SetSceneCamera(sceneCamera);
+					ImGui::EndDisabled();
+					ImGui::BeginDisabled(gizmo.IsActive());
+					for (auto operation : {Aster::GizmoOperation::Translate, Aster::GizmoOperation::Rotate,
+										   Aster::GizmoOperation::Scale})
+					{
+						const char* label = operation == Aster::GizmoOperation::Translate ? "Translate"
+											: operation == Aster::GizmoOperation::Rotate  ? "Rotate"
+																						  : "Scale";
+						if (ImGui::RadioButton(label, gizmo.GetOperation() == operation))
+							gizmo.SetOperation(operation);
+						ImGui::SameLine();
+					}
+					ImGui::NewLine();
+					ImGui::EndDisabled();
+					ImGui::TextUnformatted(sceneViewport.IsUsingSceneCamera() ? "Scene camera preview"
+										   : sceneViewport.IsSceneCameraRequested()
+											   ? "No scene camera; editor view"
+											   : "Right: orbit | Middle: pan | Wheel: zoom | Esc: cancel drag");
+					if (play.GetState() == Aster::PlayState::Running)
+						ImGui::TextColored({0.4f, 0.7f, 1.0f, 1.0f},
+										   gameplayFocus.IsCaptured()
+											   ? "Gameplay input captured | Esc or click outside to release"
+											   : "Click the game to capture keyboard and mouse input");
+					const auto available = ImGui::GetContentRegionAvail();
+					if (available.x >= 1 && available.y >= 1)
+					{
+						const auto scale = ImGui::GetIO().DisplayFramebufferScale;
+						sceneViewport.Resize(static_cast<uint32_t>(std::clamp(available.x * scale.x, 1.0f, 4096.0f)),
+											 static_cast<uint32_t>(std::clamp(available.y * scale.y, 1.0f, 4096.0f)));
+						ImGui::Image(sceneViewport.GetImage(), available);
+						const bool imageHovered = ImGui::IsItemHovered();
+						const auto imageStart = ImGui::GetItemRectMin();
+						const auto imageEnd = ImGui::GetItemRectMax();
+						const auto viewportOrigin = ImGui::GetMainViewport()->Pos;
+						gameplayImageMinimum = {imageStart.x - viewportOrigin.x, imageStart.y - viewportOrigin.y};
+						gameplayImageMaximum = {imageEnd.x - viewportOrigin.x, imageEnd.y - viewportOrigin.y};
+						if (!gameplayFocus.IsCaptured() && imageHovered &&
+							ImGui::IsMouseClicked(ImGuiMouseButton_Left) &&
+							gameplayFocus.Capture(window.GetInput(), play.GetState() == Aster::PlayState::Running))
+						{
+							ImGui::SetWindowFocus();
+							ImGui::SetNavCursorVisible(false);
+							window.EndInputTick(); // The activation click is not a gameplay action.
+						}
+						if (!ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows))
+							gameplayFocus.Release();
+						try
+						{
+							if (play.GetState() == Aster::PlayState::Stopped && !exporting)
+								gizmo.Draw(document, selection, sceneViewport, ImGui::GetItemRectMin(), available);
+						}
+						catch (const std::exception& error)
+						{
+							gizmo.Cancel(document);
+							status = error.what();
+						}
+						if (play.GetState() != Aster::PlayState::Running && imageHovered &&
+							ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !gizmo.IsActive() && !gizmo.IsHovered())
+						{
+							const auto mouse = ImGui::GetMousePos();
+							try
+							{
+								const auto picked = sceneViewport.Pick(
+									{(mouse.x - imageStart.x) / available.x, (mouse.y - imageStart.y) / available.y});
+								selection = picked ? picked->ToString() : "";
+							}
+							catch (const std::exception& error)
+							{
+								status = error.what();
+							}
+						}
+						if (imageHovered && !gizmo.IsActive() && !gameplayFocus.IsCaptured())
+						{
+							const auto& io = ImGui::GetIO();
+							const glm::vec2 delta{io.MouseDelta.x, io.MouseDelta.y};
+							try
+							{
+								sceneViewport.Navigate(
+									ImGui::IsMouseDown(ImGuiMouseButton_Right) ? delta : glm::vec2(0),
+									ImGui::IsMouseDown(ImGuiMouseButton_Middle) ? delta : glm::vec2(0), io.MouseWheel);
+							}
+							catch (const std::exception& error)
+							{
+								status = error.what();
+							}
+						}
+					}
+					else
+						gameplayFocus.Release();
 				}
-				if (play.GetState() != Aster::PlayState::Running && imageHovered &&
-					ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !gizmo.IsActive() && !gizmo.IsHovered())
-				{
-					const auto mouse = ImGui::GetMousePos();
-					try
-					{
-						const auto picked = sceneViewport.Pick(
-							{(mouse.x - imageStart.x) / available.x, (mouse.y - imageStart.y) / available.y});
-						selection = picked ? picked->ToString() : "";
-					}
-					catch (const std::exception& error)
-					{
-						status = error.what();
-					}
-				}
-				if (imageHovered && !gizmo.IsActive() && !gameplayFocus.IsCaptured())
-				{
-					const auto& io = ImGui::GetIO();
-					const glm::vec2 delta{io.MouseDelta.x, io.MouseDelta.y};
-					try
-					{
-						sceneViewport.Navigate(ImGui::IsMouseDown(ImGuiMouseButton_Right) ? delta : glm::vec2(0),
-											   ImGui::IsMouseDown(ImGuiMouseButton_Middle) ? delta : glm::vec2(0),
-											   io.MouseWheel);
-					}
-					catch (const std::exception& error)
-					{
-						status = error.what();
-					}
-				}
+				ImGui::End();
 			}
-			else
+			if (!appearance.Viewport)
+			{
 				gameplayFocus.Release();
+				gameplayImageMinimum = gameplayImageMaximum = glm::dvec2(0);
+			}
+			if (appearance.Diagnostics)
+			{
+				ImGui::SetNextWindowSize({600, 180}, ImGuiCond_FirstUseEver);
+				ImGui::Begin("Diagnostics", &appearance.Diagnostics);
+				ImGui::TextUnformatted(graphics.GetDeviceName().c_str());
+				if (agentServer)
+					ImGui::Text("Local agent port: %u", static_cast<unsigned int>(agentServer->GetPort()));
+				ImGui::TextWrapped("%s", status.c_str());
+				if (!session.GetLayoutError().empty())
+					ImGui::TextWrapped("Layout preferences: %s", session.GetLayoutError().c_str());
+				if (!recentError.empty())
+					ImGui::TextWrapped("Recent projects: %s", recentError.c_str());
+				ImGui::End();
+			}
+			ImGui::SetNextWindowPos({viewport->WorkPos.x, viewport->WorkPos.y + viewport->WorkSize.y - statusHeight});
+			ImGui::SetNextWindowSize({viewport->WorkSize.x, statusHeight});
+			ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImGui::GetStyle().FramePadding);
+			ImGui::Begin("##AsterStatus", nullptr,
+						 barFlags | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+			chrome.DrawStatus(makeChromeState(exporting));
 			ImGui::End();
-			place(0, 0.8f, 1, 0.2f, true);
-			ImGui::Begin("Diagnostics", nullptr, barFlags);
-			ImGui::TextUnformatted(graphics.GetDeviceName().c_str());
-			if (agentServer)
-				ImGui::Text("Local agent port: %u", static_cast<unsigned int>(agentServer->GetPort()));
-			ImGui::TextUnformatted(status.c_str());
-			if (!session.GetLayoutError().empty())
-				ImGui::TextWrapped("Layout preferences: %s", session.GetLayoutError().c_str());
-			if (!recentError.empty())
-				ImGui::TextWrapped("Recent projects: %s", recentError.c_str());
-			ImGui::End();
+			ImGui::PopStyleVar();
 			if (showStartup)
 			{
 				ImGui::SetNextWindowPos({viewport->WorkPos.x + viewport->WorkSize.x * 0.5f,
@@ -1343,6 +1450,7 @@ int main(int argc, char** argv)
 				}
 				ImGui::End();
 			}
+			session.SetAppearance(appearance);
 			gizmo.EndFrame(document);
 			auto verification = smoke && frame == 0 ? renderer.PrepareReadback(true) : Aster::GuiReadbackTest{};
 			ImGui::Render();

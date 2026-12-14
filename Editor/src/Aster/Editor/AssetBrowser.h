@@ -10,13 +10,13 @@ namespace Aster
 	class AssetBrowser
 	{
 	public:
-		// Draw the toolbar button in the caller's window and the optional Assets window.
+		// Draw a dockable Assets window; visibility is owned by editor preferences.
 		// Returns an owned prefab path request for the owner to apply transactionally.
-		std::optional<std::string> Draw(const ProjectDocument& project, bool allowInstantiation = false);
+		std::optional<std::string> Draw(const ProjectDocument& project, bool& open, bool allowInstantiation = false);
 
 	private:
 		void Refresh(const ProjectDocument& project, std::string_view directory);
-		bool m_Open = false;
+		bool m_WasOpen = false;
 		std::filesystem::path m_Project;
 		ProjectAssetListing m_Listing;
 		std::string m_Selected, m_Error;

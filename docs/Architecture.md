@@ -34,8 +34,19 @@ path and unsaved-change confirmation. RecentProjects keeps twelve bounded native
 paths in versioned UTF-8 preferences, with atomic publication/external-edit
 detection and no scene-history coupling. Preference errors preserve the file;
 smoke/no-layout sessions bypass persistence. Linux GTK 3 is an editor build
-dependency; runtime and headless targets do not acquire it. Remaining workspace,
-inspector, viewport and branding work is still pending.
+dependency; runtime and headless targets do not acquire it.
+
+EditorChrome now produces owned UI requests from read-only snapshots for the
+File/Edit/View/Project/Help menus and compact playback toolbar. The owner applies
+scene/history/project operations through existing validated paths. The dockspace
+uses toolbar/status pixel insets rather than fixed-height Scene/Diagnostics bars;
+Assets and Diagnostics are docked and Project tools open on demand. View controls
+panel visibility, reset and 75–200% scale. A graphite/cool-blue style is rebuilt
+from base dimensions outside frames. Version-2 layout preferences retain scale
+and visibility while loading version-1 docking data with defaults. Keyboard
+shortcuts yield to text editing and gameplay capture. Newly exposed modal hosts
+settle before consuming queued project requests. Inspector, viewport and branding
+work remains pending.
 
 ## Delivered foundation
 
@@ -317,11 +328,12 @@ from projects/history and shipping content. Native paths, bounded data, atomic
 publication and external-edit checks preserve existing preferences on failures.
 Invalid preferences disable layout persistence with a diagnostic; --no-layout
 uses defaults without touching the file. Smoke tests automatically bypass it.
-The dockspace is bounded between fixed Scene/Diagnostics bars, preserving the
-old host identity when migrating saved layouts. Reset workspace restores the
-Hierarchy/Viewport/Inspector split without changing project history. CPU tests
-cover restored/resized/reset panel bounds; Windows desktop inspection confirmed
-previously hidden docked headers reappear and the reset restores all three tabs.
+The dockspace is bounded between the compact toolbar and status bar, preserving
+the old host identity when migrating saved layouts. View > Reset Workspace
+restores Hierarchy/Viewport/Inspector and the lower Assets/Diagnostics tabs without
+changing project history. CPU tests cover restored/resized/reset panel bounds,
+appearance migration and scale/shortcut ownership; native observations are in
+Validation.md.
 The separate AsterEditorPreferences target uses ImGui core without GLFW/Vulkan
 in headless builds, allowing the same layout checks in the sanitizer preset.
 It is not linked into Aster or the shipping runtime.

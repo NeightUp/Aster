@@ -24,8 +24,8 @@ Open it with `AsterEditor --project path/to/Game.asterproject`, enter its path i
 the editor's Project file field and choose Open, or use **Browse...** for a native
 project-file picker. A project-free launch shows **New Project**, **Open Project**
 and recent projects. The checked-in
-`Examples/Validation.asterproject` is a working example. Choose New project in
-the Scene panel to create a project. Enter a new directory whose parent already
+`Examples/Validation.asterproject` is a working example. Choose **File > New Project**
+to create a project. Enter a new directory whose parent already
 exists and a display name. **Choose parent...** opens a native directory picker
 and fills a new child directory; the full directory remains manually editable.
 Existing directories/files are never overwritten.
@@ -60,11 +60,22 @@ or writing preferences. --smoke bypasses preferences automatically, and automate
 live-agent tests use --no-layout for isolation.
 The private docking format is checked against the pinned ImGui field order,
 identifiers and split-tree structure, with at most 256 nodes and 32 levels.
-Hierarchy, Viewport and Inspector dock between the fixed Scene and Diagnostics
-bars, keeping their tabs clear of those controls. Existing docking trees retain
-their identities when loaded into this bounded area. Click **Reset workspace**
-in Scene to restore all three panels to the default arrangement. This changes
-layout preferences only and does not modify the project or scene history.
+File/Edit/View/Project/Help menus, a compact playback toolbar and a one-line
+status bar surround the dockspace. Hierarchy, Viewport and Inspector occupy the
+main area; Assets and Diagnostics share the lower dock. Project tools provide
+manual paths and project controls when requested. Panels can be resized,
+collapsed, undocked, closed and reopened from View. **View > Reset Workspace**
+reopens the default panels without changing project history or the chosen scale.
+Existing docking trees retain their identities while adapting to the new bounds;
+Reset installs the new default arrangement if an older layout lacks the new tabs.
+
+**View > Interface Scale** offers 75–200% presets. The graphite/cool-blue style
+and font metrics are rebuilt from the base style on changes, without accumulated
+size drift. Scale and panel visibility are stored in version-2 layout preferences;
+version-1 docking files load with default appearance and upgrade on save. Invalid
+appearance values preserve the preference file and fall back to session defaults.
+Project dialogs wait for a newly exposed dock host to settle before taking modal
+focus. None of these preferences belong to a scene or shipping game.
 
 Creation writes Game.asterproject, Main.aster.json and Game.asterexport. The scene
 starts with a camera at (0,0,5); the export recipe starts empty and includes the
@@ -150,7 +161,7 @@ coverage is not sampled; even fully transparent triangles can be picked.
 Picking rejects queries that exceed three million
 triangle tests rather than returning a partial result.
 
-Choose **Browse assets** in Scene to open the dockable Assets window. Click a
+Choose **View > Assets** to reopen the dockable Assets window. Click a
 folder to navigate, **Up** to return to its parent, or **Refresh** to reread the
 directory. Select a file and use **Copy path** to paste its project-relative path
 into an inspector asset field. Browsing does not import, modify or delete files,

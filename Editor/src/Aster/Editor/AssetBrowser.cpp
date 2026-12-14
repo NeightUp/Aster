@@ -1,5 +1,6 @@
 #include "Aster/Editor/AssetBrowser.h"
 #include "Aster/Editor/ProjectDocument.h"
+#include <algorithm>
 #include <imgui.h>
 #include <optional>
 
@@ -21,39 +22,33 @@ namespace Aster
 			m_Error = error.what();
 		}
 	}
-	std::optional<std::string> AssetBrowser::Draw(const ProjectDocument& project, bool allowInstantiation)
+	std::optional<std::string> AssetBrowser::Draw(const ProjectDocument& project, bool& open, bool allowInstantiation)
 	{
 		std::optional<std::string> instantiate;
-		if (m_Project != project.GetProjectFile())
+		const bool changed = m_Project != project.GetProjectFile();
+		if (changed)
 		{
 			m_Project = project.GetProjectFile();
 			m_Listing = {};
 			m_Selected.clear();
 			m_Error.clear();
-			if (m_Open && project.IsOpen())
-				Refresh(project, {});
 		}
-		ImGui::BeginDisabled(!project.IsOpen());
-		if (ImGui::Button("Browse assets"))
-		{
-			m_Open = true;
+		if (open && (changed || !m_WasOpen) && project.IsOpen())
 			Refresh(project, {});
-		}
-		ImGui::EndDisabled();
-		if (!m_Open)
+		m_WasOpen = open;
+		if (!open)
 			return {};
 		ImGui::SetNextWindowSize({600, 400}, ImGuiCond_FirstUseEver);
 		const auto* viewport = ImGui::GetMainViewport();
 		ImGui::SetNextWindowPos(
 			{viewport->WorkPos.x + viewport->WorkSize.x * 0.2f, viewport->WorkPos.y + viewport->WorkSize.y * 0.3f},
 			ImGuiCond_FirstUseEver);
-		if (ImGui::Begin("Assets", &m_Open))
+		if (ImGui::Begin("Assets", &open))
 		{
 			if (!project.IsOpen())
 				ImGui::TextUnformatted("Open a project to browse its files.");
 			else
 			{
-				ImGui::TextUnformatted(m_Listing.Directory.empty() ? "Project root" : m_Listing.Directory.c_str());
 				if (ImGui::Button("Refresh"))
 					Refresh(project, m_Listing.Directory);
 				ImGui::SameLine();
@@ -66,12 +61,17 @@ namespace Aster
 					Refresh(project, parent);
 				}
 				ImGui::EndDisabled();
+				ImGui::SameLine();
+				ImGui::TextUnformatted(m_Listing.Directory.empty() ? "Project root" : m_Listing.Directory.c_str());
 				if (!m_Error.empty())
 					ImGui::TextWrapped("%s", m_Error.c_str());
 				if (m_Listing.Skipped)
 					ImGui::TextWrapped("Skipped %zu symlinks, special files or nonportable paths.", m_Listing.Skipped);
 				std::optional<std::string> navigate;
-				if (ImGui::BeginChild("Files", {0, -70}, ImGuiChildFlags_Borders))
+				const float footer = ImGui::GetFrameHeightWithSpacing() + ImGui::GetTextLineHeightWithSpacing();
+				const float height =
+					std::max(2 * ImGui::GetTextLineHeightWithSpacing(), ImGui::GetContentRegionAvail().y - footer);
+				if (ImGui::BeginChild("Files", {0, height}, ImGuiChildFlags_Borders))
 				{
 					for (size_t index = 0; index < m_Listing.Entries.size(); ++index)
 					{
@@ -98,8 +98,10 @@ namespace Aster
 				ImGui::EndChild();
 				if (navigate)
 					Refresh(project, *navigate);
-				ImGui::TextWrapped("%s", m_Selected.empty() ? "Select a file to copy its project-relative path."
-															: m_Selected.c_str());
+				ImGui::Text("%s", m_Selected.empty() ? "Select a file to copy its project-relative path."
+													 : m_Selected.c_str());
+				if (!m_Selected.empty() && ImGui::IsItemHovered())
+					ImGui::SetTooltip("%s", m_Selected.c_str());
 				ImGui::BeginDisabled(m_Selected.empty());
 				if (ImGui::Button("Copy path"))
 					ImGui::SetClipboardText(m_Selected.c_str());
@@ -113,6 +115,7 @@ namespace Aster
 			}
 		}
 		ImGui::End();
+		m_WasOpen = open;
 		return instantiate;
 	}
 }

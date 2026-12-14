@@ -12,7 +12,8 @@ namespace Aster
 	class ExportPreview
 	{
 	public:
-		void Draw(const ProjectDocument& project, ExportJob* job, bool busy, std::string_view unavailable);
+		void Draw(const ProjectDocument& project, ExportJob* job, bool busy, std::string_view unavailable,
+				  bool requestOpen = false);
 
 	private:
 		TextWidgets m_TextWidgets;

@@ -87,6 +87,7 @@ int main(int argc, char** argv)
 		Aster::EditorLayout noContext(file);
 		Reject([&] { noContext.Load(); });
 		Reject([&] { noContext.Save(); });
+		Reject([&] { noContext.SetAppearance({}); });
 		const auto workspace = root / "Workspace.json";
 		for (int pass = 0; pass < 3; ++pass)
 		{
@@ -95,17 +96,27 @@ int main(int argc, char** argv)
 				ImGui::GetIO().DisplaySize = {1000, 700};
 			Aster::EditorLayout layout(workspace);
 			layout.Load();
+			if (pass == 0)
+			{
+				Aster::EditorAppearance appearance;
+				appearance.Scale = 1.25f;
+				appearance.Assets = false;
+				appearance.Project = true;
+				layout.SetAppearance(appearance);
+			}
+			Check(layout.GetAppearance().Scale == 1.25f && !layout.GetAppearance().Assets &&
+				  layout.GetAppearance().Project);
 			ImGui::NewFrame();
-			Aster::DrawEditorWorkspace(pass == 2);
+			Aster::DrawEditorWorkspace(pass == 2, 48, 24);
 			const auto* viewport = ImGui::GetMainViewport();
-			for (const char* panel : {"Hierarchy", "Viewport", "Inspector"})
+			for (const char* panel : {"Hierarchy", "Viewport", "Inspector", "Assets", "Diagnostics", "Project"})
 			{
 				ImGui::Begin(panel);
 				Check(ImGui::IsWindowDocked());
 				const auto position = ImGui::GetWindowPos();
 				const auto size = ImGui::GetWindowSize();
-				Check(position.y >= viewport->WorkPos.y + viewport->WorkSize.y * 0.25f &&
-					  position.y + size.y <= viewport->WorkPos.y + viewport->WorkSize.y * 0.8f + 1);
+				Check(position.y >= viewport->WorkPos.y + 48 &&
+					  position.y + size.y <= viewport->WorkPos.y + viewport->WorkSize.y - 24 + 1);
 				ImGui::End();
 			}
 			ImGui::Render();
@@ -119,6 +130,7 @@ int main(int argc, char** argv)
 			{
 				Context another;
 				Reject([&] { layout.Save(); });
+				Reject([&] { layout.SetAppearance({}); });
 			}
 			Reject([&] { layout.Load(); });
 			ImGui::NewFrame();
@@ -172,6 +184,27 @@ int main(int argc, char** argv)
 		}
 		const nlohmann::json valid = {
 			{"format", "aster.editor.layout"}, {"version", 1}, {"imguiVersion", IMGUI_VERSION_NUM}, {"ini", ""}};
+		const auto version2 = nlohmann::json::parse(Read(workspace));
+		Check(version2["version"] == 2);
+		for (int invalidCase = 0; invalidCase < 5; ++invalidCase)
+		{
+			auto invalid = version2;
+			if (invalidCase == 0)
+				invalid["appearance"]["scale"] = 0.5;
+			if (invalidCase == 1)
+				invalid["appearance"]["scale"] = "large";
+			if (invalidCase == 2)
+				invalid["appearance"]["assets"] = 1;
+			if (invalidCase == 3)
+				invalid["appearance"].erase("viewport");
+			if (invalidCase == 4)
+				invalid["appearance"]["unknown"] = true;
+			Write(file, invalid.dump());
+			Context context;
+			Aster::EditorLayout layout(file);
+			Reject([&] { layout.Load(); });
+			Check(Read(file) == invalid.dump());
+		}
 		for (const auto& change :
 			 {nlohmann::json{{"version", 2}}, nlohmann::json{{"version", 1.0}},
 			  nlohmann::json{{"imguiVersion", IMGUI_VERSION_NUM + 1}}, nlohmann::json{{"ini", nullptr}},
