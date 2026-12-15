@@ -18,7 +18,8 @@ function Game:Restart()
     self.collection,self.queue,self.active,self.draft={}, {},nil,{}
     self.editing,self.draftColor=nil,1
     self.score,self.lines,self.largest,self.cycles,self.processed,self.manufactured,self.recovered=0,0,0,0,0,0,0
-    self.cycleCells,self.gravity,self.award=0,0,{base=0,recovered=0,carry=0}
+    self.scrap,self.scrapBonuses=0,0
+    self.cycleCells,self.gravity,self.award=0,0,{base=0,recovered=0,carry=0,bonus=0}
     self.message='BUILD A CONNECTED SHAPE'
     self:CheckSupply()
 end
@@ -120,6 +121,7 @@ function Game:Begin()
         for i=#self.queue,2,-1 do local j=self:Random(i); self.queue[i],self.queue[j]=self.queue[j],self.queue[i] end
     end
     self.collection={}; self.phase='processing'; self.cycleCells=0
+    self.message='PROCESSING DELIVERIES'
     self:Spawn(); return true
 end
 function Game:Valid(cells,x,y)
@@ -132,11 +134,17 @@ end
 function Game:Spawn()
     self.gravity=0
     if #self.queue==0 then
-        local recovery=math.floor(self.cycleCells*self.c.Recovery)
+        -- Only complete units become spendable. Keep sub-unit scrap independent of unused-material carry.
+        local units=self.cycleCells*self.c.RecoveryUnits
+        local recovery=units//RecoveryScale
+        local combined=self.scrap+units%RecoveryScale
+        local bonus=combined//RecoveryScale
+        self.scrap=combined%RecoveryScale
+        self.scrapBonuses=self.scrapBonuses+bonus
         local carry=math.min(self.material,self.c.Carryover)
-        self.award={base=self.c.BaseAllowance,recovered=recovery,carry=carry}
-        self.material=self.c.BaseAllowance+recovery+carry
-        self.recovered=self.recovered+recovery; self.cycles=self.cycles+1
+        self.award={base=self.c.BaseAllowance,recovered=recovery,carry=carry,bonus=bonus}
+        self.material=self.c.BaseAllowance+recovery+bonus+carry
+        self.recovered=self.recovered+recovery+bonus; self.cycles=self.cycles+1
         self.phase='fabrication'; self.active=nil; self.draft={}
         self.message='CYCLE COMPLETE'; self:CheckSupply(); return
     end

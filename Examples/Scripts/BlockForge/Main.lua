@@ -7,9 +7,9 @@ local function render()
     local a=game.active
     local queue={}
     for _,p in ipairs(game.queue) do queue[#queue+1]=p.id end
-    controller:SetName(string.format('BlockForge phase=%s material=%d batch=%d processed=%d lines=%d score=%d cycles=%d recovered=%d largest=%d x=%d y=%d rotation=%d queue=%s seed=%d selected=%d editing=%d color=%d draft=%d',
+    controller:SetName(string.format('BlockForge phase=%s material=%d batch=%d processed=%d lines=%d score=%d cycles=%d recovered=%d largest=%d x=%d y=%d rotation=%d queue=%s seed=%d selected=%d editing=%d color=%d draft=%d scrap=%d bonus=%d',
         game.phase,game.material,#game.collection,game.processed,game.lines,game.score,game.cycles,game.recovered,game.largest,
-        a and a.x or 0,a and a.y or 0,a and a.rotation or 0,table.concat(queue,','),game.c.Seed,selected,game.editing or 0,game.draftColor,#game.draft))
+        a and a.x or 0,a and a.y or 0,a and a.rotation or 0,table.concat(queue,','),game.c.Seed,selected,game.editing or 0,game.draftColor,#game.draft,game.scrap,game.award.bonus))
 end
 local function resetInput()
     cursorX,cursorY,selected,direction,repeatTime,repeating=0,0,1,0,0,false

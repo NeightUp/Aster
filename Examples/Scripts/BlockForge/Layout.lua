@@ -1,5 +1,33 @@
 -- Shared world-space UI geometry, used by both drawing and hit testing.
 local UI={TextBase=12,Ghost=10,Empty=11,Panel=48,Button=49,Disabled=50,Highlight=51}
+function UI.IsFabrication(g)
+    return g.phase=='fabrication' or (g.phase=='paused' and g.previous=='fabrication')
+end
+function UI.Zones()
+    return {
+        board={x=-17.3,y=-10.25,w=10.6,h=20.5},
+        workstation={x=-6,y=-8.6,w=8,h=18.9},
+        inventory={x=2.6,y=-8.6,w=14.8,h=18.9},
+        footer={x=-6,y=-11.3,w=23.4,h=2.05},
+        current={x=-6,y=-7.8,w=10.8,h=18.1},
+        next={x=5.4,y=-7.8,w=12,h=18.1}
+    }
+end
+function UI.Economy(g)
+    if g.cycles==0 then return 'STARTING SUPPLY '..g.c.StartingMaterial end
+    return 'CYCLE '..g.cycles..'  BASE '..g.award.base..'  RECOVER '..g.award.recovered..'  CARRY '..g.award.carry
+end
+function UI.ScrapLabel(g)
+    if g.award.bonus>0 then return 'SCRAP BONUS '..g.award.bonus end
+    return g.scrap>0 and 'SCRAP SAVED' or ''
+end
+function UI.Controls(g)
+    if g.phase=='paused' then return 'P RESUME  R RESTART' end
+    if g.phase=='over' then return 'R RESTART THE SAME SEED' end
+    if g.phase=='processing' then return 'AD MOVE  DOWN SOFT DROP  XZ ROTATE  SPACE DROP  P PAUSE  R RESTART' end
+    return g.editing and 'LEFT PLACE  RIGHT REMOVE  ENTER SAVE  Q CANCEL  P PAUSE' or
+        'LEFT PLACE  RIGHT REMOVE  ENTER ADD  F PROCESS  P PAUSE  R RESTART'
+end
 function UI.Grid(c)
     return -5.5,1.0,7/c.Grid
 end

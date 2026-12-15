@@ -17,10 +17,10 @@ end
 function View:Rect(name,mesh,r,z)
     self:Item(name,mesh,r.x+r.w/2,r.y+r.h/2,r.w,r.h,z)
 end
-function View:Text(text,x,y,s)
+function View:Text(text,x,y,s,z)
     for i=1,#text do
         local n=string.find('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ',text:sub(i,i),1,true)
-        if n then self:Item('BlockForge text '..text:sub(i,i),UI.TextBase+n-1,x+(i-1)*0.48*s,y,s,s,0.35) end
+        if n then self:Item('BlockForge text '..text:sub(i,i),UI.TextBase+n-1,x+(i-1)*0.48*s,y,s,s,z or 0.35) end
     end
 end
 function View:Shape(piece,x,y,size,name)
@@ -33,6 +33,16 @@ end
 function View:Render(g,cursorX,cursorY,selected,mouseX,mouseY)
     self.used=0
     local c=g.c
+    local zones=UI.Zones()
+    self:Rect('BlockForge board panel',UI.Panel,zones.board,-0.6)
+    if UI.IsFabrication(g) then
+        self:Rect('BlockForge workstation panel',UI.Panel,zones.workstation,-0.6)
+        self:Rect('BlockForge inventory panel',UI.Panel,zones.inventory,-0.6)
+    else
+        self:Rect('BlockForge current panel',UI.Panel,zones.current,-0.6)
+        self:Rect('BlockForge next panel',UI.Panel,zones.next,-0.6)
+    end
+    self:Rect('BlockForge economy panel',UI.Panel,zones.footer,-0.6)
     local boardScale=math.min(1,10/c.Width,20/c.Height)
     local function block(x,y,mesh,name,z)
         self:Item(name,mesh,-17+(x+0.5)*boardScale,-10+(y+0.5)*boardScale,boardScale,boardScale,z)
@@ -52,9 +62,10 @@ function View:Render(g,cursorX,cursorY,selected,mouseX,mouseY)
     end
     self:Text('BLOCKFORGE',-17,10.7,1.1)
     self:Text(string.upper(g.phase),-5.5,10.7,1.1)
-    self:Text('MATERIAL '..g.material,-5.5,9.3,0.95)
-    self:Text('SCORE '..g.score..'  LINES '..g.lines,3,9.3,0.9)
-    if g.phase=='fabrication' or (g.phase=='paused' and g.previous=='fabrication') then
+    if UI.IsFabrication(g) then
+        self:Text('SCORE '..g.score..'  LINES '..g.lines,-17,-10.9,0.7)
+        self:Text('MATERIAL '..g.material,-5.5,9.3,1.05)
+        self:Text('INVENTORY',3,9.15,1.1)
         self:Text('COST '..#g.draft*c.CellCost,-5.5,8.4,0.85)
         self:Text('BATCH '..#g.collection..' OF '..c.MinBatch,3,8.4,0.85)
         local gx,gy,step=UI.Grid(c)
@@ -79,7 +90,8 @@ function View:Render(g,cursorX,cursorY,selected,mouseX,mouseY)
             local scale=math.min(0.86,(b.w-0.5)/(#b.label*0.48))
             self:Text(b.label,b.x+0.25,b.y+0.4,scale)
         end
-        self:Text(g.editing and 'EDIT DRAFT - ORIGINAL RETAINED' or 'MANUFACTURED - CLICK TO SELECT',3,5.8,0.8)
+        local chosen=g.collection[selected]
+        self:Text(chosen and ((g.editing and 'EDITING ID ' or 'SELECTED ID ')..chosen.id) or 'MANUFACTURED PIECES',3,5.8,0.8)
         for i,piece in ipairs(g.collection) do
             local r=UI.Tile(i)
             self:Rect('BlockForge tile '..i,UI.Panel,r,-0.1)
@@ -87,20 +99,37 @@ function View:Render(g,cursorX,cursorY,selected,mouseX,mouseY)
             self:Text('ID '..piece.id,r.x+0.2,r.y+2.6,0.75)
             self:Shape(piece,r.x+0.25,r.y+0.15,2.2,'BlockForge manufactured '..piece.id)
         end
-        self:Text('LEFT PLACE  RIGHT REMOVE',-5.5,-9.4,0.8)
+        if #g.collection==0 then
+            self:Text('BUILD PIECES TO FILL INVENTORY',3,3.6,0.75)
+            self:Text('CLICK A TILE TO SELECT',3,2.5,0.75)
+        end
+        self:Text(c.RandomDelivery and 'DELIVERY RANDOMIZED' or 'DELIVERY AS BUILT',3,-6.8,0.8)
+        self:Text(g.editing and 'ORIGINAL RETAINED UNTIL SAVE' or 'SELECT THEN EDIT OR REMOVE',3,-7.8,0.72)
     else
-        self:Text('CURRENT',-4,7.2,1.1)
-        self:Text('NEXT',8,7.2,1.1)
+        self:Text('CURRENT',-5.5,9.3,1.1)
+        self:Text('NEXT',6,9.3,1.1)
+        self:Text('SCORE '..g.score..'  LINES '..g.lines,-5.5,7.8,1)
         if g.active then self:Shape({cells=g.active.cells,color=g.active.piece.color},-4,0.5,5,'BlockForge current preview') end
-        if g.queue[1] then self:Shape(g.queue[1],8,0.5,5,'BlockForge next') end
-        self:Text('ARROWS OR AD MOVE   DOWN SOFT DROP',-5.5,-2.5,0.95)
-        self:Text('X OR UP ROTATE   Z REVERSE',-5.5,-4,0.95)
-        self:Text('SPACE HARD DROP',-5.5,-5.5,1)
-        self:Text('P PAUSE   R RESTART',-5.5,-7,0.95)
+        if g.queue[1] then self:Shape(g.queue[1],8,0.5,5,'BlockForge next')
+        else self:Text('FINAL DELIVERY',6.2,4,0.9) end
+        self:Text('DELIVERIES LEFT '..#g.queue,6,-2,0.85)
+        self:Text('MATERIAL '..g.material,-5.5,-5.8,0.85)
+        self:Text('RECOVERY AWARDED AT CYCLE END',-5.5,-7,0.75)
     end
-    self:Text('CYCLE '..g.cycles..'  BASE '..g.award.base..'  RECOVER '..g.award.recovered..'  CARRY '..g.award.carry,3,-7.5,0.8)
-    self:Text('P PAUSE  R RESTART',3,-8.7,0.8)
-    self:Text(g.message,-5.5,-10.6,0.8)
+    self:Text(UI.Controls(g),-5.5,-8.95,0.68)
+    self:Text(UI.Economy(g),-5.5,-9.95,0.75)
+    if g.award.bonus>0 then
+        self:Rect('BlockForge scrap bonus panel',UI.Button,{x=10.7,y=-10.1,w=6.2,h=0.75},-0.1)
+        self:Rect('BlockForge scrap bonus highlight',UI.Highlight,{x=10.7,y=-10.1,w=6.2,h=0.75},0.2)
+    end
+    self:Text(UI.ScrapLabel(g),11,-9.9,0.68)
+    self:Text('STATUS '..g.message,-5.5,-10.9,0.72)
+    if g.phase=='paused' or g.phase=='over' then
+        self:Rect('BlockForge pause backdrop',UI.Panel,{x=-17,y=-1.5,w=10,h=3},0.6)
+        self:Rect('BlockForge pause border',UI.Highlight,{x=-17,y=-1.5,w=10,h=3},0.7)
+        self:Text(g.phase=='paused' and 'PAUSED' or 'GAME OVER',-15.5,0.2,1.15,0.8)
+        self:Text(g.phase=='paused' and 'P TO RESUME' or 'R TO RESTART',-15.5,-0.9,0.8,0.8)
+    end
     for i=self.used+1,#self.pool do
         local item=self.pool[i]
         if item.mesh then item.entity:RemoveMeshRenderer(); item.mesh=nil end

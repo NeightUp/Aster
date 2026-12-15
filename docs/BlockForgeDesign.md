@@ -22,6 +22,23 @@ row compaction, with no color-based gameplay rules. Solid joined geometric glyph
 replace the previous separated pixel islands. Reusable Aster viewport/camera rays
 support embedded editor and standalone picking with focus, bounds and occlusion gates.
 
+## Milestone 01C: implemented layout and economy polish
+
+The board, fabrication workstation, manufactured inventory, controls and economy/
+status footer have separate zones. Processing emphasizes the board/current/next
+pieces; pause has a deliberate read-only overlay. Fractional recovery accumulates
+in a hidden millionth-unit scrap buffer across completed cycles, releasing a whole
+bonus when sufficient scrap is stored. Exact accounting and persistence rules are
+in BlockForge.md. Fabrication costs and the default seeded delivery shuffle remain.
+
+## Workstation-terminal presentation: future direction
+
+The separated prototype panels can later become a cohesive workstation/terminal:
+a manufacturing surface, inventory rack, processing monitor and compact cycle
+receipt. This is a presentation direction, not an implemented terminal, commercial
+artwork pass or new gameplay system. Keep operational feedback readable before
+adding decorative chrome or animation.
+
 ## Manufacturing: planned
 
 - Variable-size custom shapes as a progression mechanic.
@@ -34,7 +51,9 @@ support embedded editor and standalone picking with focus, bounds and occlusion 
 ## Logistics: planned
 
 Initial delivery is randomized (implemented), with progressive unlocks for queue
-previews, priority delivery and full manufactured-piece queue control. The
+previews, priority delivery, partial queue control and eventually full
+manufactured-piece queue control. These are intended future logistics upgrades;
+the current inventory is for selection/editing, not queue ordering. The
 prototype currently grants a single next-piece preview without an unlock.
 Future player-defined starting orientations extend the current fabrication
 orientation rule. Predetermined external shipment shapes will be revealed during

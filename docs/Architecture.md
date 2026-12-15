@@ -728,8 +728,9 @@ no dependencies were added. PlaySession tests exercise the actual shipped code
 and preserve the authoring document. Export/runtime GPU checks are explicit.
 Current controls, supported settings and starvation rules are in
 [BlockForge.md](BlockForge.md); future systems are separated in
-[BlockForgeDesign.md](BlockForgeDesign.md). Mouse fabrication, progression, special
-cores, external shipments and public distribution acceptance remain unimplemented.
+[BlockForgeDesign.md](BlockForgeDesign.md). Mouse fabrication was deferred at Milestone 01 and delivered in 01B below.
+Progression, special cores, external shipments and public distribution acceptance
+remain unimplemented.
 
 BlockForge's local Windows Debug and Release GPU-enabled builds each passed all
 119 registered tests, including actual game/export startup and existing BlockFall
@@ -762,3 +763,22 @@ checks reproduced the old text issue and confirmed the new standalone/editor UI
 and mouse interactions. Exact automated outcomes and remaining manual/platform
 limits are recorded in Validation.md. No drag painting, mouse Processing controls,
 core effects, progression or new economy system is implemented.
+
+
+## BlockForge Milestone 01C layout and scrap recovery
+
+Game-specific Lua changes separate the full-height processing board, fabrication
+workstation, twelve-slot inventory and controls/economy/status footer. Processing
+uses current/next delivery panels; paused/over states use an explicit board overlay.
+Shared Layout.lua geometry continues to drive existing mouse hit testing. No C++
+engine or input capability changed in this milestone.
+
+Recovery converts the configured efficiency to integer millionths once. Whole
+recovery is awarded at completed-cycle boundaries; sub-unit remainders persist in
+a hidden buffer independent of unused whole-material carryover. Crossing one unit
+releases a separately labelled bonus; restart resets both buffer and bonus history.
+All amounts exposed as spendable material remain integers. Existing costs, row
+clearing, seeded shuffle and default 60%-of-ten-cells recovery remain unchanged.
+See BlockForge.md for the exact formula and its six-decimal precision boundary.
+Future logistics upgrades and workstation-terminal presentation remain design notes,
+not delivered mechanics. Validation outcomes are recorded in Validation.md.

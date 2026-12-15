@@ -170,4 +170,75 @@ end
 local original=capacity.collection[12]
 assert(capacity:StartEdit(12)); capacity:SetColor(6); assert(capacity:SaveEdit())
 assert(capacity.collection[12].id==original.id and capacity.collection[12].color==6)
+-- Scrap crosses actual completed production cycles; no mock award path is used.
+local function recoveryGame(seed,efficiency)
+    return Game.New(configuration({Width=2,Height=4,Grid=1,MinSize=1,MaxSize=1,
+        MaxWidth=1,MaxHeight=1,MinBatch=2,Carryover=0,Seed=seed,Recovery=efficiency}))
+end
+local function recoveryCycle(run,clear)
+    assert(run:Add({{0,0}}) and run:Add({{0,0}}) and run:Begin())
+    local before=run.scrap
+    run:Drop(); assert(run.scrap==before) -- No award until the final delivery settles.
+    if clear then assert(run:Move(1,0)) end
+    run:Drop(); assert(run.phase=='fabrication')
+end
+local scrapGame=recoveryGame(21,0.6)
+for cycle=1,10 do
+    recoveryCycle(scrapGame,true)
+    local extra=cycle%5==0 and 1 or 0
+    assert(scrapGame.award.recovered==1 and scrapGame.award.bonus==extra)
+    assert(UI.ScrapLabel(scrapGame)==(extra==1 and 'SCRAP BONUS 1' or 'SCRAP SAVED'))
+    assert(scrapGame.material==13+extra and scrapGame.award.carry==0)
+    assert(scrapGame.scrap==(cycle%5)*200000 and scrapGame.scrap<RecoveryScale)
+    assert(scrapGame.recovered==cycle+math.floor(cycle/5))
+end
+assert(scrapGame.scrapBonuses==2)
+recoveryCycle(scrapGame,true); assert(scrapGame.scrap==200000)
+local retained=scrapGame.scrap
+scrapGame:Pause(); scrapGame:Tick(100,false)
+assert(scrapGame.scrap==retained and UI.Controls(scrapGame)=='P RESUME  R RESTART')
+assert(UI.IsFabrication(scrapGame))
+for _,b in ipairs(UI.Buttons(scrapGame,1)) do assert(not b.enabled) end
+scrapGame:Pause(); recoveryCycle(scrapGame,false)
+assert(scrapGame.scrap==retained and scrapGame.award.recovered==0 and scrapGame.award.bonus==0)
+scrapGame:Restart()
+assert(scrapGame.scrap==0 and scrapGame.scrapBonuses==0 and scrapGame.recovered==0 and scrapGame.award.bonus==0)
+assert(scrapGame.material==24 and scrapGame.random==21 and UI.ScrapLabel(scrapGame)=='')
+local function economyTrace(seed)
+    local run=recoveryGame(seed,0.7)
+    local trace={}
+    for cycle=1,15 do
+        recoveryCycle(run,true)
+        trace[#trace+1]=table.concat({run.material,run.recovered,run.scrap,run.award.bonus,run.random},',')
+    end
+    assert(run.recovered==21 and run.scrap==0 and run.scrapBonuses==6)
+    return table.concat(trace,';')
+end
+assert(economyTrace(99)==economyTrace(99))
+for _,efficiency in ipairs({0,1}) do
+    local run=recoveryGame(1,efficiency)
+    for cycle=1,3 do recoveryCycle(run,true) end
+    assert(run.recovered==6*efficiency and run.scrap==0 and run.scrapBonuses==0)
+end
+local precision=recoveryGame(1,0.1234567)
+assert(precision.c.RecoveryUnits==123457)
+recoveryCycle(precision,true)
+assert(precision.scrap==246914 and precision.award.recovered==0)
+-- Functional zones and full inventory remain separate from the footer and controls.
+local zones=UI.Zones()
+local function overlaps(a,b)
+    return a.x<b.x+b.w and b.x<a.x+a.w and a.y<b.y+b.h and b.y<a.y+a.h
+end
+for _,name in ipairs({'board','workstation','inventory'}) do assert(not overlaps(zones[name],zones.footer)) end
+assert(not overlaps(zones.workstation,zones.inventory) and not overlaps(zones.board,zones.workstation))
+for i=1,12 do
+    local r=UI.Tile(i)
+    assert(r.x>=zones.inventory.x and r.y>=zones.inventory.y and r.x+r.w<=zones.inventory.x+zones.inventory.w and r.y+r.h<=zones.inventory.y+zones.inventory.h)
+end
+assert(UI.Controls(precision):find('LEFT PLACE'))
+assert(#UI.Controls(precision)*0.48*0.68<=22.4)
+precision:Add({{0,0}}); precision:Add({{0,0}}); precision:Begin()
+assert(not UI.IsFabrication(precision) and UI.Controls(precision):find('SPACE DROP'))
+assert(#UI.Controls(precision)*0.48*0.68<=22.4)
+assert(UI.Economy(precision):find('BASE 12') and UI.Economy(precision):find('CARRY 0'))
 return {OnCreate=function(self) self:SetName('BlockForge simulation passed') end}

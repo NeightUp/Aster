@@ -2952,3 +2952,70 @@ manual playtesting; automated DPI math does not establish all hardware behavior.
 Linux/macOS native and sanitizer execution were not performed on this Windows host.
 The manual acceptance checklist is in BlockForge.md. Stop here for user feedback
 before expanding gameplay.
+
+## BlockForge Milestone 01C — 2026-12-15
+
+### Debug validation
+
+`./tools/Build.ps1 -GpuTests` configured/built and passed **119/119** entries in
+226.72 seconds (`build/blockforge-01c-debug.log`). All existing BlockFall integration,
+runtime/export, engine GPU and GUI checks passed. After the final controls spacing
+and scrap-label adjustments, all three BlockForge checks passed again in 21.08
+seconds (`build/blockforge-01c-debug-focused-final.log`).
+
+### Release validation
+
+`./tools/Build.ps1 -Preset release -GpuTests` configured/built and passed
+**119/119** entries in 136.14 seconds (`build/blockforge-01c-release.log`). The final
+three-test BlockForge-only run passed in 9.65 seconds
+(`build/blockforge-01c-release-focused-final.log`). Both full suites included 28 GPU-labelled
+and five GUI-labelled entries. These are observed local Windows results, not CI claims.
+
+### Economy and interface coverage
+
+The real simulation tests manufacture/deliver/settle monomino batches on a two-column
+board to clear rows over repeated cycles at 60% and 70% recovery. They verify hidden
+remainder retention, exact conversion into visible bonus units, cumulative recovered
+material, zero carryover independence, no award before the final delivery settles,
+zero-clear cycles, pause, deterministic traces, reset on restart, zero/full recovery
+and six-decimal rate conversion. Existing cost/edit/refund/color/shuffle/gameplay
+assertions continue to pass against the actual bundled source functions.
+
+UI tests check disjoint board/workstation/inventory/footer zones, all twelve tiles
+inside the inventory, context-specific controls, paused disabled actions, footer
+award contents, hidden-progress/bonus labels and bounded instruction-line width.
+The integration test still drives real keyboard and mouse fabrication, selection,
+transactional edits, Processing, pause/restart and authoring-document preservation.
+Generated bundle/source consistency and real asset/export preflight remain checked.
+
+### Graphical and export observations
+
+Native Windows standalone inspection at a 1280 by 720 content size confirmed distinct
+board/workstation/inventory backgrounds, a readable empty-inventory prompt, a visible
+randomized-delivery label and separated economy/status lines. Pause displayed an
+explicit board overlay and disabled the fabrication actions. A small controls-line
+overrun was observed and corrected by tightening separator spacing; the final source
+passed bounded-width and runtime/export checks. Processing presentation is exercised
+by real gameplay integration, with further player visual/usability acceptance left
+for the next playtest. No physical multi-DPI or non-Windows visual result is claimed.
+
+The final Release export was copied to `build/BlockForge-M01C.zip` and extracted under
+`build/BlockForge-M01C/`; builds/packages remain uncommitted. Archive verification
+returned ok with 32 payload files. The copied executable independently presented
+eight Vulkan frames, simulated eight fixed steps and updated one script instance
+successfully (`build/blockforge-01c-delivery-smoke.log`).
+
+### Review and remaining limits
+
+The full diff was reviewed for exact accounting, reset/persistence semantics,
+phase/input preservation, layout separation, naming, ownership and milestone scope.
+Working and staged git diff --check passed. No C++ engine, dependency, BlockFall or
+branding change was introduced. Recovery is deliberately quantized to millionths;
+only complete material units are spendable. Default ten-cell rows at 60% still yield
+exactly six units and no fractional scrap. Whole-unit leftovers retain their existing
+carryover behavior rather than being rounded to tetromino-sized production capacity.
+
+The geometric font and very small viewport readability limits remain. Linux/macOS
+native/sanitizer runs were not performed on this Windows host. Partial/full queue
+control, terminal-style presentation, special cores, external shipments, rotation
+limits and upgrades remain future design notes. Stop here for another player pass.

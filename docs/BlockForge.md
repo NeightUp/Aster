@@ -1,10 +1,11 @@
-# BlockForge Milestones 01 and 01B
+# BlockForge Milestones 01, 01B and 01C
 
 BlockForge is Aster's manufacturing and falling-block prototype. It is a separate
 project; BlockFall and the engine branding are unchanged. Milestone 01 implements
 fabrication, a finite processing queue, persistent board state, and material
 recovery. Milestone 01B adds mouse fabrication, transactional editing, cosmetic
-colors, solid lettering and a new layout. Reusable viewport picking was added
+colors, solid lettering and a new layout. Milestone 01C separates functional
+zones and adds hidden fractional scrap recovery. Reusable viewport picking was added
 to Aster; no game-specific engine API or new dependency was added.
 
 ## Open and play
@@ -51,6 +52,27 @@ limited by physical pixel count; enlarge them for comfortable text and previews.
 
 Dragging/painting and optional mouse Processing controls are intentionally deferred;
 only discrete click edges mutate the builder or activate buttons.
+
+## Screen organization and phases
+
+The left board retains the full-height primary play area, with a secondary score
+and lines readout beneath it. During Fabrication the central panel is the
+workstation: material, cost, grid, validity, palette and production actions. The
+right inventory has its own header, batch count, selection/edit actions, twelve
+spaced tiles and stable IDs. A delivery label states **DELIVERY RANDOMIZED** with
+the default configuration; inventory position is not promised delivery order.
+
+During Processing, the workstation and inventory are replaced by spacious current
+and next-piece panels, prominent score/lines and a remaining-delivery count.
+Fabrication actions are hidden. A single contextual controls line sits above the
+footer; economy and status each get their own footer line. They no longer share
+positions with processing instructions. Pause retains the phase's read-only layout,
+disables fabrication actions, and overlays a bordered PAUSED / P TO RESUME panel on
+the board. Game Over uses the same intentional overlay with restart guidance.
+
+Delivery still uses the run's deterministic seeded shuffle by default. The developer
+RandomDelivery=false option remains a testing aid; partial/full queue control is a
+future logistics upgrade, not a current player ability.
 
 ## Standalone and export
 
@@ -143,11 +165,46 @@ and settling; no core effects are implemented.
 Commit deducts cell count times CellCost; removing a piece refunds exactly that
 cost. Capacity (at most twelve) bounds the prototype collection. Spending
 that would prevent finishing the minimum batch is rejected with feedback.
-At processing completion, the next supply is BaseAllowance plus
-`floor(cleared cells this cycle * Recovery)` plus `min(unspent material, Carryover)`.
-The carry cap never reduces the base or recovered award. The visible award line
-shows all three amounts. Recovered material aggregates over the whole cycle before
-rounding. Rows award `100 * simultaneous lines^2`; hard drops add two points per
+At successful processing completion, the next supply is:
+
+`BaseAllowance + whole recovery + scrap bonus + min(unspent material, Carryover)`.
+
+Recovery uses exact integer accounting at six decimal places:
+
+- `scale = 1,000,000`
+- `rate = floor(Recovery * scale + 0.5)` (nearest millionth, ties upward)
+- `units = cleared cells this cycle * rate`
+- `whole recovery = units // scale`
+- `combined scrap = previous scrap + units % scale`
+- `scrap bonus = combined scrap // scale`
+- `new hidden scrap = combined scrap % scale`
+
+Only full material units are spendable or displayed. The buffer stays in
+`[0, scale)` and can release at most one extra unit per cycle. It survives
+Fabrication, edits, pause, zero-clear cycles and Game Over until restart; it is
+independent of the unused-material carry cap and cannot be spent or refunded.
+An unfinished Processing phase awards nothing yet. Restart resets the buffer,
+bonus history, awards and all other gameplay state. Run state is transient;
+there is no persistence across closing/reloading the game.
+
+The footer shows the last completed cycle's base, whole recovery and carryover.
+A highlighted **SCRAP BONUS 1** badge means one additional spendable unit was
+released; do not add it twice to the recovery number. **SCRAP SAVED** acknowledges
+retained partial progress without showing fractional amounts. Total recovered
+statistics include whole recovery plus bonuses. The starting footer instead
+identifies the starting supply.
+
+Example: two cleared cells at 60% produce 1 whole unit and 0.2 hidden units.
+Five such completed cycles award 6 total recovered units: five ordinary units
+and one bonus. Carryover may be zero without losing that hidden progress.
+At the default ten-cell board width and 60% efficiency, each full row already
+recovers exactly 6 units; there is no fractional scrap from those defaults.
+Whole-unit leftovers below a piece's cost still use the ordinary carryover rule;
+material is not rounded to multiples of four, and fabrication costs are unchanged.
+Use a different width or efficiency to exercise partial recovery (for example,
+a ten-cell row at 65% yields 6 whole units plus 0.5 hidden units).
+
+The carry cap never reduces the base, whole recovery or scrap bonus. Rows award `100 * simultaneous lines^2`; hard drops add two points per
 cell. Statistics track material manufactured (net of refunds), recovered material,
 remaining material, processed pieces, lines, largest clear, cycles and score.
 
@@ -238,3 +295,16 @@ behavior. Existing `docs/Architecture.md`, `docs/Validation.md` and
 Automated logical-DPI/offset/resize mappings are tested. Please additionally try
 physical display scaling and moving the editor between monitors: a physical
 multi-DPI monitor matrix has not been manually validated here.
+
+
+## Manual Milestone 01C acceptance
+
+Open the updated project, start a new Play session, and inspect Fabrication at an
+ordinary landscape window size. Confirm the board, workstation, inventory and
+footer are visibly separate; all twelve manufactured tiles still fit. Manufacture,
+select, edit/recolor and refund pieces as before. Begin Processing and confirm the
+workstation controls disappear, current/next deliveries and score stand out, and
+controls/economy/status do not overlap. Pause/resume both phases and check the board
+overlay and disabled actions. Restart must clear recovery history and show starting
+supply again. With fractional recovery settings, watch for SCRAP SAVED and an
+occasional highlighted bonus; no fractional currency should be shown.

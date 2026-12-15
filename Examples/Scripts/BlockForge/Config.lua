@@ -1,4 +1,5 @@
 -- Central prototype balance. Developer scene overrides use these exact keys.
+local RecoveryScale=1000000 -- Six decimal places, converted once for exact integer accounting.
 local Config = {
     Width=10, Height=20, Grid=5, StartingMaterial=24, MinSize=4, MaxSize=4,
     MaxWidth=4, MaxHeight=4, MinBatch=3, Capacity=12, CellCost=1, BaseAllowance=12,
@@ -24,5 +25,6 @@ local function configuration(overrides)
     assert(c.MaxWidth <= c.Grid and c.MaxHeight <= c.Grid and c.MinSize <= c.MaxWidth*c.MaxHeight, 'No manufacturable geometry')
     assert(c.MinSize <= math.min(c.Width,c.MaxWidth)*math.min(c.Height,c.MaxHeight), 'No spawnable geometry')
     assert(c.Recovery >= 0 and c.Recovery <= 1 and c.FallSeconds >= 0.05 and c.FallSeconds <= 60, 'Invalid recovery or falling speed')
+    c.RecoveryUnits=math.floor(c.Recovery*RecoveryScale+0.5)
     return c
 end
