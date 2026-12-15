@@ -1,0 +1,66 @@
+{
+  "format": "aster.scene",
+  "version": 1,
+  "entities": [
+    {
+      "id": "bf010000-0000-4000-8000-000000000001",
+      "components": {
+        "Tag": {
+          "name": "BlockForge controller"
+        },
+        "Script": {
+          "asset": "Scripts/BlockForge.lua"
+        }
+      }
+    },
+    {
+      "id": "bf010000-0000-4000-8000-000000000002",
+      "components": {
+        "Tag": {
+          "name": "BlockForge camera"
+        },
+        "Transform": {
+          "position": [
+            5.5,
+            0.5,
+            36
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Camera": {
+          "verticalFov": 0.72,
+          "near": 0.1,
+          "far": 100
+        }
+      }
+    },
+    {
+      "id": "bf010000-0000-4000-8000-000000000003",
+      "components": {
+        "Tag": {
+          "name": "BlockForge display"
+        },
+        "RenderSettings": {
+          "exposure": 0,
+          "shadows": false,
+          "ambientOcclusion": {
+            "enabled": false,
+            "radius": 0.5,
+            "bias": 0.02,
+            "strength": 1
+          }
+        }
+      }
+    }
+  ]
+}

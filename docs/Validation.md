@@ -2816,3 +2816,60 @@ the successfully executed C++ build and tests.
 
 These checks establish the local foundation only. They do not validate an editor,
 GPU rendering, scripting, audio, physics, or game export, which are not implemented.
+
+## BlockForge Milestone 01 — 2026-12-14
+
+### Debug validation
+
+`./tools/Build.ps1 -GpuTests` configured/built Debug and passed **119/119**
+CTest entries (220.26 seconds), including 28 GPU-labelled and five GUI-labelled
+checks. `Integration.BlockForgeGame`, `Runtime.BlockForgeGame` and
+`Runtime.ExportedBlockForge` passed. Existing BlockFall integration, runtime and
+export checks also passed. The initial added ceiling-rotation regression failed;
+the geometry-dependent kick fix is included in this successful full rerun.
+The final strengthened invalid-developer-tag test was rebuilt and separately
+rerun successfully in both configurations (Debug 4.22 seconds).
+Local full-run log: `build/blockforge-debug-gpu-final.log`.
+
+### Release validation
+
+`./tools/Build.ps1 -Preset release -GpuTests` configured/built Release and passed
+**119/119** entries (130.45 seconds), including the same GPU/GUI groups. A final
+three-test BlockForge-only run passed integration, real Vulkan startup and exported
+startup (7.75 seconds); the strengthened invalid-tag integration test subsequently
+passed again (1.12 seconds). Earlier non-GPU Release runs also passed 90/90
+during development. Local full-run log: `build/blockforge-release-gpu-final.log`.
+
+### Export and developer tooling
+
+The real export smoke test created/verified the archive, extracted it, and ran its
+runtime from an unrelated directory without a scene argument. This exercises the
+actual generated Lua bundle and its own glTF assets. A copy is available locally
+as `build/BlockForge-M01.zip`, extracted under `build/BlockForge-M01/`.
+`py tools/ExportGame.py verify build/BlockForge-M01.zip` returned ok with 32 payload
+files. The copied executable separately presented eight frames, updated one script
+instance and exited successfully. Builds/packages are intentionally uncommitted.
+The Windows archive's executable is `AsterRuntime.exe` at its root.
+
+The generator's empty/rows/cavity/nearly-full presets were exercised in a disposable
+workspace-local directory, with 0/16/38/171 seeded cells respectively. Public-mode
+generation disabled developer overrides and omitted initial cells. The development
+scene and bundle remain the default empty-board version. The integration test checks
+bundle/source consistency, validates imported geometry and export preflight, drives
+real input/fabrication/processing/restart and preserves the authoring document.
+Pure geometry/simulation assertions use those same bundled source functions.
+
+### Review and remaining acceptance
+
+The full added/modified diff was reviewed for gameplay correctness, ownership,
+validation, naming, test coverage and milestone scope. `git diff --check` and staged
+diff whitespace checks passed after removing trailing blank lines. No engine code,
+new dependency, BlockFall file or branding asset changed (the shared asset README
+only gained BlockForge provenance). No CI result for this new branch is claimed.
+
+These are Windows automated/headless and real Vulkan startup/export results, not a
+human visual/usability playtest. Manual repeated-cycle playtesting, narrow viewport
+readability and physical controls remain for the user. Fabrication currently uses
+the documented keyboard fallback because Lua lacks viewport-to-scene conversion;
+mouse fabrication is not implemented. Linux/macOS native or sanitizer runs were
+not performed on this Windows host. No broader distribution acceptance is claimed.

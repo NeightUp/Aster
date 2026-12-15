@@ -715,3 +715,24 @@ The requested stack is [GLFW](https://github.com/glfw/glfw),
 [miniaudio](https://github.com/mackron/miniaudio), and Lua. Integration versions,
 licenses, platform constraints, and integration decisions are documented when
 each dependency is introduced, rather than adding untested dependency scaffolding.
+
+## BlockForge prototype
+
+`Examples/BlockForge.asterproject` is a separate Lua-authored manufacturing and
+falling-block game. Milestone 01 adds pure generic cell geometry and simulation,
+a keyboard fabrication interface, finite seeded delivery, board persistence,
+row clears, recovery/carryover economy, pause/restart and developer configuration.
+The shipped Lua bundle is generated from separate source sections without adding
+a runtime loader or weakening the sandbox. Runtime/core/editor APIs are unchanged;
+no dependencies were added. PlaySession tests exercise the actual shipped code
+and preserve the authoring document. Export/runtime GPU checks are explicit.
+Current controls, supported settings and starvation rules are in
+[BlockForge.md](BlockForge.md); future systems are separated in
+[BlockForgeDesign.md](BlockForgeDesign.md). Mouse fabrication, progression, special
+cores, external shipments and public distribution acceptance remain unimplemented.
+
+BlockForge's local Windows Debug and Release GPU-enabled builds each passed all
+119 registered tests, including actual game/export startup and existing BlockFall
+checks. Developer presets/public generation and a copied standalone archive were
+also checked. Manual usability and non-Windows/sanitizer validation remain open;
+see [Validation.md](Validation.md) for exact outcomes and limits.

@@ -1,0 +1,80 @@
+# BlockForge design
+
+## Milestone 01: implemented
+
+A distinct Aster project runs custom connected cell pieces using public Lua APIs.
+Fabrication spends/refunds material and commits a finite, seeded delivery queue.
+Processing has generic geometry, collisions, normalized clockwise/counterclockwise
+rotation with kicks, landing/next previews, row clearing, score and material
+recovery. Settled cells persist across cycles. Pause, deterministic restart,
+configuration, developer boards and real-game headless tests are included.
+[BlockForge.md](BlockForge.md) defines the actual controls, balance, restrictions,
+starvation policy and limitations. Future sections below are design goals, **not
+implemented systems**. Variable-size geometry is already supported by developer
+configuration; progression-driven variable-size manufacturing remains future work.
+
+## Manufacturing: planned
+
+- Variable-size custom shapes as a progression mechanic.
+- Per-cycle allowances for straight, single-bend, double-bend, compact and branched shapes.
+- Expanded manufacturing capabilities through upgrades.
+- Optional fabrication time limits.
+
+## Logistics: planned
+
+Initial delivery is randomized (implemented), with progressive unlocks for queue
+previews, priority delivery and full manufactured-piece queue control. The
+prototype currently grants a single next-piece preview without an unlock.
+Future player-defined starting orientations extend the current fabrication
+orientation rule. Predetermined external shipment shapes will be revealed during
+Fabrication and inserted randomly during Processing. Logistics upgrades may
+preserve manufactured-piece relative order. External production demands should
+increase with progression and performance.
+
+## Handling: planned
+
+An optional shared rotation budget per Processing phase. Successful 90-degree
+rotations consume one unit; failed or geometrically redundant rotations consume
+none. Configurable resets, carryover and efficiency rewards, handling upgrades,
+and emergency rotation consumables should create preparation/execution tradeoffs.
+There is currently no rotation cost or limit.
+
+## Special cores: planned
+
+Cores occupy individual cells within manufactured pieces. The generic cell data
+has metadata slots only; none of these effects are implemented.
+
+| Category | Core | Intended effect |
+| --- | --- | --- |
+| Active | Ghost Core | Pass through settled blocks and materialize in a valid cavity |
+| Active | Liquid Core | Redistribute piece material into accessible empty spaces while conserving total material |
+| Passive | Time Core | Reduce falling speed while its core cell remains on the board |
+| Passive | Future cores | Affect recovery, fabrication, logistics or handling |
+| Triggered | Amplifier Core | Increase rewards for the line-clear event consuming it |
+
+Cores may be bankable consumable rewards; other rewards may expire after one cycle.
+
+## Rewards and progression: planned
+
+- Nonlinear multi-line rewards (the prototype has only a simple quadratic score).
+- Complete board-clear rewards.
+- Permanent upgrades lasting the current run.
+- Bankable consumable components and temporary non-bankable benefits.
+- Fabrication, logistics, recovery, handling and specialization upgrades.
+- Optional production contracts.
+- Adaptive production pressure rather than relying solely on increasing falling speed.
+
+## Design philosophy
+
+Increase the difficulty of decisions before increasing the difficulty of controls.
+Preserve meaningful tradeoffs between preparation, execution, resource conservation
+and risk. Experimental restrictions should be independently configurable or
+disableable wherever practical. Playtest this milestone before expanding scope.
+
+## Long-term objectives: planned
+
+A public itch.io alpha, a potential Steam release and mobile adaptation.
+Deterministic headless gameplay simulation is a long-term research target: the
+prototype already separates deterministic gameplay data and uses headless tests,
+but has no stable external replay/research protocol. Possible Neural Lab
+integration for automated gameplay and balancing research remains future work.
