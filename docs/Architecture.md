@@ -71,9 +71,12 @@ camera preview and omitted from scene-image captures. Grid is off by default;
 guide toggles are session-local.
 
 EditorBranding generates the Windows ICO, copied PNG preview, immutable window
-pixels and ImGui wordmark geometry from one bounded SVG source. The geometric
-A/asterisk is a draft awaiting artwork approval; replacement and resource details
-are in [Branding.md](Branding.md). Windows embeds icon resource 101 and applies the
+pixels and ImGui wordmark geometry from one bounded SVG source. The current
+approved Orbit mark has a geometric A, centered gold eight-point star,
+smooth orbit and upper-right planet, with flat colors and slanted darker-blue
+lower bars. Bounded cubic SVG paths flatten into shared raster/wordmark contours;
+replacement and resource details are in [Branding.md](Branding.md).
+Windows embeds icon resource 101 and applies the
 same mark to the window/taskbar; shortcuts can inherit the executable icon. The
 editor now has a GUI entry point and an optional --console attachment, preserving
 redirected streams and agent/shutdown output. GUI launches without a diagnostic

@@ -1,4 +1,4 @@
-"""Build Aster's editor-only PNG/ICO/C++ resources from a bounded polygon SVG.
+"""Build Aster's editor-only PNG/ICO/C++ resources from a bounded SVG.
 
 No font, network, raster library or platform SDK is needed. Unsupported SVG
 features fail explicitly. Generated binaries belong in the build directory.
@@ -10,6 +10,74 @@ import re
 import struct
 import xml.etree.ElementTree as ET
 import zlib
+
+MAX_POINTS = 512
+CURVE_TOLERANCE = 1 / 64  # Source units: <= 1/32 pixel at the largest 256px icon.
+
+
+def flatten_cubic(a, b, c, d, points, depth=0):
+    """Bounded de Casteljau subdivision, measuring controls against the chord segment."""
+    def distance(point):
+        delta = (d[0] - a[0], d[1] - a[1])
+        length = delta[0] ** 2 + delta[1] ** 2
+        t = max(0, min(1, sum((point[i] - a[i]) * delta[i] for i in range(2)) / length)) if length else 0
+        return math.dist(point, tuple(a[i] + t * delta[i] for i in range(2)))
+    if max(distance(b), distance(c)) <= CURVE_TOLERANCE:
+        if len(points) >= MAX_POINTS:
+            raise ValueError("Brand path exceeds flattened vertex limit")
+        points.append(d)
+        return
+    if depth >= 12:
+        raise ValueError("Brand curve exceeds subdivision limit")
+    def midpoint(p, q):
+        return tuple((p[i] + q[i]) / 2 for i in range(2))
+    ab, bc, cd = midpoint(a, b), midpoint(b, c), midpoint(c, d)
+    abc, bcd = midpoint(ab, bc), midpoint(bc, cd)
+    middle = midpoint(abc, bcd)
+    flatten_cubic(a, ab, abc, middle, points, depth + 1)
+    flatten_cubic(middle, bcd, cd, d, points, depth + 1)
+
+
+def path_points(data):
+    # One closed contour; explicit absolute M/L/C/Z commands only. No implicit
+    # repetition, holes, transforms, strokes, arcs or relative coordinate state.
+    token = re.compile(r"[MLCZ]|[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?")
+    tokens, end = [], 0
+    for match in token.finditer(data):
+        if data[end:match.start()].strip(" \t\r\n,"):
+            raise ValueError("Unsupported brand path syntax")
+        tokens.append(match.group())
+        end = match.end()
+    if data[end:].strip(" \t\r\n,") or len(tokens) > 512:
+        raise ValueError("Invalid or oversized brand path")
+    points, index, commands = [], 0, 0
+    while index < len(tokens):
+        command = tokens[index]
+        index += 1
+        commands += 1
+        if commands > 64 or command not in ("M", "L", "C", "Z"):
+            raise ValueError("Invalid brand path command")
+        if command == "Z":
+            if index != len(tokens) or len(points) < 3:
+                raise ValueError("Brand path requires one closed contour")
+            if points[-1] == points[0]:
+                points.pop()
+            return points
+        if (command == "M") != (not points):
+            raise ValueError("Brand path requires exactly one initial move")
+        count = 6 if command == "C" else 2
+        values = [float(value) for value in tokens[index:index + count]]
+        if len(values) != count or any(not math.isfinite(v) or not 0 <= v <= 128 for v in values):
+            raise ValueError("Invalid brand path coordinates")
+        index += count
+        coordinates = list(zip(values[::2], values[1::2]))
+        if command == "C":
+            flatten_cubic(points[-1], *coordinates, points)
+        else:
+            points.extend(coordinates)
+        if len(points) > MAX_POINTS:
+            raise ValueError("Brand path exceeds flattened vertex limit")
+    raise ValueError("Brand path must end with Z")
 
 
 def color(value):
@@ -42,11 +110,15 @@ def load(source):
             if not math.isfinite(radius) or not 0 <= radius <= 64:
                 raise ValueError("Invalid brand corner radius")
             background = color(element.attrib["fill"]), radius
-        elif tag == "polygon" and set(element.attrib) == {"points", "fill"}:
-            numbers = [float(value) for value in re.split(r"[\s,]+", element.attrib["points"].strip())]
-            if not 6 <= len(numbers) <= 64 or len(numbers) % 2 or any(not math.isfinite(v) or not 0 <= v <= 128 for v in numbers):
-                raise ValueError("Brand polygon exceeds vertex/coordinate limits")
-            points = list(zip(numbers[::2], numbers[1::2]))
+        elif (tag == "polygon" and set(element.attrib) == {"points", "fill"}
+              or tag == "path" and set(element.attrib) == {"d", "fill"}):
+            if tag == "path":
+                points = path_points(element.attrib["d"])
+            else:
+                numbers = [float(value) for value in re.split(r"[\s,]+", element.attrib["points"].strip())]
+                if not 6 <= len(numbers) <= 64 or len(numbers) % 2 or any(not math.isfinite(v) or not 0 <= v <= 128 for v in numbers):
+                    raise ValueError("Brand polygon exceeds vertex/coordinate limits")
+                points = list(zip(numbers[::2], numbers[1::2]))
             def cross(a, b, c):
                 return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
             def touches(a, b, c):
@@ -149,11 +221,12 @@ def generate(source, destination):
     def packed(rgba):
         return sum(value << (index * 8) for index, value in enumerate(rgba))
     header = ["// Generated from Editor/Resources/Branding/AsterMark.svg. Do not edit.",
-              "#pragma once", "#include <array>", "#include <cstdint>", "#include <span>",
+              "#pragma once", "#include <array>", "#include <cstddef>", "#include <cstdint>", "#include <span>",
               "namespace Aster::Branding {", "struct Point { float X, Y; };",
               "struct Shape { std::span<const Point> Points; uint32_t Color; };",
               f"inline constexpr uint32_t Background = 0x{packed(brand[0][0]):08x};",
               f"inline constexpr float Radius = {cpp_float(brand[0][1])};"]
+    header.append(f"inline constexpr std::size_t MaxPoints = {max(len(points) for points, _ in brand[1])};")
     for index, (points, rgba) in enumerate(brand[1]):
         header.append(f"inline constexpr std::array<Point, {len(points)}> Polygon{index} = {{{{")
         header.extend("{" + cpp_float(x) + "," + cpp_float(y) + "}," for x, y in points)

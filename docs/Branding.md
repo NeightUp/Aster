@@ -1,9 +1,11 @@
 # Editor branding and Windows launch behavior
 
-The checked-in [AsterMark.svg](../Editor/Resources/Branding/AsterMark.svg) is an
-original **draft**, not an approved logo. It follows the requested geometric A
-and asterisk direction and the editor's graphite/cool-blue palette. Approval of
-final artwork remains separate from the resource plumbing.
+The checked-in [AsterMark.svg](../Editor/Resources/Branding/AsterMark.svg) is the
+current working **approved logo**, refined from the selected third Aster Orbit
+concept. A geometric light-blue A surrounds a centered gold eight-point star;
+a smooth blue orbit sweeps behind and in front of the A, with a pale-blue planet
+at the upper-right. Slanted darker-blue lower bars remain visible behind the
+orbit. Opaque flat colors replace glossy highlights, on a graphite rounded square.
 
 `tools/GenerateEditorBranding.py` is a Python-standard-library build tool. One
 SVG produces the executable ICO (16/20/24/32/40/48/64/128/256 pixels), a 256-pixel
@@ -14,12 +16,17 @@ SVG/PNG/ICO files into `EditorResources/Branding` beside its executable.
 
 Replace the SVG source and rebuild to replace all uses together. The deliberately
 bounded SVG subset supports a 128-square viewBox, an opaque rounded background
-rectangle and up to eight simple polygons with at most 32 vertices each. Colors
-are opaque `#RRGGBB`; scripts, external images, transforms, paths, self-intersecting
-polygons and other features are rejected. Approved curved artwork must first be
-converted to this polygon form or the reviewed build-tool adapter extended; it
-must not silently render a partial logo. The SVG title/description should identify
-the eventual approved version.
+rectangle and up to eight simple filled shapes. Polygons retain their 32-vertex
+limit. Paths support exactly one closed contour with explicit absolute `M`, `L`,
+`C` and final `Z` commands, at most 64 commands/512 tokens, and coordinates inside
+the viewBox. Cubic curves use bounded de Casteljau subdivision with a 1/64-unit
+flatness tolerance (1/32 pixel at 256 pixels), at most twelve subdivisions and
+512 flattened vertices per shape. Raster resources and the ImGui wordmark consume
+the same validated contours; the wordmark buffer is sized from generated geometry.
+Colors are opaque `#RRGGBB`; scripts, external images, transforms, strokes, holes,
+relative paths, unsupported commands, self-intersections and degenerate contours
+are rejected before writing outputs. The complete source remains bounded to 16 KiB.
+No new SVG/raster dependency is required.
 
 Windows embeds a stable `RT_GROUP_ICON` resource 101. Standard shortcuts targeting
 `AsterEditor.exe` inherit its first icon; an explicit shortcut icon location can

@@ -25,7 +25,7 @@ namespace Aster
 							height * Branding::Radius / 128);
 		for (const auto& shape : Branding::Shapes)
 		{
-			std::array<ImVec2, 32> points;
+			std::array<ImVec2, Branding::MaxPoints> points;
 			for (size_t index = 0; index < shape.Points.size(); ++index)
 				points[index] = {position.x + shape.Points[index].X * height / 128,
 								 position.y + shape.Points[index].Y * height / 128};

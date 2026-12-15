@@ -49,14 +49,16 @@ int main()
 		Check(icon.Size == 64 && icon.Pixels.size() == 64 * 64 * 4);
 		Check(icon.Pixels.data() == Aster::GetEditorIcon().Pixels.data());
 		Check(icon.Pixels[3] == 0 && icon.Pixels[icon.Pixels.size() - 1] == 0);
-		size_t white = 0, blue = 0, antialiased = 0;
+		size_t gold = 0, blue = 0, darkBlue = 0, planet = 0, antialiased = 0;
 		for (size_t index = 0; index < icon.Pixels.size(); index += 4)
 		{
-			white += icon.Pixels[index] > 200 && icon.Pixels[index + 1] > 200 && icon.Pixels[index + 3] == 255;
+			gold += icon.Pixels[index] > 220 && icon.Pixels[index + 1] > 150 && icon.Pixels[index + 2] < 100;
 			blue += icon.Pixels[index + 2] > 200 && icon.Pixels[index] < 150 && icon.Pixels[index + 3] == 255;
+			darkBlue += icon.Pixels[index] < 80 && icon.Pixels[index + 1] > 100 && icon.Pixels[index + 2] > 150;
+			planet += icon.Pixels[index] > 170 && icon.Pixels[index + 1] > 210 && icon.Pixels[index + 2] > 230;
 			antialiased += icon.Pixels[index + 3] > 0 && icon.Pixels[index + 3] < 255;
 		}
-		Check(white > 500 && blue > 100 && antialiased > 0);
+		Check(gold > 40 && blue > 300 && darkBlue > 100 && planet > 8 && antialiased > 0);
 		Reject([] { Aster::DrawEditorWordmark(); });
 		Context context;
 		auto& io = ImGui::GetIO();

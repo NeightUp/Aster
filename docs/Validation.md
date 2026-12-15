@@ -1,5 +1,39 @@
 # Validation record
 
+## Approved Aster Orbit branding — 2026-12-14
+
+The user-approved third concept replaces the draft: flat light-blue geometric A,
+centered gold eight-point star, smooth orbit, upper-right pale-blue planet and
+graphite rounded square. Slanted darker-blue lower bars remain behind the orbit.
+The existing working polygon concept was refined in the single SVG source.
+PNG/ICO, GLFW window pixels and ImGui toolbar/About geometry still derive from it.
+
+The standard-library generator now accepts a bounded absolute M/L/C/Z closed
+path subset, flattening cubics with a 1/64-source-unit tolerance. Shape/command,
+token, coordinate, recursion, vertex and file limits remain explicit; unsupported
+features and self-intersections reject before output publication. The wordmark
+buffer uses the generated maximum contour length rather than the former 32-point
+array. No dependency, renderer, runtime or console behavior changed.
+
+Asset tests cover deterministic PNG/ICO/header bytes, all nine ICO sizes, cubic
+approximation error, collinear reversals, work limits and malformed closed paths.
+Malformed fixtures now use independent geometry rather than string replacements
+that could stop modifying the artwork after a revision. C++ icon checks cover
+gold/blue/darker-blue/planet coverage, antialiasing and wordmark ownership/drawing.
+The first Debug run exposed overestimated new palette-area thresholds; corrected
+thresholds passed the subsequent full 116/116 Debug suite (192.05 seconds).
+
+The 16–256 pixel size sheet and 256-pixel preview were visually inspected. The
+rebuilt Debug editor showed the new native window icon, toolbar mark and About
+wordmark, with smooth orbit alignment and visible darker lower bars. Its private
+BlockFall session exited zero with files unchanged and no graphics diagnostics.
+Debug/Release generated PNG/ICO/header bytes match, as do their copied resources.
+The full Release suite passed 116/116 (116.07 seconds). Both presets include
+26 GPU/five GUI checks, including embedded Windows icon resources and console
+regressions. Formatting, full diff review and git diff --check passed. Hosted
+Linux/macOS and sanitizer results for this branding increment have not yet been
+observed; the earlier fourteen-job pass below applies to the pre-revision source.
+
 ## Phase 2 acceptance gate — 2026-12-14
 
 All 14 jobs for source commit `239841b` completed successfully in

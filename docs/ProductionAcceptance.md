@@ -15,7 +15,7 @@ sign-off remains conditional on the external gates and residual issue below.
 The requested [Phase 2](Phase2.md) increments are implemented: persistent gameplay
 focus, text context menus, native project selection/recents/startup, compact
 dockable/scalable chrome, attached-component authoring, viewport guides/tools and
-draft branding/optional Windows console. Native checks include capture/keyboard
+branding/optional Windows console. Native checks include capture/keyboard
 separation, project transitions, layout restoration, component history, guide
 visibility, icons and readable 200% fields with deferred Enter/Undo. Detailed
 per-increment tests and final CI status are in [Validation.md](Validation.md).
@@ -25,8 +25,8 @@ tests per preset. All fourteen CI jobs for source `239841b` passed in
 [run 49388232224, attempt 2](https://github.com/NeightUp/Aster/actions/runs/49388232224),
 including the retried macOS Release graphics job. Phase 2's implementation and
 validation gates are reasonably satisfied within this tested envelope.
-The artwork is a swappable draft awaiting approval. The optional grid is a
-foreground guide and guide toggles are session-local. Platform icon integration
+The current working artwork is the approved Aster Orbit design. The optional grid
+is a foreground guide and guide toggles are session-local. Platform icon integration
 outside Windows is additional work. The new partial-console exit correction is
 scoped to its reproduced startup-error case; the historical editor failure below
 remains undiagnosed. Mac publisher validation remains user-deferred.
