@@ -475,6 +475,7 @@ int RunEditor(int argc, char** argv)
 		};
 		Aster::GameplayFocus gameplayFocus;
 		glm::dvec2 gameplayImageMinimum{0}, gameplayImageMaximum{0};
+		std::optional<Aster::InputViewport> gameplayViewport;
 		auto makeChromeState = [&](bool exporting)
 		{
 			Aster::EditorChromeState result;
@@ -535,22 +536,7 @@ int RunEditor(int argc, char** argv)
 								  (cursor.x < gameplayImageMinimum.x || cursor.y < gameplayImageMinimum.y ||
 								   cursor.x >= gameplayImageMaximum.x || cursor.y >= gameplayImageMaximum.y);
 			gameplayFocus.Update(nativeInput, play.GetState() == Aster::PlayState::Running, clickedOutside);
-			gameplayFocus.Route(playInput, nativeInput);
 			const bool exporting = exportJob && exportJob->GetStatus().State == Aster::ExportJobState::Running;
-			try
-			{
-				if (play.GetState() == Aster::PlayState::Running)
-				{
-					if (play.Advance(elapsed).Steps)
-						window.EndInputTick();
-				}
-			}
-			catch (const std::exception& error)
-			{
-				status = error.what();
-			}
-			if (!gameplayFocus.IsCaptured() || play.GetState() != Aster::PlayState::Running)
-				window.EndInputTick();
 			if (agentCloseRequested)
 				break;
 			const bool closeRequested = window.ShouldClose();
@@ -568,6 +554,34 @@ int RunEditor(int argc, char** argv)
 			ImGui_ImplGlfw_NewFrame();
 			gameplayFocus.ApplyNavigation();
 			ImGui::NewFrame();
+			const bool pointerOverGame = Aster::GameplayFocus::IsPointerOverViewport("Viewport");
+			if (!pointerOverGame)
+				for (size_t button = 0; button < static_cast<size_t>(Aster::MouseButton::Count); ++button)
+					if (nativeInput.WasMousePressed(static_cast<Aster::MouseButton>(button)))
+						gameplayFocus.Release();
+			gameplayFocus.Route(playInput, nativeInput);
+			if (gameplayViewport)
+			{
+				auto mapping = *gameplayViewport;
+				mapping.PointerEnabled = pointerOverGame;
+				playInput.SetViewport(mapping);
+			}
+			else
+				playInput.ClearViewport();
+			try
+			{
+				if (play.GetState() == Aster::PlayState::Running)
+				{
+					if (play.Advance(elapsed).Steps)
+						window.EndInputTick();
+				}
+			}
+			catch (const std::exception& error)
+			{
+				status = error.what();
+			}
+			if (!gameplayFocus.IsCaptured() || play.GetState() != Aster::PlayState::Running)
+				window.EndInputTick();
 			gizmo.BeginFrame(document);
 			if (closeRequested)
 				ImGui::OpenPopup("Close without saving?");
@@ -1311,6 +1325,7 @@ int RunEditor(int argc, char** argv)
 				}
 				else
 				{
+					sceneViewport.SetPlayback(play.GetScene() != nullptr);
 					const auto& visibleScene = play.GetScene() ? *play.GetScene() : document.GetScene();
 					const auto& currentSnapshot = visibleSnapshot.Refresh(document, play).Text;
 					const auto currentRoot = project.IsOpen() ? project.GetRoot() : std::filesystem::current_path();
@@ -1395,6 +1410,9 @@ int RunEditor(int argc, char** argv)
 						const auto viewportOrigin = ImGui::GetMainViewport()->Pos;
 						gameplayImageMinimum = {imageStart.x - viewportOrigin.x, imageStart.y - viewportOrigin.y};
 						gameplayImageMaximum = {imageEnd.x - viewportOrigin.x, imageEnd.y - viewportOrigin.y};
+						gameplayViewport =
+							Aster::InputViewport{gameplayImageMinimum, gameplayImageMaximum - gameplayImageMinimum,
+												 sceneViewport.GetViewProjection()};
 						if (!gameplayFocus.IsCaptured() && imageHovered &&
 							ImGui::IsMouseClicked(ImGuiMouseButton_Left) &&
 							gameplayFocus.Capture(window.GetInput(), play.GetState() == Aster::PlayState::Running))
@@ -1430,7 +1448,8 @@ int RunEditor(int argc, char** argv)
 								status = error.what();
 							}
 						}
-						if (imageHovered && !gizmo.IsActive() && !gameplayFocus.IsCaptured())
+						if (play.GetState() == Aster::PlayState::Stopped && imageHovered && !gizmo.IsActive() &&
+							!gameplayFocus.IsCaptured())
 						{
 							const auto& io = ImGui::GetIO();
 							const glm::vec2 delta{io.MouseDelta.x, io.MouseDelta.y};
@@ -1455,6 +1474,7 @@ int RunEditor(int argc, char** argv)
 			{
 				gameplayFocus.Release();
 				gameplayImageMinimum = gameplayImageMaximum = glm::dvec2(0);
+				gameplayViewport.reset();
 			}
 			if (appearance.Diagnostics)
 			{

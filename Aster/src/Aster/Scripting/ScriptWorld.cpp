@@ -80,6 +80,9 @@ namespace Aster
 			MousePressed,
 			MouseReleased,
 			Cursor,
+			CursorRay,
+			MousePressRay,
+			ViewportSize,
 			Scroll,
 			Focused,
 			GetCamera,
@@ -526,6 +529,38 @@ namespace Aster
 						lua_pushboolean(state, input.WasMouseReleased(button));
 					return 1;
 				}
+				else if constexpr (Operation == Command::CursorRay || Operation == Command::MousePressRay)
+				{
+					const auto ray = [&]
+					{
+						if constexpr (Operation == Command::MousePressRay)
+							return input.GetMousePressRay(ParseMouseButton(String(state, 1, 32)));
+						else
+							return input.GetCursorRay();
+					}();
+					if (!ray)
+					{
+						lua_pushnil(state);
+						return 1;
+					}
+					for (int i = 0; i < 3; ++i)
+						lua_pushnumber(state, ray->Origin[i]);
+					for (int i = 0; i < 3; ++i)
+						lua_pushnumber(state, ray->Direction[i]);
+					return 6;
+				}
+				else if constexpr (Operation == Command::ViewportSize)
+				{
+					const auto size = input.GetViewportSize();
+					if (!size)
+					{
+						lua_pushnil(state);
+						return 1;
+					}
+					lua_pushnumber(state, size->x);
+					lua_pushnumber(state, size->y);
+					return 2;
+				}
 				else if constexpr (Operation == Command::Focused)
 				{
 					lua_pushboolean(state, input.IsFocused());
@@ -868,6 +903,9 @@ namespace Aster
 								   {"WasMousePressed", Dispatch<Command::MousePressed>},
 								   {"WasMouseReleased", Dispatch<Command::MouseReleased>},
 								   {"GetCursorPosition", Dispatch<Command::Cursor>},
+								   {"GetCursorRay", Dispatch<Command::CursorRay>},
+								   {"GetMousePressRay", Dispatch<Command::MousePressRay>},
+								   {"GetViewportSize", Dispatch<Command::ViewportSize>},
 								   {"GetScroll", Dispatch<Command::Scroll>},
 								   {"IsFocused", Dispatch<Command::Focused>},
 								   {nullptr, nullptr}};

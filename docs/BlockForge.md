@@ -1,9 +1,11 @@
-# BlockForge Milestone 01
+# BlockForge Milestones 01 and 01B
 
 BlockForge is Aster's manufacturing and falling-block prototype. It is a separate
 project; BlockFall and the engine branding are unchanged. Milestone 01 implements
 fabrication, a finite processing queue, persistent board state, and material
-recovery. No game-specific engine APIs or new dependencies were added.
+recovery. Milestone 01B adds mouse fabrication, transactional editing, cosmetic
+colors, solid lettering and a new layout. Reusable viewport picking was added
+to Aster; no game-specific engine API or new dependency was added.
 
 ## Open and play
 
@@ -11,25 +13,44 @@ recovery. No game-specific engine APIs or new dependencies were added.
 2. Open `Examples/BlockForge.asterproject` using File > Open Project.
 3. Start Play, then click inside the game viewport to capture gameplay input.
    Escape releases editor gameplay focus. The authored camera is used in play.
-4. Fabrication starts with 24 material. Use arrows to move the highlighted cursor
-   in the 5 by 5 grid. Space toggles a cell. Make four orthogonally connected cells;
-   Enter adds the piece. Repeat until at least three pieces are in the collection.
-   For example, toggle a 2 by 2 square with Space, Right, Space, Up, Space, Left,
-   Space, Enter. C clears the draft. The cursor stays where it was after adding.
-5. Tab selects a manufactured piece (marked S); Backspace removes and refunds it.
-   F commits the collection and begins Processing. The default shuffles delivery.
-6. Left/Right or A/D move, Down/S soft drop, Up/X rotate clockwise, Z rotates
-   counterclockwise, Space hard drops. A ghost shows landing and NEXT previews
-   the next incoming piece. After the last piece settles, fabrication resumes.
-7. P pauses/resumes either phase. R immediately restarts the same seed and
-   starting board, including while paused or over. Restart intentionally has no
-   confirmation in this prototype. Focus loss freezes updates.
+4. Left-click builder cells to place blocks; right-click occupied cells to remove
+   them. Hover highlights the cell without moving the keyboard cursor. Click a
+   palette swatch to choose one of ten cosmetic colors (the default is neutral).
+5. Click **Add Piece** to manufacture the valid connected shape. **Clear Builder**
+   clears the draft. At least three pieces are needed before **Begin Processing**
+   enables. Disabled buttons cannot change resources or pieces; feedback explains
+   invalid geometry, insufficient resources and minimum batch requirements.
+6. Click a collection tile to select it (gold outline, stable ID). **Edit Selected**
+   copies it into the builder; **Save Changes** replaces it only after validation.
+   **Cancel Edit** leaves its original geometry/color/resources intact. Saving
+   deducts/refunds only the cost difference and preserves ID and collection order.
+   **Remove Selected** refunds its committed cost once. Finish/cancel an edit
+   before removing pieces or beginning Processing.
+7. During Processing: Left/Right or A/D move, Down/S soft drop, Up/X rotate
+   clockwise, Z counterclockwise, Space hard drops. The board, current-piece,
+   next-piece and landing-outline previews retain cosmetic color. Fabrication
+   controls are hidden. Mouse clicks do not drop or rotate pieces.
+8. P pauses/resumes either phase. R immediately restarts the same seed and starting
+   board, including while paused or over. Focus loss freezes gameplay. No restart
+   confirmation is used in this prototype.
 
-The board remains visible throughout. There is a **keyboard fabrication fallback**,
-not mouse picking: public Lua cursor coordinates are window pixels, with no
-viewport/camera unprojection or routing API. No sandbox or engine change was made
-solely to support mouse picking. Instructions and feedback are rendered in-game.
-Use a landscape viewport (16:9 recommended); narrow views may crop side panels.
+Keyboard fabrication remains available: arrows move the cursor, Space toggles a
+cell, Enter adds/saves, C clears, Tab selects the next collection tile, E edits,
+Q cancels, Backspace removes, F begins Processing, and 1..9/0 select colors 1..10.
+For a quick square: Space, Right, Space, Up, Space, Left, Space, Enter. The cursor
+stays where it was. Mouse input does not require keyboard navigation.
+
+Editor Play automatically uses the authored camera; Stop restores the authoring
+camera choice. The activation click captures input and is deliberately consumed.
+Click again to place a cell. Escape or clicking editor UI releases capture.
+Right-click never orbits the editor camera during Play. Floating editor windows
+can obscure the viewport; move/close them or enlarge the viewport for playtesting.
+Ordinary landscape runtime windows fit the full interface, and the game camera
+adapts its field of view as the viewport changes. Very small docked views remain
+limited by physical pixel count; enlarge them for comfortable text and previews.
+
+Dragging/painting and optional mouse Processing controls are intentionally deferred;
+only discrete click edges mutate the builder or activate buttons.
 
 ## Standalone and export
 
@@ -59,10 +80,10 @@ See [Export.md](Export.md) for platform-specific dependencies and distribution.
 Edit `Examples/Scripts/BlockForge/Config.lua`, then run
 `py tools/GenerateBlockForge.py`. This rebuilds the bundle, assets, default scene,
 project and recipe, so save any custom scene under another name first. The Lua
-sandbox has no module/file loader: the generator concatenates five lexical source
+sandbox has no module/file loader: the generator concatenates six lexical source
 sections into one script. Runtime never reads source modules or executes a loader.
-Geometry and Simulation contain the pure gameplay data/functions; Presentation
-and Main adapt scene rendering and input. Tests verify the shipped bundle matches
+Geometry and Simulation contain the pure gameplay data/functions; Layout shares
+button/grid/tile rectangles between drawing and hit tests. Presentation and Main adapt scene rendering and input. Tests verify the shipped bundle matches
 these sources exactly and exercise those same functions.
 
 All experimental defaults are centralized in Config.lua:
@@ -74,7 +95,8 @@ All experimental defaults are centralized in Config.lua:
 | StartingMaterial | 24 | Initial supply |
 | MinSize, MaxSize | 4, 4 | Occupied cell count, 1..64 |
 | MaxWidth, MaxHeight | 4, 4 | Bounding limits, at most Grid |
-| MinBatch | 3 | Pieces required to process, 1..12 |
+| MinBatch | 3 | Pieces required to process, 1..Capacity |
+| Capacity | 12 | Maximum collection size, 1..12; all slots fit without scrolling |
 | CellCost | 1 | Material cost per occupied cell |
 | BaseAllowance | 12 | Supply per subsequent fabrication |
 | Recovery | 0.6 | Fraction of cleared cells recovered, 0..1 |
@@ -113,13 +135,13 @@ The controller name exposes phase, materials, batch count, processed pieces,
 lines, score, cycles, recovery, largest clear, active position/rotation, pending
 piece IDs and initial seed for headless checks/bug reports. Report configuration,
 starting board and ordered inputs alongside that state. IDs are unique within a
-run and reset on restart. Each cell carries material/core fields through rotations
+run and reset on restart. Each cell carries material/core/color fields through rotations
 and settling; no core effects are implemented.
 
 ## Economy and rules
 
 Commit deducts cell count times CellCost; removing a piece refunds exactly that
-cost. A maximum of twelve manufactured pieces bounds the prototype UI. Spending
+cost. Capacity (at most twelve) bounds the prototype collection. Spending
 that would prevent finishing the minimum batch is rejected with feedback.
 At processing completion, the next supply is BaseAllowance plus
 `floor(cleared cells this cycle * Recovery)` plus `min(unspent material, Carryover)`.
@@ -150,22 +172,69 @@ cannot establish appearance or mouse usability. Actual observed outcomes are in
 [Validation.md](Validation.md). Linux/macOS sanitizer execution requires a supported
 host and is not claimed on this Windows workstation.
 
-This is a mechanical prototype: no save/replay format, polished typography,
-mouse fabrication, audio, touch controls, campaign or progression UI. Manual
-playtesting is the next acceptance step. The next recommended milestone is a
-feedback-driven usability and balance pass, with viewport-aware mouse fabrication
-as a reusable engine capability if playtesting establishes that need. The future
-vision is preserved in [BlockForgeDesign.md](BlockForgeDesign.md).
+This is a mechanical prototype: no save/replay format, runtime font shaping,
+audio, touch controls, campaign or progression UI. The next step is user playtesting
+of the mouse/editor interface and balance, before adding gameplay systems. The
+future vision is preserved in [BlockForgeDesign.md](BlockForgeDesign.md).
+
+## Text and colors
+
+Milestone 01 rendered every on-pixel as a separate inset rectangle: visible gutters
+fragmented the glyphs, especially below one screen pixel. The font still uses the
+Aster-owned 3 by 5 uppercase masks, but adjacent on-pixels now form solid horizontal
+strokes with no gutters and a tiny overlap at shared row edges. UI labels, controls
+and previews have separate positions and depth layers. We inspected the old and new
+Vulkan output, including standalone and embedded editor views. No font library or
+new licensed artwork is needed. This is an interim solid geometric font, without
+anti-aliasing, Unicode shaping or resolution-independent font hinting. Very small
+views still show ordinary raster aliasing, but no intentional striped strokes.
+
+The ten unlit palette entries are cosmetic: no score, geometry or economy rule
+reads color. Each piece stores its selected color and every occupied cell stores
+color metadata; normalization, rotation, settling and row compaction preserve it.
+Cell gutters separate neighbors; landing previews are hollow translucent outlines,
+while selection uses a gold border and IDs. Future special cores must additionally
+use a symbol/shape, not ordinary color alone.
 
 ## File map
 
 Added `Examples/BlockForge.asterproject`, `.aster.json`, `.asterexport`,
 `Examples/Assets/BlockForge.gltf`, generated `Examples/Scripts/BlockForge.lua`,
-and five source modules in `Examples/Scripts/BlockForge/` (`Config.lua`,
-`Geometry.lua`, `Simulation.lua`, `Presentation.lua`, `Main.lua`).
+and six source modules in `Examples/Scripts/BlockForge/` (`Config.lua`,
+`Geometry.lua`, `Simulation.lua`, `Layout.lua`, `Presentation.lua`, `Main.lua`).
 `tools/GenerateBlockForge.py` builds the assets/bundle and developer presets.
 `Tests/BlockForgeTests.cpp` and `Tests/BlockForgeSimulation.lua` test the real game;
 `Tests/CMakeLists.txt` registers integration/runtime/export checks.
 `docs/BlockForge.md` and `docs/BlockForgeDesign.md` describe current and future
 behavior. Existing `docs/Architecture.md`, `docs/Validation.md` and
 `Examples/Assets/README.md` record delivery, validation and asset provenance.
+
+## Manual Milestone 01B acceptance checklist
+
+1. Open the project and Play; click blank viewport space once to capture. Make a
+   square with four left-clicks, pick a palette color and click Add Piece. Confirm
+   material drops by four, the preview keeps its color, and the tile has an ID.
+2. Right-click a builder cell twice: it is removed once. Left-click a filled cell
+   twice: it remains a single cell. Try disconnected cells and incomplete shapes;
+   Add stays disabled and the feedback describes the problem.
+3. Manufacture three differently colored pieces. Click each tile to select it;
+   Edit Selected loads that exact piece. Remove a cell to make an invalid edit,
+   try Save, then Cancel. Confirm original preview, ID and materials remain intact.
+4. Edit again, recolor and Save: ID and tile position stay unchanged and cosmetic
+   changes cost nothing. With developer variable-size limits, add/remove connected
+   cells and verify only the cost difference is deducted/refunded. Remove a saved
+   piece and verify exactly its current cost is refunded.
+5. Begin Processing after reaching the minimum. Confirm keyboard movement/rotation,
+   next preview, hollow landing outline, colors on settled cells, pause/restart and
+   return to Fabrication. Clicking former button locations must not drop a piece.
+6. Resize an ordinary landscape game window and an editor viewport. Confirm controls
+   remain visible and clicks follow the resized grid. Click editor panels (including
+   an overlapping floating panel) to release capture; they must not paint the grid.
+   Confirm right-click removes cells without orbiting. Escape releases capture.
+7. For the full twelve-tile test set StartingMaterial=48 (or more), manufacture twelve
+   four-cell pieces and inspect/select/edit the final tile. All rows fit without
+   scrolling. Restore the default configuration when finished.
+
+Automated logical-DPI/offset/resize mappings are tested. Please additionally try
+physical display scaling and moving the editor between monitors: a physical
+multi-DPI monitor matrix has not been manually validated here.

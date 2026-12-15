@@ -41,7 +41,12 @@ namespace Aster
 		}
 		bool IsUsingSceneCamera() const
 		{
-			return m_SceneCameraRequested && m_SceneCamera.has_value();
+			return (m_Playback || m_SceneCameraRequested) && m_SceneCamera.has_value();
+		}
+		// Playback uses the authored camera without changing the saved authoring-view choice.
+		void SetPlayback(bool enabled)
+		{
+			m_Playback = enabled;
 		}
 		void ClearScene()
 		{
@@ -89,6 +94,7 @@ namespace Aster
 		glm::vec3 GetEye() const;
 		std::optional<CameraData> m_SceneCamera;
 		bool m_SceneCameraRequested = false;
+		bool m_Playback = false;
 		bool m_HasFrame = false;
 		nvrhi::IDevice* m_Device;
 		GuiRenderer& m_Gui;

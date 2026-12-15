@@ -30,6 +30,7 @@ namespace Aster
 		bool ShouldClose() const;
 		void SetShouldClose(bool close);
 		std::pair<int, int> GetFramebufferSize() const;
+		std::pair<int, int> GetSize() const; // Logical content pixels, independent of framebuffer DPI.
 		void Resize(int width, int height);
 		const InputState& GetInput() const
 		{

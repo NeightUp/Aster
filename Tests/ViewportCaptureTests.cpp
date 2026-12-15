@@ -1,6 +1,7 @@
 #include "Aster/Core/CommandLine.h"
 #include "Aster/Core/Path.h"
 #include "Aster/Editor/SceneViewport.h"
+#include "Aster/Input/InputState.h"
 #include "Aster/Renderer/CommandRecording.h"
 #include "Aster/Renderer/VulkanContext.h"
 #include "Aster/Scene/MeshRendererComponent.h"
@@ -118,7 +119,13 @@ int main(int argc, char** argv)
 		scene.AddComponent<Aster::TransformComponent>(mesh).Position = {-0.3f, -0.3f, 0};
 		scene.AddComponent<Aster::MeshRendererComponent>(mesh).AssetPath = "Assets/Triangle.glb";
 		viewport.Update(scene, Aster::PathFromUTF8(arguments[1]));
-		viewport.SetSceneCamera(true);
+		viewport.SetSceneCamera(false);
+		Check(!viewport.IsUsingSceneCamera());
+		viewport.SetPlayback(true);
+		Check(viewport.IsUsingSceneCamera() && !viewport.IsSceneCameraRequested());
+		viewport.SetPlayback(false);
+		Check(!viewport.IsUsingSceneCamera());
+		viewport.SetPlayback(true);
 		auto draw = [&]
 		{
 			auto commands = device->createCommandList();
@@ -168,6 +175,16 @@ int main(int argc, char** argv)
 		const auto x = static_cast<size_t>((clip.x / clip.w * 0.5f + 0.5f) * static_cast<float>(shifted.Width));
 		const auto y = static_cast<size_t>((clip.y / clip.w * 0.5f + 0.5f) * static_cast<float>(shifted.Height));
 		Check(x < shifted.Width && y < shifted.Height / 2);
+		Aster::InputState picking;
+		picking.SetViewport({{80, 120}, {514, 258}, viewport.GetViewProjection()});
+		picking.SetCursorPosition(glm::dvec2(80, 120) +
+								  glm::dvec2(clip.x / clip.w * 0.5f + 0.5f, clip.y / clip.w * 0.5f + 0.5f) *
+									  glm::dvec2(514, 258));
+		const auto ray = picking.GetCursorRay();
+		Check(ray.has_value());
+		const auto hit = ray->Origin + ray->Direction * (-ray->Origin.z / ray->Direction.z);
+		Check(glm::length(hit - glm::dvec3(1.0 / 3 - 0.3, 1.0 / 3 + 0.3, 0)) < 0.0001);
+
 		const auto projected = (y * shifted.Width + x) * 4;
 		const auto mirrored = ((shifted.Height - 1 - y) * shifted.Width + x) * 4;
 		bool visible = false;

@@ -1,5 +1,7 @@
 #include "Aster/Input/InputState.h"
 #include "Aster/Physics/FixedStepClock.h"
+#include "Aster/Scene/CameraComponent.h"
+#include "Aster/Scene/TransformComponent.h"
 #include "Aster/Scripting/ScriptWorld.h"
 #include <iostream>
 #include <limits>
@@ -42,6 +44,78 @@ int main()
 		}
 		Reject([] { Aster::ParseKey("a"); });
 		Reject([] { Aster::ParseMouseButton("Unknown"); });
+		Aster::InputState mapped;
+		Check(!mapped.GetCursorRay() && !mapped.GetViewportSize());
+		Aster::CameraComponent camera;
+		Aster::TransformComponent transform;
+		transform.Position = {2, 3, 20};
+		const auto matrix = camera.GetProjection(2) * transform.GetViewMatrix();
+		mapped.SetViewport({{100, 200}, {800, 400}, matrix});
+		mapped.SetCursorPosition({500, 400});
+		const auto ray = mapped.GetCursorRay();
+		Check(ray && glm::length(ray->Direction - glm::dvec3(0, 0, -1)) < 0.00001);
+		Check(std::abs(ray->Origin.x - 2) < 0.00001 && std::abs(ray->Origin.y - 3) < 0.00001);
+		for (float scale : {1e-12f, 1e20f})
+		{
+			mapped.SetViewport({{100, 200}, {800, 400}, matrix * scale});
+			Check(mapped.GetCursorRay() && glm::length(mapped.GetCursorRay()->Direction - ray->Direction) < 0.00001);
+		}
+		mapped.SetViewport({{100, 200}, {800, 400}, matrix});
+		// Nonzero origin handles editor docking and presentation bars. Bounds are half open.
+		for (auto point : {glm::dvec2(99, 200), glm::dvec2(100, 199), glm::dvec2(900, 300), glm::dvec2(200, 600)})
+		{
+			mapped.SetCursorPosition(point);
+			Check(!mapped.GetCursorRay());
+		}
+		mapped.SetCursorPosition({100, 200});
+		Check(mapped.GetCursorRay()->Direction.x < 0 && mapped.GetCursorRay()->Direction.y > 0);
+		// Logical pixels can be any DPI: proportional resize leaves the ray unchanged.
+		mapped.SetCursorPosition({700, 450});
+		const auto oldRay = mapped.GetCursorRay();
+		mapped.SetViewport({{200, 400}, {1600, 800}, matrix});
+		mapped.SetCursorPosition({1400, 900});
+		Check(glm::length(mapped.GetCursorRay()->Direction - oldRay->Direction) < 0.000001);
+		// Project/unproject an off-center world point with a rotated camera.
+		transform.Rotation = glm::angleAxis(0.2f, glm::vec3(0, 1, 0));
+		const auto rotated = camera.GetProjection(2) * transform.GetViewMatrix();
+		const glm::vec3 target{0, 1, 0};
+		auto clip = rotated * glm::vec4(target, 1);
+		const auto uv = glm::vec2(clip) / clip.w * 0.5f + 0.5f;
+		mapped.SetViewport({{25, 35}, {1000, 500}, rotated});
+		mapped.SetCursorPosition(glm::dvec2(25, 35) + glm::dvec2(uv) * glm::dvec2(1000, 500));
+		const auto picked = mapped.GetCursorRay();
+		const auto planePoint = picked->Origin + picked->Direction * (-picked->Origin.z / picked->Direction.z);
+		Check(glm::length(planePoint - glm::dvec3(target)) < 0.0001);
+		Reject([&] { mapped.SetViewport({{0, 0}, {0, 100}, matrix}); });
+		Reject([&] { mapped.SetViewport({{0, 0}, {100, 100}, glm::mat4(0)}); });
+		auto invalid = matrix;
+		invalid[0][0] = std::numeric_limits<float>::quiet_NaN();
+		Reject([&] { mapped.SetViewport({{0, 0}, {100, 100}, invalid}); });
+		Check(glm::length(mapped.GetCursorRay()->Direction - picked->Direction) < 0.000001);
+		mapped.EndTick();
+		mapped.SetCursorPosition({10, 10});
+		mapped.SetMouseButton(Aster::MouseButton::Left, true);
+		mapped.SetCursorPosition({525, 285});
+		Check(!mapped.GetMousePressRay(Aster::MouseButton::Left) && mapped.GetCursorRay());
+		mapped.SetMouseButton(Aster::MouseButton::Left, false);
+		mapped.EndTick();
+		mapped.SetMouseButton(Aster::MouseButton::Left, true);
+		const auto clickRay = mapped.GetMousePressRay(Aster::MouseButton::Left);
+		mapped.SetCursorPosition({10, 10});
+		Check(clickRay && mapped.GetMousePressRay(Aster::MouseButton::Left) && !mapped.GetCursorRay());
+		mapped.EndTick();
+		Check(!mapped.GetMousePressRay(Aster::MouseButton::Left));
+		Reject([&] { mapped.GetMousePressRay(Aster::MouseButton::Count); });
+		auto blocked = Aster::InputViewport{{25, 35}, {1000, 500}, rotated};
+		blocked.PointerEnabled = false;
+		mapped.SetViewport(blocked);
+		mapped.SetCursorPosition({525, 285});
+		Check(!mapped.GetCursorRay() && mapped.GetViewportSize().has_value());
+		mapped.SetFocused(false);
+		Check(!mapped.GetCursorRay());
+		mapped.SetFocused(true);
+		mapped.ClearViewport();
+		Check(!mapped.GetViewportSize());
 		Aster::InputState input;
 		Reject([&] { input.SetKey(Aster::Key::Count, true); });
 		Reject([&] { input.IsMouseDown(static_cast<Aster::MouseButton>(-1)); });
@@ -82,6 +156,8 @@ int main()
 			[](std::string_view)
 			{
 				return R"(
+assert(Aster.Input.GetCursorRay() == nil)
+assert(Aster.Input.GetViewportSize() == nil)
 local presses = 0
 local mousePresses = 0
 return {OnUpdate = function(self)

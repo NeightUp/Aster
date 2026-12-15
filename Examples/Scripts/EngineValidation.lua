@@ -87,6 +87,9 @@ return {
         boolean(Aster.Input.WasMouseReleased('Left'))
         boolean(Aster.Input.IsFocused())
         local x,y = Aster.Input.GetCursorPosition(); number(x); number(y)
+        local w,h=Aster.Input.GetViewportSize(); if w then number(w); number(h) end
+        local clickX=Aster.Input.GetMousePressRay('Left'); if clickX then number(clickX) end
+        local ox,oy,oz,dx,dy,dz=Aster.Input.GetCursorRay(); if ox then number(ox); number(oy); number(oz); number(dx); number(dy); number(dz) end
         x,y = Aster.Input.GetScroll(); number(x); number(y)
         ticks = ticks + 1
         -- Removing the selected camera must not leave the runtime caching its component.

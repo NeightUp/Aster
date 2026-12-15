@@ -175,6 +175,12 @@ namespace Aster
 		glfwSetWindowShouldClose(m_Handle, close ? GLFW_TRUE : GLFW_FALSE);
 	}
 
+	std::pair<int, int> Window::GetSize() const
+	{
+		int width = 0, height = 0;
+		glfwGetWindowSize(m_Handle, &width, &height);
+		return {width, height};
+	}
 	std::pair<int, int> Window::GetFramebufferSize() const
 	{
 		int width = 0, height = 0;

@@ -8,6 +8,8 @@ namespace Aster
 	class GameplayFocus
 	{
 	public:
+		// After ImGui::NewFrame: rejects other windows layered over the game image and popups.
+		static bool IsPointerOverViewport(const char* viewportName);
 		bool Capture(const InputState& input, bool running);
 		void Update(const InputState& input, bool running, bool clickedOutside);
 		void Release();

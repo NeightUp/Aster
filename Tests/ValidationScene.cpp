@@ -40,11 +40,18 @@ int main()
 		scene.AddComponent<Aster::ScriptComponent>(object, "Validation.lua");
 		Aster::InputState input;
 		input.SetKey(Aster::Key::Space, true);
+		input.SetViewport({{0, 0},
+						   {640, 480},
+						   scene.GetComponent<Aster::CameraComponent>(camera).GetProjection(4.0f / 3.0f) *
+							   scene.GetComponent<Aster::TransformComponent>(camera).GetViewMatrix()});
+		input.SetCursorPosition({320, 240});
 		Aster::ScriptWorld scripts(
 			scene,
 			[](std::string_view)
 			{
 				return "return {OnUpdate = function(self, dt) assert(Aster.Input.WasKeyPressed('Space')); "
+					   "local w,h=Aster.Input.GetViewportSize(); assert(w==640 and h==480); "
+					   "local x,y,z,dx,dy,dz=Aster.Input.GetCursorRay(); assert(dz < -0.99); "
 					   "local hit = Aster.RayCast(0,3,0,0,-6,0); assert(hit == self); "
 					   "local hits = Aster.OverlapSphere(0,0,0,1); assert(#hits == 1 and hits[1] == self); "
 					   "assert(#self:OverlapBody() == 0); "

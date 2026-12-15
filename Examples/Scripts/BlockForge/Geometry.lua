@@ -7,7 +7,7 @@ function Geometry.Normalize(cells)
         minX,minY,maxX,maxY = math.min(minX,p[1]),math.min(minY,p[2]),math.max(maxX,p[1]),math.max(maxY,p[2])
     end
     local result = {}
-    for _,p in ipairs(cells) do result[#result+1] = {p[1]-minX,p[2]-minY,material=p.material or 'standard',core=p.core} end
+    for _,p in ipairs(cells) do result[#result+1] = {p[1]-minX,p[2]-minY,material=p.material or 'standard',core=p.core,color=p.color} end
     table.sort(result,function(a,b) return a[2] == b[2] and a[1] < b[1] or a[2] < b[2] end)
     return result,maxX-minX+1,maxY-minY+1
 end
@@ -18,7 +18,7 @@ function Geometry.Key(cells)
 end
 function Geometry.Rotate(cells,turn)
     local result = {}
-    for _,p in ipairs(cells) do result[#result+1] = {turn == 1 and p[2] or -p[2],turn == 1 and -p[1] or p[1],material=p.material,core=p.core} end
+    for _,p in ipairs(cells) do result[#result+1] = {turn == 1 and p[2] or -p[2],turn == 1 and -p[1] or p[1],material=p.material,core=p.core,color=p.color} end
     return Geometry.Normalize(result)
 end
 function Geometry.Validate(cells,c)

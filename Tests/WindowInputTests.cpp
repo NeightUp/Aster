@@ -11,6 +11,12 @@ int main()
 	{
 		Aster::Window window({640, 480, "Aster input adapter test", false});
 		auto* handle = window.GetNativeHandle();
+		if (window.GetSize() != std::pair(640, 480))
+			throw std::runtime_error("Logical window size incorrect");
+		window.Resize(800, 600);
+		window.PollEvents();
+		if (window.GetSize() != std::pair(800, 600))
+			throw std::runtime_error("Logical resize mapping failed");
 		auto key = glfwSetKeyCallback(handle, nullptr);
 		glfwSetKeyCallback(handle, key);
 		auto mouse = glfwSetMouseButtonCallback(handle, nullptr);

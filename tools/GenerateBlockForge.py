@@ -9,7 +9,7 @@ from pathlib import Path
 import struct
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ('Config', 'Geometry', 'Simulation', 'Presentation', 'Main')
+MODULES = ('Config', 'Geometry', 'Simulation', 'Layout', 'Presentation', 'Main')
 
 
 def generate(public=False, fixture='empty'):
@@ -29,8 +29,12 @@ def generate(public=False, fixture='empty'):
     characters = ast.literal_eval(assignment.value.args[0].args[0])
     masks = ast.literal_eval(assignment.value.args[0].args[1])
     binary, views, accessors, meshes = bytearray(), [], [], []
-    colors = ([0.12, 0.75, 0.95, 1], [0.4, 0.7, 0.95, 0.35],
-              [0.035, 0.055, 0.085, 1], [0.85, 0.92, 1, 1])
+    palette = ([0.68, 0.73, 0.79, 1], [0.06, 0.62, 0.9, 1], [0.9, 0.25, 0.18, 1],
+               [0.9, 0.65, 0.08, 1], [0.1, 0.65, 0.3, 1], [0.48, 0.25, 0.8, 1],
+               [0.9, 0.3, 0.62, 1], [0.05, 0.7, 0.65, 1], [0.95, 0.4, 0.08, 1], [0.2, 0.3, 0.85, 1])
+    colors = [*palette, [0.65, 0.85, 1, 0.65], [0.045, 0.065, 0.09, 1],
+              [0.9, 0.94, 1, 1], [0.015, 0.025, 0.04, 1], [0.08, 0.17, 0.25, 1],
+              [0.045, 0.055, 0.065, 1], [1, 0.75, 0.15, 1]]
     materials = [{'pbrMetallicRoughness': {'baseColorFactor': c},
                   'extensions': {'KHR_materials_unlit': {}},
                   **({'alphaMode': 'BLEND'} if c[3] < 1 else {})} for c in colors]
@@ -48,11 +52,30 @@ def generate(public=False, fixture='empty'):
                           'min': [min(p[i] for p in points) for i in range(3)],
                           'max': [max(p[i] for p in points) for i in range(3)]})
         meshes.append({'name': name, 'primitives': [{'attributes': {'POSITION': len(accessors)-1}, 'material': material}]})
-    for i in range(3):
-        mesh([(-0.45, -0.45, 0.9, 0.9)], i, ('Material', 'Ghost', 'Empty')[i])
+    for i in range(10):
+        mesh([(-0.44, -0.44, 0.88, 0.88)], i, 'Cosmetic color ' + str(i+1))
+    outline = [(-0.49, -0.49, 0.98, 0.06), (-0.49, 0.43, 0.98, 0.06),
+               (-0.49, -0.43, 0.06, 0.86), (0.43, -0.43, 0.06, 0.86)]
+    mesh(outline, 10, 'Landing outline')
+    mesh([(-0.46, -0.46, 0.92, 0.92)], 11, 'Empty cell')
     for ch, mask in zip(characters, masks):
-        mesh([((i%3)*0.12, (4-i//3)*0.12, 0.105, 0.105)
-              for i, bit in enumerate(mask) if bit == '1'], 3, ch)
+        # Join adjacent on-pixels into solid row strokes, with no internal gutters.
+        # A tiny vertical overlap prevents raster cracks at shared stroke edges.
+        runs = []
+        for row in range(5):
+            column = 0
+            while column < 3:
+                if mask[row*3+column] != '1':
+                    column += 1
+                    continue
+                start = column
+                while column < 3 and mask[row*3+column] == '1':
+                    column += 1
+                runs.append((start*0.12, (4-row)*0.12, (column-start)*0.12, 0.121))
+        mesh(runs, 12, ch)
+    for name, material in [('Panel', 13), ('Button', 14), ('Disabled', 15)]:
+        mesh([(-0.5, -0.5, 1, 1)], material, name)
+    mesh(outline, 16, 'Selection outline')
     gltf = {'asset': {'version': '2.0', 'generator': 'Aster BlockForge'},
             'extensionsUsed': ['KHR_materials_unlit'], 'materials': materials,
             'meshes': meshes, 'accessors': accessors, 'bufferViews': views,
@@ -67,8 +90,8 @@ def generate(public=False, fixture='empty'):
                 'components': {'Tag': {'name': name}, **components}}
         entities.append(item)
     entity('BlockForge controller', Script={'asset': 'Scripts/BlockForge.lua'})
-    entity('BlockForge camera', Transform={'position': [5.5, 0.5, 36], 'rotation': [1, 0, 0, 0], 'scale': [1, 1, 1]},
-           Camera={'verticalFov': 0.72, 'near': 0.1, 'far': 100})
+    entity('BlockForge camera', Transform={'position': [0, 0, 36], 'rotation': [1, 0, 0, 0], 'scale': [1, 1, 1]},
+           Camera={'verticalFov': 0.65, 'near': 0.1, 'far': 100})
     entity('BlockForge display', RenderSettings={'exposure': 0, 'shadows': False,
            'ambientOcclusion': {'enabled': False, 'radius': 0.5, 'bias': 0.02, 'strength': 1}})
     if not public:

@@ -48,8 +48,16 @@ int main()
 		Check(!routed.IsFocused() && !focus.Capture(native, false));
 		Check(focus.Capture(native, true));
 		native.SetKey(Aster::Key::Right, true);
+		native.SetViewport({{100, 100}, {400, 300}, glm::mat4(1)});
+		native.SetCursorPosition({200, 200});
+		native.SetMouseButton(Aster::MouseButton::Right, true);
 		focus.Route(routed, native);
 		Check(routed.IsFocused() && routed.WasKeyPressed(Aster::Key::Right));
+		Check(routed.GetCursorRay().has_value() && routed.WasMousePressed(Aster::MouseButton::Right));
+		native.SetCursorPosition({0, 0});
+		focus.Route(routed, native);
+		Check(!routed.GetCursorRay());
+		native.SetCursorPosition({200, 200});
 		native.EndTick();
 		for (int frame = 0; frame < 10; ++frame)
 		{
@@ -66,6 +74,7 @@ int main()
 		focus.Update(native, true, false);
 		focus.Route(routed, native);
 		Check(!focus.IsCaptured() && !routed.IsFocused() && routed.WasKeyReleased(Aster::Key::D));
+		Check(!routed.GetCursorRay());
 		Check(native.IsKeyDown(Aster::Key::D) && !focus.Capture(native, true));
 		routed.EndTick();
 		focus.Route(routed, native);
@@ -145,6 +154,34 @@ int main()
 		io.AddKeyEvent(ImGuiKey_Space, false);
 		activated |= frame();
 		Check(activated);
+		// Real ImGui window stacking: geometry alone cannot identify an occluded game image.
+		auto pointerFrame = [&](bool overlay)
+		{
+			io.AddMousePosEvent(100, 100);
+			ImGui::NewFrame();
+			const bool over = focus.IsPointerOverViewport("Game image");
+			ImGui::SetNextWindowPos({0, 0});
+			ImGui::SetNextWindowSize({400, 300});
+			ImGui::Begin("Game image");
+			ImGui::Dummy({300, 200});
+			ImGui::End();
+			if (overlay)
+			{
+				ImGui::SetNextWindowPos({50, 50});
+				ImGui::SetNextWindowSize({200, 150});
+				ImGui::Begin("Covering panel");
+				ImGui::TextUnformatted("Editor UI");
+				ImGui::End();
+			}
+			ImGui::Render();
+			return over;
+		};
+		pointerFrame(false);
+		pointerFrame(false);
+		Check(pointerFrame(false));
+		pointerFrame(true);
+		pointerFrame(true);
+		Check(!pointerFrame(true));
 		std::cout << "Persistent gameplay capture, releases and real ImGui navigation isolation passed\n";
 	}
 	catch (const std::exception& error)

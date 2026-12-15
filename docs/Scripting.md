@@ -142,7 +142,8 @@ Stop is idempotent. A failed OnCreate still receives one Stop cleanup attempt.
 
 Run `AsterRuntime --scene Examples/ScriptedPhysics.aster.json` for independently
 scripted bouncing spheres. Validated prefab spawning is documented in `docs/Prefabs.md`.
-Keyboard/mouse queries and fixed-tick edge handling are documented in `docs/Input.md`.
+Keyboard/mouse queries, viewport/camera cursor and press rays, logical image size,
+and fixed-tick edge handling are documented in `docs/Input.md`.
 Closest-hit `Aster.RayCast` queries and return values are documented in `docs/Physics.md`.
 Body/collider definition editing is documented in `docs/Physics.md`.
 Editor play controls run a separate

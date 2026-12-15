@@ -2,7 +2,7 @@
 -- Central prototype balance. Developer scene overrides use these exact keys.
 local Config = {
     Width=10, Height=20, Grid=5, StartingMaterial=24, MinSize=4, MaxSize=4,
-    MaxWidth=4, MaxHeight=4, MinBatch=3, CellCost=1, BaseAllowance=12,
+    MaxWidth=4, MaxHeight=4, MinBatch=3, Capacity=12, CellCost=1, BaseAllowance=12,
     Recovery=0.6, Carryover=12, FallSeconds=0.8, Seed=1907,
     RandomDelivery=true, OriginalOrientation=true, Developer=true
 }
@@ -15,13 +15,13 @@ local function configuration(overrides)
         c[key] = value
     end
     for _,key in ipairs({'Width','Height','Grid','StartingMaterial','MinSize','MaxSize','MaxWidth',
-                         'MaxHeight','MinBatch','CellCost','BaseAllowance','Carryover','Seed'}) do
+                         'MaxHeight','MinBatch','Capacity','CellCost','BaseAllowance','Carryover','Seed'}) do
         local n = c[key]
         assert(n == math.floor(n) and n >= 0 and n <= 2147483647, 'Invalid integer: '..key)
     end
     assert(c.Width >= 1 and c.Width <= 20 and c.Height >= 4 and c.Height <= 30, 'Board limits: 1..20 by 4..30')
     assert(c.Grid >= 1 and c.Grid <= 8 and c.MinSize >= 1 and c.MinSize <= c.MaxSize and c.MaxSize <= 64, 'Invalid piece size')
-    assert(c.MaxWidth >= 1 and c.MaxHeight >= 1 and c.MinBatch >= 1 and c.MinBatch <= 12 and c.CellCost >= 1, 'Invalid production limits')
+    assert(c.MaxWidth >= 1 and c.MaxHeight >= 1 and c.MinBatch >= 1 and c.MinBatch <= c.Capacity and c.Capacity <= 12 and c.CellCost >= 1, 'Invalid production limits')
     assert(c.MaxWidth <= c.Grid and c.MaxHeight <= c.Grid and c.MinSize <= c.MaxWidth*c.MaxHeight, 'No manufacturable geometry')
     assert(c.MinSize <= math.min(c.Width,c.MaxWidth)*math.min(c.Height,c.MaxHeight), 'No spawnable geometry')
     assert(c.Recovery >= 0 and c.Recovery <= 1 and c.FallSeconds >= 0.05 and c.FallSeconds <= 60, 'Invalid recovery or falling speed')
@@ -37,7 +37,7 @@ function Geometry.Normalize(cells)
         minX,minY,maxX,maxY = math.min(minX,p[1]),math.min(minY,p[2]),math.max(maxX,p[1]),math.max(maxY,p[2])
     end
     local result = {}
-    for _,p in ipairs(cells) do result[#result+1] = {p[1]-minX,p[2]-minY,material=p.material or 'standard',core=p.core} end
+    for _,p in ipairs(cells) do result[#result+1] = {p[1]-minX,p[2]-minY,material=p.material or 'standard',core=p.core,color=p.color} end
     table.sort(result,function(a,b) return a[2] == b[2] and a[1] < b[1] or a[2] < b[2] end)
     return result,maxX-minX+1,maxY-minY+1
 end
@@ -48,7 +48,7 @@ function Geometry.Key(cells)
 end
 function Geometry.Rotate(cells,turn)
     local result = {}
-    for _,p in ipairs(cells) do result[#result+1] = {turn == 1 and p[2] or -p[2],turn == 1 and -p[1] or p[1],material=p.material,core=p.core} end
+    for _,p in ipairs(cells) do result[#result+1] = {turn == 1 and p[2] or -p[2],turn == 1 and -p[1] or p[1],material=p.material,core=p.core,color=p.color} end
     return Geometry.Normalize(result)
 end
 function Geometry.Validate(cells,c)
@@ -97,6 +97,7 @@ function Game:Restart()
     end
     self.phase,self.previous,self.material,self.random,self.serial='fabrication',nil,self.c.StartingMaterial,self.c.Seed,0
     self.collection,self.queue,self.active,self.draft={}, {},nil,{}
+    self.editing,self.draftColor=nil,1
     self.score,self.lines,self.largest,self.cycles,self.processed,self.manufactured,self.recovered=0,0,0,0,0,0,0
     self.cycleCells,self.gravity,self.award=0,0,{base=0,recovered=0,carry=0}
     self.message='BUILD A CONNECTED SHAPE'
@@ -107,35 +108,92 @@ function Game:CheckSupply()
         self.phase='over'; self.message='INSUFFICIENT SUPPLY - R RESTART'
     end
 end
-function Game:Add(cells)
-    if self.phase ~= 'fabrication' then return false end
+function Game:CheckDraft(cells,index)
     local ok,message,shape=Geometry.Validate(cells,self.c)
+    if not ok then return false,message end
+    local original=index and self.collection[index]
+    if index and not original then return false,'PIECE NOT FOUND' end
+    if not index and #self.collection>=self.c.Capacity then return false,'COLLECTION FULL' end
+    local cost=#shape*self.c.CellCost
+    local delta=cost-(original and original.cost or 0)
+    if delta>self.material then return false,'NOT ENOUGH MATERIAL' end
+    local missing=self.c.MinBatch-#self.collection-(index and 0 or 1)
+    if self.material-delta<math.max(0,missing)*self.c.MinSize*self.c.CellCost then
+        return false,'RESERVE MATERIAL FOR MINIMUM BATCH'
+    end
+    return true,'VALID SHAPE',shape,cost
+end
+function Game:Add(cells,color)
+    if self.phase ~= 'fabrication' or self.editing then return false end
+    local ok,message,shape,cost=self:CheckDraft(cells)
     self.message=message
     if not ok then return false end
-    local cost=#shape*self.c.CellCost
-    if cost>self.material then self.message='NOT ENOUGH MATERIAL'; return false end
-    if #self.collection >= 12 then self.message='COLLECTION FULL'; return false end
-    -- Preserve enough material to finish a minimum batch; avoid optional overspending traps.
-    if self.material-cost < math.max(0,self.c.MinBatch-#self.collection-1)*self.c.MinSize*self.c.CellCost then
-        self.message='RESERVE MATERIAL FOR MINIMUM BATCH'; return false
-    end
+    color=color or self.draftColor
+    if type(color)~='number' or color~=math.floor(color) or color<1 or color>10 then self.message='INVALID COLOR'; return false end
+    for _,p in ipairs(shape) do p.color=color end
     self.serial=self.serial+1
-    self.collection[#self.collection+1]={id=self.serial,cells=shape,orientation=0,source='manufactured',cost=cost}
+    self.collection[#self.collection+1]={id=self.serial,cells=shape,orientation=0,source='manufactured',cost=cost,color=color}
     self.material=self.material-cost; self.manufactured=self.manufactured+cost
     self.message='PIECE ADDED'; return true
 end
 function Game:Remove(index)
-    if self.phase ~= 'fabrication' or not self.collection[index] then return false end
+    if self.phase ~= 'fabrication' or self.editing or not self.collection[index] then return false end
     local p=table.remove(self.collection,index)
     self.material=self.material+p.cost; self.manufactured=self.manufactured-p.cost
     self.message='PIECE REFUNDED'; return true
+end
+-- Drafts are private copies. Editing never removes/refunds the original piece.
+function Game:StartEdit(index)
+    if self.phase~='fabrication' or self.editing or not self.collection[index] then return false end
+    self.editing=index
+    self.draft=Geometry.Normalize(self.collection[index].cells)
+    self.draftColor=self.collection[index].color or 1
+    self.message='EDITING PIECE '..self.collection[index].id
+    return true
+end
+function Game:CancelEdit()
+    if self.phase~='fabrication' or not self.editing then return false end
+    self.editing=nil; self.draft={}; self.draftColor=1; self.message='EDIT CANCELED'
+    return true
+end
+function Game:SaveEdit()
+    if self.phase~='fabrication' or not self.editing then return false end
+    local ok,message,shape,cost=self:CheckDraft(self.draft,self.editing)
+    self.message=message
+    if not ok then return false end
+    local original=self.collection[self.editing]
+    local delta=cost-original.cost
+    for _,p in ipairs(shape) do p.color=self.draftColor end
+    self.collection[self.editing]={id=original.id,cells=shape,orientation=original.orientation,
+        source=original.source,cost=cost,color=self.draftColor}
+    self.material=self.material-delta; self.manufactured=self.manufactured+delta
+    self.editing=nil; self.draft={}; self.message='CHANGES SAVED'
+    return true
+end
+function Game:Paint(x,y,occupied)
+    if self.phase~='fabrication' or type(x)~='number' or type(y)~='number' or x~=math.floor(x) or y~=math.floor(y)
+        or x<0 or y<0 or x>=self.c.Grid or y>=self.c.Grid then return false end
+    for i,p in ipairs(self.draft) do
+        if p[1]==x and p[2]==y then
+            if not occupied then table.remove(self.draft,i); return true end
+            return false
+        end
+    end
+    if occupied then self.draft[#self.draft+1]={x,y,color=self.draftColor}; return true end
+    return false
+end
+function Game:SetColor(color)
+    if self.phase~='fabrication' or type(color)~='number' or color~=math.floor(color) or color<1 or color>10 then return false end
+    self.draftColor=color
+    for _,p in ipairs(self.draft) do p.color=color end
+    return true
 end
 function Game:Random(n)
     self.random=(self.random*1664525+1013904223)%4294967296
     return self.random%n+1
 end
 function Game:Begin()
-    if self.phase ~= 'fabrication' then return false end
+    if self.phase ~= 'fabrication' or self.editing then return false end
     if #self.collection<self.c.MinBatch then self.message='MAKE MINIMUM BATCH FIRST'; return false end
     self.queue={}
     for _,p in ipairs(self.collection) do self.queue[#self.queue+1]=p end
@@ -208,7 +266,7 @@ function Game:ClearRows()
 end
 function Game:Lock()
     local a=self.active
-    for _,p in ipairs(a.cells) do self.board[a.y+p[2]+1][a.x+p[1]+1]={material=p.material,core=p.core,piece=a.piece.id} end
+    for _,p in ipairs(a.cells) do self.board[a.y+p[2]+1][a.x+p[1]+1]={material=p.material,core=p.core,piece=a.piece.id,color=p.color or a.piece.color or 1} end
     self.processed=self.processed+1; self.active=nil
     self:ClearRows(); self:Spawn()
 end
@@ -232,13 +290,48 @@ function Game:Tick(dt,soft)
     return false
 end
 
--- Scene adapter. Pools are reused; the simulation remains independent of entities.
-local View = {}
-View.__index=View
-function View.New()
-    return setmetatable({pool={},used=0},View)
+-- Shared world-space UI geometry, used by both drawing and hit testing.
+local UI={TextBase=12,Ghost=10,Empty=11,Panel=48,Button=49,Disabled=50,Highlight=51}
+function UI.Grid(c)
+    return -5.5,1.0,7/c.Grid
 end
-function View:Item(name,mesh,x,y,s,z)
+function UI.Tile(index)
+    return {x=3+((index-1)%4)*3.5,y=1.5-math.floor((index-1)/4)*3.6,w=3.2,h=3.3}
+end
+function UI.Contains(r,x,y)
+    return x and x>=r.x and y>=r.y and x<r.x+r.w and y<r.y+r.h
+end
+function UI.Buttons(g,selected)
+    local fabrication=g.phase=='fabrication'
+    local valid=g:CheckDraft(g.draft,g.editing)
+    local piece=g.collection[selected]~=nil
+    return {
+        {id=g.editing and 'save' or 'add',label=g.editing and 'SAVE CHANGES' or 'ADD PIECE',x=-5.5,y=-3.3,w=7,h=1.3,enabled=fabrication and valid},
+        {id='clear',label='CLEAR BUILDER',x=-5.5,y=-4.9,w=7,h=1.3,enabled=fabrication and #g.draft>0},
+        {id='cancel',label='CANCEL EDIT',x=-5.5,y=-6.5,w=7,h=1.3,enabled=fabrication and g.editing~=nil},
+        {id='begin',label='BEGIN PROCESSING',x=-5.5,y=-8.3,w=7,h=1.5,enabled=fabrication and not g.editing and #g.collection>=g.c.MinBatch},
+        {id='edit',label='EDIT SELECTED',x=3,y=7,w=6.7,h=1.3,enabled=fabrication and not g.editing and piece},
+        {id='remove',label='REMOVE SELECTED',x=10,y=7,w=6.7,h=1.3,enabled=fabrication and not g.editing and piece}
+    }
+end
+function UI.Hit(g,selected,x,y)
+    if g.phase~='fabrication' or not x then return nil end
+    for _,b in ipairs(UI.Buttons(g,selected)) do if UI.Contains(b,x,y) then return 'button',b end end
+    local gx,gy,step=UI.Grid(g.c)
+    if UI.Contains({x=gx,y=gy,w=7,h=7},x,y) then return 'grid',math.floor((x-gx)/step),math.floor((y-gy)/step) end
+    for i=1,10 do
+        if UI.Contains({x=-5.5+(i-1)*0.7,y=-1.4,w=0.64,h=0.65},x,y) then return 'color',i end
+    end
+    if not g.editing then
+        for i=1,#g.collection do if UI.Contains(UI.Tile(i),x,y) then return 'piece',i end end
+    end
+end
+
+-- Rendering owns only pooled scene entities. All hit rectangles live in Layout.lua.
+local View={}
+View.__index=View
+function View.New() return setmetatable({pool={},used=0},View) end
+function View:Item(name,mesh,x,y,w,h,z)
     self.used=self.used+1
     local item=self.pool[self.used]
     if not item then item={entity=Aster.CreateEntity(name)}; self.pool[self.used]=item end
@@ -247,68 +340,96 @@ function View:Item(name,mesh,x,y,s,z)
     if item.mesh~=mesh then e:SetMeshRenderer('Assets/BlockForge.gltf',mesh); item.mesh=mesh end
     z=z or 0
     if item.x~=x or item.y~=y or item.z~=z then e:SetPosition(x,y,z); item.x,item.y,item.z=x,y,z end
-    if item.scale~=s then e:SetScale(s,s,s); item.scale=s end
+    h=h or w
+    if item.w~=w or item.h~=h then e:SetScale(w,h,1); item.w,item.h=w,h end
+end
+function View:Rect(name,mesh,r,z)
+    self:Item(name,mesh,r.x+r.w/2,r.y+r.h/2,r.w,r.h,z)
 end
 function View:Text(text,x,y,s)
-    s=math.max(0.6,s)
     for i=1,#text do
-        local ch=text:sub(i,i)
-        local n=string.find('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ',ch,1,true)
-        if n then self:Item('BlockForge text '..ch,2+n,x+(i-1)*0.48*s,y,s,0.8) end
+        local n=string.find('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ',text:sub(i,i),1,true)
+        if n then self:Item('BlockForge text '..text:sub(i,i),UI.TextBase+n-1,x+(i-1)*0.48*s,y,s,s,0.35) end
     end
 end
-function View:Render(g,cursorX,cursorY,selected)
+function View:Shape(piece,x,y,size,name)
+    local cells,w,h=Geometry.Normalize(piece.cells)
+    local scale=size/math.max(w,h)
+    for _,p in ipairs(cells) do
+        self:Item(name,(p.color or piece.color or 1)-1,x+(p[1]+0.5)*scale,y+(p[2]+0.5)*scale,scale,scale,0.12)
+    end
+end
+function View:Render(g,cursorX,cursorY,selected,mouseX,mouseY)
     self.used=0
     local c=g.c
-    local scale=math.min(1,10/c.Width,20/c.Height)
+    local boardScale=math.min(1,10/c.Width,20/c.Height)
     local function block(x,y,mesh,name,z)
-        self:Item(name or 'BlockForge board',mesh,-8+(x+0.5)*scale,-10+(y+0.5)*scale,scale,z or -0.2)
+        self:Item(name,mesh,-17+(x+0.5)*boardScale,-10+(y+0.5)*boardScale,boardScale,boardScale,z)
     end
     for y=0,c.Height-1 do for x=0,c.Width-1 do
-        block(x,y,g.board[y+1][x+1] and 0 or 2,'BlockForge cell '..x..' '..y)
+        local cell=g.board[y+1][x+1]
+        block(x,y,cell and (cell.color or 1)-1 or UI.Empty,'BlockForge cell '..x..' '..y,-0.2)
     end end
     if g.active and (g.phase=='processing' or g.phase=='paused') then
         local a=g.active
         local landing=a.y
         while g:Valid(a.cells,a.x,landing-1) do landing=landing-1 end
         for _,p in ipairs(a.cells) do
-            if g.phase~='over' then block(a.x+p[1],landing+p[2],1,'BlockForge ghost',0) end
-            block(a.x+p[1],a.y+p[2],0,'BlockForge active',0.1)
+            if landing~=a.y then block(a.x+p[1],landing+p[2],UI.Ghost,'BlockForge ghost',0) end
+            block(a.x+p[1],a.y+p[2],(p.color or a.piece.color or 1)-1,'BlockForge active',0.1)
         end
     end
-    self:Text('BLOCKFORGE',-8,11,1.2)
-    self:Text(string.upper(g.phase),4,11,1)
-    self:Text('MATERIAL '..g.material,4,9.8,0.7)
-    self:Text('SCORE '..g.score..' LINES '..g.lines,4,8.9,0.55)
-    self:Text('BATCH '..#g.collection..' MIN '..c.MinBatch,4,8,0.6)
-    local valid,message=Geometry.Validate(g.draft,c)
-    self:Text('COST '..#g.draft*c.CellCost,4,7,0.6)
-    self:Text(valid and 'VALID SHAPE' or message,4,6.2,0.45)
-    local gridScale=math.min(0.8,4/c.Grid)
-    for y=0,c.Grid-1 do for x=0,c.Grid-1 do
-        local occupied=false
-        for _,p in ipairs(g.draft) do if p[1]==x and p[2]==y then occupied=true end end
-        self:Item('BlockForge fabrication '..x..' '..y,occupied and 0 or 2,4+x*gridScale,1.7+y*gridScale,gridScale*0.9)
-    end end
-    if g.phase=='fabrication' then self:Item('BlockForge cursor',1,4+cursorX*gridScale,1.7+cursorY*gridScale,gridScale,0.6) end
-    self:Text('COLLECTION TAB SELECT BACKSPACE REFUND',4,0.6,0.32)
-    for i,piece in ipairs(g.collection) do
-        local x=4+((i-1)%6)*1.4
-        local y=-0.8-math.floor((i-1)/6)*1.8
-        self:Text((i==selected and 'S' or '')..i,x,y+0.8,0.35)
-        for _,p in ipairs(piece.cells) do self:Item('BlockForge manufactured '..piece.id,0,x+p[1]*0.22,y+p[2]*0.22,0.21) end
+    self:Text('BLOCKFORGE',-17,10.7,1.1)
+    self:Text(string.upper(g.phase),-5.5,10.7,1.1)
+    self:Text('MATERIAL '..g.material,-5.5,9.3,0.95)
+    self:Text('SCORE '..g.score..'  LINES '..g.lines,3,9.3,0.9)
+    if g.phase=='fabrication' or (g.phase=='paused' and g.previous=='fabrication') then
+        self:Text('COST '..#g.draft*c.CellCost,-5.5,8.4,0.85)
+        self:Text('BATCH '..#g.collection..' OF '..c.MinBatch,3,8.4,0.85)
+        local gx,gy,step=UI.Grid(c)
+        for y=0,c.Grid-1 do for x=0,c.Grid-1 do
+            local occupied=false
+            for _,p in ipairs(g.draft) do if p[1]==x and p[2]==y then occupied=true end end
+            self:Item('BlockForge fabrication '..x..' '..y,occupied and g.draftColor-1 or UI.Empty,
+                gx+(x+0.5)*step,gy+(y+0.5)*step,step*0.95,step*0.95,0.05)
+        end end
+        local hover,hx,hy=UI.Hit(g,selected,mouseX,mouseY)
+        if hover=='grid' then cursorX,cursorY=hx,hy end
+        self:Item('BlockForge cursor',UI.Highlight,gx+(cursorX+0.5)*step,gy+(cursorY+0.5)*step,step,step,0.2)
+        local valid,message=g:CheckDraft(g.draft,g.editing)
+        self:Text(valid and 'VALID SHAPE' or 'INVALID SHAPE',-5.5,0,0.8)
+        self:Text('COLOR',-5.5,-0.6,0.7)
+        for i=1,10 do
+            self:Rect('BlockForge color '..i,i-1,{x=-5.5+(i-1)*0.7,y=-1.4,w=0.64,h=0.65},0.05)
+            if g.draftColor==i then self:Rect('BlockForge selected color',UI.Highlight,{x=-5.5+(i-1)*0.7,y=-1.4,w=0.64,h=0.65},0.2) end
+        end
+        for _,b in ipairs(UI.Buttons(g,selected)) do
+            self:Rect('BlockForge button '..b.id,b.enabled and UI.Button or UI.Disabled,b,0)
+            local scale=math.min(0.86,(b.w-0.5)/(#b.label*0.48))
+            self:Text(b.label,b.x+0.25,b.y+0.4,scale)
+        end
+        self:Text(g.editing and 'EDIT DRAFT - ORIGINAL RETAINED' or 'MANUFACTURED - CLICK TO SELECT',3,5.8,0.8)
+        for i,piece in ipairs(g.collection) do
+            local r=UI.Tile(i)
+            self:Rect('BlockForge tile '..i,UI.Panel,r,-0.1)
+            if i==selected then self:Rect('BlockForge selected piece',UI.Highlight,r,0.2) end
+            self:Text('ID '..piece.id,r.x+0.2,r.y+2.6,0.75)
+            self:Shape(piece,r.x+0.25,r.y+0.15,2.2,'BlockForge manufactured '..piece.id)
+        end
+        self:Text('LEFT PLACE  RIGHT REMOVE',-5.5,-9.4,0.8)
+    else
+        self:Text('CURRENT',-4,7.2,1.1)
+        self:Text('NEXT',8,7.2,1.1)
+        if g.active then self:Shape({cells=g.active.cells,color=g.active.piece.color},-4,0.5,5,'BlockForge current preview') end
+        if g.queue[1] then self:Shape(g.queue[1],8,0.5,5,'BlockForge next') end
+        self:Text('ARROWS OR AD MOVE   DOWN SOFT DROP',-5.5,-2.5,0.95)
+        self:Text('X OR UP ROTATE   Z REVERSE',-5.5,-4,0.95)
+        self:Text('SPACE HARD DROP',-5.5,-5.5,1)
+        self:Text('P PAUSE   R RESTART',-5.5,-7,0.95)
     end
-    self:Text('NEXT',4,-4,0.6)
-    if g.queue[1] then
-        for _,p in ipairs(g.queue[1].cells) do self:Item('BlockForge next',0,7+p[1]*0.35,-4+p[2]*0.35,0.33) end
-    end
-    self:Text('BASE '..g.award.base..' RECOVER '..g.award.recovered..' CARRY '..g.award.carry,4,-5,0.4)
-    self:Text('MADE '..g.manufactured..' RECOVERED '..g.recovered,4,-5.8,0.4)
-    self:Text('PROCESSED '..g.processed..' CYCLES '..g.cycles..' BEST '..g.largest,4,-6.6,0.38)
-    self:Text(g.message,4,-7.4,0.37)
-    self:Text('GRID ARROWS SPACE TOGGLE ENTER ADD',4,-8.2,0.37)
-    self:Text('C CLEAR F PROCESS P PAUSE R RESTART',4,-9,0.37)
-    self:Text('PROCESS ARROWS ZX ROTATE SPACE DROP',4,-9.8,0.37)
+    self:Text('CYCLE '..g.cycles..'  BASE '..g.award.base..'  RECOVER '..g.award.recovered..'  CARRY '..g.award.carry,3,-7.5,0.8)
+    self:Text('P PAUSE  R RESTART',3,-8.7,0.8)
+    self:Text(g.message,-5.5,-10.6,0.8)
     for i=self.used+1,#self.pool do
         local item=self.pool[i]
         if item.mesh then item.entity:RemoveMeshRenderer(); item.mesh=nil end
@@ -319,25 +440,57 @@ function View:Destroy()
     self.pool={}
 end
 
-local game,view,controller,cursorX,cursorY,selected,direction,repeatTime,repeating
+local game,view,controller,camera,cursorX,cursorY,selected,direction,repeatTime,repeating,mouseX,mouseY,keyboardMode
 local function pressed(key) return Aster.Input.WasKeyPressed(key) end
 local function down(key) return Aster.Input.IsKeyDown(key) end
 local function render()
     selected=math.max(1,math.min(selected,#game.collection))
-    view:Render(game,cursorX,cursorY,selected)
+    view:Render(game,cursorX,cursorY,selected,not keyboardMode and mouseX or nil,not keyboardMode and mouseY or nil)
     local a=game.active
     local queue={}
     for _,p in ipairs(game.queue) do queue[#queue+1]=p.id end
-    controller:SetName(string.format('BlockForge phase=%s material=%d batch=%d processed=%d lines=%d score=%d cycles=%d recovered=%d largest=%d x=%d y=%d rotation=%d queue=%s seed=%d',
+    controller:SetName(string.format('BlockForge phase=%s material=%d batch=%d processed=%d lines=%d score=%d cycles=%d recovered=%d largest=%d x=%d y=%d rotation=%d queue=%s seed=%d selected=%d editing=%d color=%d draft=%d',
         game.phase,game.material,#game.collection,game.processed,game.lines,game.score,game.cycles,game.recovered,game.largest,
-        a and a.x or 0,a and a.y or 0,a and a.rotation or 0,table.concat(queue,','),game.c.Seed))
+        a and a.x or 0,a and a.y or 0,a and a.rotation or 0,table.concat(queue,','),game.c.Seed,selected,game.editing or 0,game.draftColor,#game.draft))
 end
 local function resetInput()
     cursorX,cursorY,selected,direction,repeatTime,repeating=0,0,1,0,0,false
+    mouseX,mouseY=nil,nil; keyboardMode=false
+end
+local function point(button)
+    local ox,oy,oz,dx,dy,dz
+    if button then ox,oy,oz,dx,dy,dz=Aster.Input.GetMousePressRay(button)
+    else ox,oy,oz,dx,dy,dz=Aster.Input.GetCursorRay() end
+    if not ox or math.abs(dz)<0.000001 then return nil end
+    local distance=-oz/dz
+    if distance<0 then return nil end
+    return ox+distance*dx,oy+distance*dy
+end
+local function action(name)
+    if name=='add' then
+        if game:Add(game.draft) then game.draft={}; selected=#game.collection end
+    elseif name=='clear' then game.draft={}; game.message='BUILDER CLEARED'
+    elseif name=='edit' then game:StartEdit(selected)
+    elseif name=='remove' then game:Remove(selected)
+    elseif name=='save' then game:SaveEdit()
+    elseif name=='cancel' then game:CancelEdit()
+    elseif name=='begin' then
+        if game.editing then game.message='FINISH OR CANCEL EDIT' else game:Begin() end
+        direction,repeatTime,repeating=0,0,false
+    end
+end
+local function fitCamera()
+    if not camera then return end
+    local w,h=Aster.Input.GetViewportSize()
+    if not w then return end
+    local fov=math.min(3.0,2*math.atan(math.max(12,18.5*h/w)/36))
+    local current,near,far=camera:GetCamera()
+    if math.abs(fov-current)>0.0001 then camera:SetCamera(fov,near,far) end
 end
 return {
     OnCreate=function(self)
         controller=self
+        for _,e in ipairs(Aster.GetEntities()) do if e:GetCamera() then camera=e; break end end
         local overrides,initial={},{}
         for _,e in ipairs(Aster.GetEntities()) do
             local name=e:GetName()
@@ -358,7 +511,11 @@ return {
         view=View.New(); resetInput(); render()
     end,
     OnUpdate=function(self,dt)
-        if not Aster.Input.IsFocused() then return end
+        fitCamera()
+        if not Aster.Input.IsFocused() then
+            if mouseX then mouseX,mouseY=nil,nil; render() end
+            return
+        end
         if pressed('R') then game:Restart(); resetInput(); render(); return end
         if pressed('P') then game:Pause(); direction,repeatTime,repeating=0,0,false; render(); return end
         if game.phase=='paused' or game.phase=='over' then return end
@@ -376,24 +533,46 @@ return {
             local interval=repeating and 0.075 or 0.2
             if repeatTime>=interval then dx=direction; repeatTime=repeatTime-interval; repeating=true end
         end
-        local changed=false
+        local px,py=point()
+        local changed=px~=mouseX or py~=mouseY
+        if changed then keyboardMode=false end
+        mouseX,mouseY=px,py
         if game.phase=='fabrication' then
+            if dx~=0 or pressed('Up') or pressed('Down') or pressed('W') or pressed('S') or pressed('Space') then keyboardMode=true end
             cursorX=math.max(0,math.min(game.c.Grid-1,cursorX+dx))
             if pressed('Up') or pressed('W') then cursorY=math.min(game.c.Grid-1,cursorY+1); changed=true end
             if pressed('Down') or pressed('S') then cursorY=math.max(0,cursorY-1); changed=true end
             if pressed('Space') then
-                local removed=false
-                for i,p in ipairs(game.draft) do
-                    if p[1]==cursorX and p[2]==cursorY then table.remove(game.draft,i); removed=true; break end
+                local occupied=false
+                for _,p in ipairs(game.draft) do if p[1]==cursorX and p[2]==cursorY then occupied=true end end
+                game:Paint(cursorX,cursorY,not occupied); changed=true
+            end
+            if pressed('C') then action('clear'); changed=true end
+            if pressed('Enter') then action(game.editing and 'save' or 'add'); changed=true end
+            if pressed('E') then action('edit'); changed=true end
+            if pressed('Q') then action('cancel'); changed=true end
+            if pressed('Tab') and not game.editing then selected=selected%math.max(1,#game.collection)+1; changed=true end
+            if pressed('Backspace') then action('remove'); changed=true end
+            for i=1,10 do if pressed(tostring(i%10)) then game:SetColor(i); changed=true end end
+            if pressed('F') then action('begin'); changed=true end
+            local leftClick=Aster.Input.WasMousePressed('Left')
+            local rightClick=Aster.Input.WasMousePressed('Right')
+            if leftClick or rightClick then
+                keyboardMode=false
+                local cx,cy=point(leftClick and 'Left' or 'Right')
+                local hit,value,cy=UI.Hit(game,selected,cx,cy)
+                if hit=='grid' and leftClick~=rightClick then
+                    game:Paint(value,cy,leftClick); game.message=select(2,game:CheckDraft(game.draft,game.editing))
+                elseif hit=='color' and leftClick then game:SetColor(value)
+                elseif hit=='piece' and leftClick then selected=value; game.message='SELECTED PIECE '..game.collection[value].id
+                elseif hit=='button' and leftClick then
+                    if value.enabled then action(value.id)
+                    elseif value.id=='add' or value.id=='save' then game.message=select(2,game:CheckDraft(game.draft,game.editing))
+                    elseif value.id=='begin' then game.message=game.editing and 'FINISH OR CANCEL EDIT' or 'MAKE MINIMUM BATCH FIRST'
+                    else game.message='ACTION UNAVAILABLE' end
                 end
-                if not removed then game.draft[#game.draft+1]={cursorX,cursorY} end
                 changed=true
             end
-            if pressed('C') then game.draft={}; changed=true end
-            if pressed('Enter') then if game:Add(game.draft) then game.draft={} end; changed=true end
-            if pressed('Tab') then selected=selected%math.max(1,#game.collection)+1; changed=true end
-            if pressed('Backspace') then game:Remove(selected); selected=math.min(selected,math.max(1,#game.collection)); changed=true end
-            if pressed('F') then game:Begin(); direction,repeatTime,repeating=0,0,false; changed=true end
         else
             if dx~=0 then game:Move(dx,0) end
             if pressed('Up') or pressed('X') then game:Rotate(1); changed=true end

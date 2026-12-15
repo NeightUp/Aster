@@ -16,6 +16,7 @@ function Game:Restart()
     end
     self.phase,self.previous,self.material,self.random,self.serial='fabrication',nil,self.c.StartingMaterial,self.c.Seed,0
     self.collection,self.queue,self.active,self.draft={}, {},nil,{}
+    self.editing,self.draftColor=nil,1
     self.score,self.lines,self.largest,self.cycles,self.processed,self.manufactured,self.recovered=0,0,0,0,0,0,0
     self.cycleCells,self.gravity,self.award=0,0,{base=0,recovered=0,carry=0}
     self.message='BUILD A CONNECTED SHAPE'
@@ -26,35 +27,92 @@ function Game:CheckSupply()
         self.phase='over'; self.message='INSUFFICIENT SUPPLY - R RESTART'
     end
 end
-function Game:Add(cells)
-    if self.phase ~= 'fabrication' then return false end
+function Game:CheckDraft(cells,index)
     local ok,message,shape=Geometry.Validate(cells,self.c)
+    if not ok then return false,message end
+    local original=index and self.collection[index]
+    if index and not original then return false,'PIECE NOT FOUND' end
+    if not index and #self.collection>=self.c.Capacity then return false,'COLLECTION FULL' end
+    local cost=#shape*self.c.CellCost
+    local delta=cost-(original and original.cost or 0)
+    if delta>self.material then return false,'NOT ENOUGH MATERIAL' end
+    local missing=self.c.MinBatch-#self.collection-(index and 0 or 1)
+    if self.material-delta<math.max(0,missing)*self.c.MinSize*self.c.CellCost then
+        return false,'RESERVE MATERIAL FOR MINIMUM BATCH'
+    end
+    return true,'VALID SHAPE',shape,cost
+end
+function Game:Add(cells,color)
+    if self.phase ~= 'fabrication' or self.editing then return false end
+    local ok,message,shape,cost=self:CheckDraft(cells)
     self.message=message
     if not ok then return false end
-    local cost=#shape*self.c.CellCost
-    if cost>self.material then self.message='NOT ENOUGH MATERIAL'; return false end
-    if #self.collection >= 12 then self.message='COLLECTION FULL'; return false end
-    -- Preserve enough material to finish a minimum batch; avoid optional overspending traps.
-    if self.material-cost < math.max(0,self.c.MinBatch-#self.collection-1)*self.c.MinSize*self.c.CellCost then
-        self.message='RESERVE MATERIAL FOR MINIMUM BATCH'; return false
-    end
+    color=color or self.draftColor
+    if type(color)~='number' or color~=math.floor(color) or color<1 or color>10 then self.message='INVALID COLOR'; return false end
+    for _,p in ipairs(shape) do p.color=color end
     self.serial=self.serial+1
-    self.collection[#self.collection+1]={id=self.serial,cells=shape,orientation=0,source='manufactured',cost=cost}
+    self.collection[#self.collection+1]={id=self.serial,cells=shape,orientation=0,source='manufactured',cost=cost,color=color}
     self.material=self.material-cost; self.manufactured=self.manufactured+cost
     self.message='PIECE ADDED'; return true
 end
 function Game:Remove(index)
-    if self.phase ~= 'fabrication' or not self.collection[index] then return false end
+    if self.phase ~= 'fabrication' or self.editing or not self.collection[index] then return false end
     local p=table.remove(self.collection,index)
     self.material=self.material+p.cost; self.manufactured=self.manufactured-p.cost
     self.message='PIECE REFUNDED'; return true
+end
+-- Drafts are private copies. Editing never removes/refunds the original piece.
+function Game:StartEdit(index)
+    if self.phase~='fabrication' or self.editing or not self.collection[index] then return false end
+    self.editing=index
+    self.draft=Geometry.Normalize(self.collection[index].cells)
+    self.draftColor=self.collection[index].color or 1
+    self.message='EDITING PIECE '..self.collection[index].id
+    return true
+end
+function Game:CancelEdit()
+    if self.phase~='fabrication' or not self.editing then return false end
+    self.editing=nil; self.draft={}; self.draftColor=1; self.message='EDIT CANCELED'
+    return true
+end
+function Game:SaveEdit()
+    if self.phase~='fabrication' or not self.editing then return false end
+    local ok,message,shape,cost=self:CheckDraft(self.draft,self.editing)
+    self.message=message
+    if not ok then return false end
+    local original=self.collection[self.editing]
+    local delta=cost-original.cost
+    for _,p in ipairs(shape) do p.color=self.draftColor end
+    self.collection[self.editing]={id=original.id,cells=shape,orientation=original.orientation,
+        source=original.source,cost=cost,color=self.draftColor}
+    self.material=self.material-delta; self.manufactured=self.manufactured+delta
+    self.editing=nil; self.draft={}; self.message='CHANGES SAVED'
+    return true
+end
+function Game:Paint(x,y,occupied)
+    if self.phase~='fabrication' or type(x)~='number' or type(y)~='number' or x~=math.floor(x) or y~=math.floor(y)
+        or x<0 or y<0 or x>=self.c.Grid or y>=self.c.Grid then return false end
+    for i,p in ipairs(self.draft) do
+        if p[1]==x and p[2]==y then
+            if not occupied then table.remove(self.draft,i); return true end
+            return false
+        end
+    end
+    if occupied then self.draft[#self.draft+1]={x,y,color=self.draftColor}; return true end
+    return false
+end
+function Game:SetColor(color)
+    if self.phase~='fabrication' or type(color)~='number' or color~=math.floor(color) or color<1 or color>10 then return false end
+    self.draftColor=color
+    for _,p in ipairs(self.draft) do p.color=color end
+    return true
 end
 function Game:Random(n)
     self.random=(self.random*1664525+1013904223)%4294967296
     return self.random%n+1
 end
 function Game:Begin()
-    if self.phase ~= 'fabrication' then return false end
+    if self.phase ~= 'fabrication' or self.editing then return false end
     if #self.collection<self.c.MinBatch then self.message='MAKE MINIMUM BATCH FIRST'; return false end
     self.queue={}
     for _,p in ipairs(self.collection) do self.queue[#self.queue+1]=p end
@@ -127,7 +185,7 @@ function Game:ClearRows()
 end
 function Game:Lock()
     local a=self.active
-    for _,p in ipairs(a.cells) do self.board[a.y+p[2]+1][a.x+p[1]+1]={material=p.material,core=p.core,piece=a.piece.id} end
+    for _,p in ipairs(a.cells) do self.board[a.y+p[2]+1][a.x+p[1]+1]={material=p.material,core=p.core,piece=a.piece.id,color=p.color or a.piece.color or 1} end
     self.processed=self.processed+1; self.active=nil
     self:ClearRows(); self:Spawn()
 end

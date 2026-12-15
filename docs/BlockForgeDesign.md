@@ -13,12 +13,23 @@ starvation policy and limitations. Future sections below are design goals, **not
 implemented systems**. Variable-size geometry is already supported by developer
 configuration; progression-driven variable-size manufacturing remains future work.
 
+## Milestone 01B: implemented usability
+
+Mouse fabrication, enabled/disabled buttons, directly selectable collection tiles,
+transactional geometry/color editing and ten cosmetic piece colors are implemented.
+Color metadata follows cells through normalization, rotation, delivery, settling and
+row compaction, with no color-based gameplay rules. Solid joined geometric glyphs
+replace the previous separated pixel islands. Reusable Aster viewport/camera rays
+support embedded editor and standalone picking with focus, bounds and occlusion gates.
+
 ## Manufacturing: planned
 
 - Variable-size custom shapes as a progression mechanic.
 - Per-cycle allowances for straight, single-bend, double-bend, compact and branched shapes.
 - Expanded manufacturing capabilities through upgrades.
 - Optional fabrication time limits.
+- Possible unlockable individual-cell cosmetic coloring. Ordinary piece colors
+  are currently unrestricted cosmetics, with no matching/scoring effects.
 
 ## Logistics: planned
 
@@ -42,7 +53,9 @@ There is currently no rotation cost or limit.
 ## Special cores: planned
 
 Cores occupy individual cells within manufactured pieces. The generic cell data
-has metadata slots only; none of these effects are implemented.
+has material, color and core metadata slots; none of these effects are implemented.
+Future core indicators require an additional symbol/shape so cosmetic colors alone
+do not identify special behavior.
 
 | Category | Core | Intended effect |
 | --- | --- | --- |

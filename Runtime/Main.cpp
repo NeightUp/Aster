@@ -186,6 +186,7 @@ int main(int argc, char** argv)
 		if (benchmark)
 			windowSettings.Title += " benchmark";
 		Aster::Window window(windowSettings);
+		Aster::InputState gameplayInput;
 		Aster::InputState benchmarkInput; // Fixed, focused, empty gameplay input for reproducible measurements.
 		if (smoke)
 			std::cout << "Smoke: window ready\n";
@@ -216,7 +217,7 @@ int main(int argc, char** argv)
 				scripts = std::make_unique<Aster::ScriptWorld>(
 					*scene, [&](std::string_view asset) { return Aster::LoadScriptSource(sceneRoot, asset); },
 					physics.get(), [&](std::string_view asset) { return Aster::LoadPrefab(sceneRoot, asset); },
-					audio.get(), benchmark ? &benchmarkInput : &window.GetInput());
+					audio.get(), benchmark ? &benchmarkInput : &gameplayInput);
 			renderer = std::make_unique<Aster::SceneRenderer>(context.GetRHIDevice());
 			renderer->Update(*scene, sceneRoot);
 			if (smoke)
@@ -271,6 +272,24 @@ int main(int argc, char** argv)
 		{
 			const auto frameStarted = benchmark ? std::chrono::steady_clock::now() : previousTime;
 			window.PollEvents();
+			gameplayInput = window.GetInput();
+			const auto [logicalWidth, logicalHeight] = window.GetSize();
+			const auto [pixelWidth, pixelHeight] = window.GetFramebufferSize();
+			if (renderer && logicalWidth > 0 && logicalHeight > 0 && pixelWidth > 0 && pixelHeight > 0)
+			{
+				const Aster::InputViewport mapping{
+					{0, 0},
+					{logicalWidth, logicalHeight},
+					camera.GetProjection(static_cast<float>(pixelWidth) / static_cast<float>(pixelHeight)) *
+						cameraTransform.GetViewMatrix()};
+				gameplayInput.SetViewport(mapping);
+				benchmarkInput.SetViewport(mapping);
+			}
+			else
+			{
+				gameplayInput.ClearViewport();
+				benchmarkInput.ClearViewport();
+			}
 			auto now = std::chrono::steady_clock::now();
 			double elapsed = std::chrono::duration<double>(now - previousTime).count();
 			previousTime = now;
@@ -306,6 +325,7 @@ int main(int argc, char** argv)
 										  }
 									  }
 									  window.EndInputTick();
+									  gameplayInput.EndTick();
 									  if (benchmark)
 										  benchmarkInput.EndTick();
 									  if (smoke && simulationSteps == 0)

@@ -2873,3 +2873,82 @@ readability and physical controls remain for the user. Fabrication currently use
 the documented keyboard fallback because Lua lacks viewport-to-scene conversion;
 mouse fabrication is not implemented. Linux/macOS native or sanitizer runs were
 not performed on this Windows host. No broader distribution acceptance is claimed.
+
+## BlockForge Milestone 01B — 2026-12-14
+
+### Debug validation
+
+`./tools/Build.ps1 -GpuTests` configured/built and passed **119/119** entries in
+237.22 seconds (`build/blockforge-01b-debug-accepted.log`), including all 28
+GPU-labelled and five GUI-labelled checks. This includes real BlockForge and
+BlockFall gameplay, runtime and exported startup, the new projection-scale
+invariance cases, shared input snapshots and editor focus/occlusion checks.
+
+### Release validation
+
+`./tools/Build.ps1 -Preset release -GpuTests` configured/built and passed
+**119/119** entries in 143.23 seconds (`build/blockforge-01b-release-accepted.log`).
+The earlier non-GPU Debug run passed 90/90. Final suites include the strengthened
+keyboard/mouse cursor handoff, all twelve collection slots, edit/refund/color
+assertions and actual GPU projection/readback-to-ray correspondence. These are
+observed local Windows results; no CI or non-Windows result is inferred.
+
+### Behavior coverage
+
+Tests cover offset and half-open viewport bounds, logical DPI/resize scaling,
+rotated cameras, homogeneous projection scaling, singular/nonfinite inputs,
+strong mapping replacement guarantees, focus/occlusion suppression, and press-edge
+positions independent of subsequent cursor motion. Real ImGui overlapping-window
+checks exercise routing; a GPU triangle projection/readback test confirms the ray
+corresponds to the rendered top-left-origin pixel location. Playback uses the
+owned authored-camera snapshot and preserves the authoring-camera choice.
+
+The actual bundled BlockForge code is checked against all six source modules.
+PlaySession mouse input drives placement/removal, colors, enabled/disabled buttons,
+direct selection, editing/save/cancel, invalid edits/clicks, Processing restrictions,
+and keyboard navigation while the pointer rests on another cell. Pure assertions
+call those same game functions for cost deltas, reserve guarantees, refund integrity,
+ID/order preservation, metadata ownership, all twelve tiles, deterministic delivery,
+color-preserving rotation/settling/row compaction, pause and restart. The authoring
+document remains unchanged. Existing engine and BlockFall checks remain intact.
+
+### Graphical and standalone checks
+
+Windows native computer-use inspection reproduced fragmented old geometric letters
+in the existing editor session. The new Vulkan standalone view was inspected at a
+1280 by 720 content size: joined letter strokes were solid/readable, enabled buttons
+were distinct, and mouse construction, palette choice, collection preview, edit,
+draft-only recoloring and Save were exercised. The original colored preview stayed
+unchanged during editing; Save updated it with the same ID and material balance.
+
+Embedded editor Play was inspected with ordinary docked and larger viewport layouts.
+The activation click was consumed, the next click placed the targeted cell, and
+right-click removed it without camera orbit. These placement/removal checks were
+repeated against the final Release editor, including the post-NewFrame routing
+path. The final UI keeps the full default layout in the visible game image; very
+small docked views still need enlargement for comfortable text/preview size.
+The last Release inspection used --no-layout and stopped play without authoring edits.
+
+The final Release export smoke test created/verified/extracted a real archive and
+started it from an unrelated directory. A copy is available locally as
+`build/BlockForge-M01B.zip`, extracted under `build/BlockForge-M01B/`.
+`py tools/ExportGame.py verify build/BlockForge-M01B.zip` returned ok with 32 payload
+files. The copied executable separately presented eight frames, ran eight fixed
+steps and updated one script instance successfully. Packages/builds are uncommitted.
+
+### Review and limitations
+
+The entire diff was reviewed for API safety, ownership, naming, source/bundle
+consistency, edit atomicity, economy invariants, input focus/routing and milestone
+scope. Both working and staged git diff --check passed. No dependency, font license,
+BlockFall source/asset or branding change was introduced. The geometric font remains
+an interim uppercase/digit solution, without anti-aliasing, shaping or hinting;
+its prior per-pixel gutters were removed rather than merely scaled up.
+
+Dragging/painting, mouse Processing controls and the explicitly deferred gameplay
+systems remain unimplemented. Physical multi-monitor DPI changes, accessibility,
+color-vision differentiation and extended player usability are for subsequent
+manual playtesting; automated DPI math does not establish all hardware behavior.
+Linux/macOS native and sanitizer execution were not performed on this Windows host.
+The manual acceptance checklist is in BlockForge.md. Stop here for user feedback
+before expanding gameplay.

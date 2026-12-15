@@ -105,4 +105,69 @@ assert(h.cycleCells==10)
 h=Game.New(configuration({Width=4,Height=8,MinSize=1,MaxSize=5,MaxWidth=5,MaxHeight=5,MinBatch=1,OriginalOrientation=false}))
 assert(h:Add({{0,0},{1,0},{2,0},{3,0},{0,1}})); h:Begin()
 assert(h.phase=='processing' or h.phase=='over')
+-- Transactional editing: delta accounting, identity, ordering and ownership.
+local edit=Game.New(configuration({MinSize=1,MaxSize=8,MaxWidth=5,MaxHeight=5,MinBatch=2,StartingMaterial=12}))
+assert(edit:Add(square,3) and edit:Add(line,5))
+local firstPiece,secondPiece=edit.collection[1],edit.collection[2]
+local material=edit.material
+assert(edit:StartEdit(1) and edit.draftColor==3)
+assert(edit.draft~=firstPiece.cells and edit.draft[1]~=firstPiece.cells[1])
+assert(edit:Paint(0,0,false)); edit:SetColor(7)
+assert(firstPiece.cells[1].color==3)
+assert(edit:CancelEdit() and edit.collection[1]==firstPiece and edit.material==material)
+assert(not edit:CancelEdit() and not edit:SaveEdit())
+assert(edit:StartEdit(1)); edit.draft={{0,0},{2,0}}
+assert(not edit:SaveEdit() and edit.collection[1]==firstPiece and edit.material==material)
+edit.draft={{0,0},{1,0},{2,0},{3,0},{4,0},{0,1},{1,1},{2,1}}
+edit.material=0
+assert(not edit:SaveEdit() and edit.collection[1]==firstPiece)
+edit.material=material
+assert(edit:SaveEdit() and edit.material==0 and edit.collection[1].id==firstPiece.id and edit.collection[2]==secondPiece)
+assert(edit:StartEdit(1)); edit.draft={{0,0}}; edit:SetColor(10)
+assert(edit:SaveEdit() and edit.material==7 and edit.collection[1].cost==1 and edit.collection[1].cells[1].color==10)
+assert(not edit:SaveEdit() and edit.material==7)
+assert(edit:StartEdit(1) and not edit:Remove(1) and not edit:Begin() and not edit:Add(square))
+edit:Pause(); assert(not edit:SaveEdit() and not edit:CancelEdit()); edit:Pause()
+assert(edit:CancelEdit() and edit:Remove(1) and edit.material==8)
+assert(not edit:SetColor(11) and not edit:SetColor(1.5))
+-- Remaining minimum-batch resources remain reserved when editing a partial batch.
+edit=Game.New(configuration({MinSize=1,MaxSize=8,MaxWidth=5,MaxHeight=5,MinBatch=3,StartingMaterial=5}))
+assert(edit:Add({{0,0}}) and edit:StartEdit(1))
+edit.draft=square
+assert(not edit:SaveEdit() and edit.material==4 and edit.collection[1].cost==1)
+edit:Restart(); assert(not edit.editing and edit.draftColor==1 and #edit.draft==0)
+-- Idempotent mouse operations and shared button/collection layout.
+assert(edit:Paint(0,0,true) and not edit:Paint(0,0,true) and #edit.draft==1)
+assert(not edit:Paint(-1,0,true) and not edit:Paint(8,0,false))
+assert(edit:Paint(0,0,false) and not edit:Paint(0,0,false) and #edit.draft==0)
+local hit,button=UI.Hit(edit,1,-4,-2.8)
+assert(hit=='button' and button.id=='add' and not button.enabled)
+assert(UI.Hit(edit,1,40,40)==nil)
+assert(UI.Hit(edit,1,nil,nil)==nil)
+assert(UI.Hit(edit,1,-5.4,1.1)=='grid')
+edit.phase='processing'; assert(UI.Hit(edit,1,-5.4,1.1)==nil)
+-- Cosmetic colors follow real rotations, delivery, locking and compaction.
+edit=Game.New(configuration({MinBatch=1,RandomDelivery=false}))
+assert(edit:Add(line,8)); edit:Begin(); assert(edit.active.piece.color==8)
+edit:Rotate(1)
+for _,p in ipairs(edit.active.cells) do assert(p.color==8) end
+edit:Drop()
+local colored=0
+for _,r in ipairs(edit.board) do for _,p in pairs(r) do assert(p.color==8); colored=colored+1 end end
+assert(colored==4)
+for x=1,10 do edit.board[1][x]={color=4,material='standard'} end
+edit.board[2][10]={color=9,material='standard',piece=99}
+edit:ClearRows(); assert(edit.board[1][10].color==9 and edit.board[1][10].piece==99)
+-- Every configured collection slot is selectable without scrolling or undersized geometry.
+local capacity=Game.New(configuration({StartingMaterial=100,Capacity=12}))
+for i=1,12 do assert(capacity:Add(square,(i-1)%10+1)) end
+assert(not capacity:Add(square) and capacity.material==52)
+for i=1,12 do
+    local r=UI.Tile(i)
+    local hit,index=UI.Hit(capacity,1,r.x+r.w/2,r.y+r.h/2)
+    assert(hit=='piece' and index==i and r.x+r.w<=17 and r.y>=-6)
+end
+local original=capacity.collection[12]
+assert(capacity:StartEdit(12)); capacity:SetColor(6); assert(capacity:SaveEdit())
+assert(capacity.collection[12].id==original.id and capacity.collection[12].color==6)
 return {OnCreate=function(self) self:SetName('BlockForge simulation passed') end}

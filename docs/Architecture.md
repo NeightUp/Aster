@@ -736,3 +736,29 @@ BlockForge's local Windows Debug and Release GPU-enabled builds each passed all
 checks. Developer presets/public generation and a copied standalone archive were
 also checked. Manual usability and non-Windows/sanitizer validation remain open;
 see [Validation.md](Validation.md) for exact outcomes and limits.
+
+## BlockForge Milestone 01B usability
+
+Aster now accepts an owned InputViewport snapshot: actual game-image logical
+rectangle, displayed camera projection and an occlusion gate. InputState provides
+current and first-press-position world rays plus logical image dimensions through
+three read-only Lua functions. Validation/inversion is in the headless runtime
+core; hosts own window/viewport/DPI knowledge. Existing raw input queries retain
+their behavior. The editor uses the authored camera during playback, restores its
+authoring camera choice on Stop, gates pointer input after ImGui NewFrame, releases
+capture for overlaid windows/popups and forbids editor camera navigation during
+playback. The standalone host maps logical window bounds through framebuffer-aspect
+projection. No BlockForge coordinates or mechanics entered engine code.
+
+BlockForge now shares Layout.lua rectangles between rendering and hit testing,
+with discrete mouse placement/removal, click buttons, all twelve collection tiles,
+transactional edits, stable IDs and ten cosmetic colors stored on pieces/cells.
+Editing leaves the original intact until save and adjusts only cost differences;
+geometry/color metadata survives delivery, rotation, locking and row compaction.
+The existing economy and seeded shuffle are preserved. Joined glyph row strokes
+remove the prior per-pixel gutters; readable spacing and depth layers replace the
+old crowded layout without a font/dependency addition. Physical Windows graphical
+checks reproduced the old text issue and confirmed the new standalone/editor UI
+and mouse interactions. Exact automated outcomes and remaining manual/platform
+limits are recorded in Validation.md. No drag painting, mouse Processing controls,
+core effects, progression or new economy system is implemented.

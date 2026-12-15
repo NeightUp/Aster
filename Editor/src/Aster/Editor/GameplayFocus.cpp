@@ -1,9 +1,18 @@
 #include "Aster/Editor/GameplayFocus.h"
 #include <imgui.h>
+#include <imgui_internal.h>
 #include <stdexcept>
 
 namespace Aster
 {
+	bool GameplayFocus::IsPointerOverViewport(const char* viewportName)
+	{
+		const auto* context = ImGui::GetCurrentContext();
+		if (!context || !viewportName)
+			throw std::invalid_argument("Viewport routing requires an ImGui context and name");
+		const auto* viewport = ImGui::FindWindowByName(viewportName);
+		return viewport && context->HoveredWindow == viewport && context->OpenPopupStack.empty();
+	}
 	bool GameplayFocus::Capture(const InputState& input, bool running)
 	{
 		if (!running || !input.IsFocused() || input.IsKeyDown(Key::Escape))

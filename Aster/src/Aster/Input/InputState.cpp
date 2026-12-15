@@ -71,6 +71,8 @@ namespace Aster
 			return;
 		if (state.Down != down)
 		{
+			if (down && !state.Pressed)
+				state.PressCursor = m_Cursor;
 			(down ? state.Pressed : state.Released) = true;
 			state.Down = down;
 		}
@@ -108,6 +110,64 @@ namespace Aster
 			release(m_Mouse);
 			m_Scroll = glm::dvec2(0);
 		}
+	}
+	void InputState::SetViewport(const InputViewport& viewport)
+	{
+		for (int i = 0; i < 2; ++i)
+			if (!std::isfinite(viewport.Origin[i]) || std::abs(viewport.Origin[i]) > 1e9 ||
+				!std::isfinite(viewport.Size[i]) || viewport.Size[i] <= 0 || viewport.Size[i] > 1e9)
+				throw std::invalid_argument("Viewport requires finite origin and positive logical size within 1e9");
+		for (int column = 0; column < 4; ++column)
+			for (int row = 0; row < 4; ++row)
+				if (!std::isfinite(viewport.ViewProjection[column][row]))
+					throw std::invalid_argument("Viewport projection must be finite");
+		const glm::dmat4 matrix(viewport.ViewProjection);
+		const auto determinant = glm::determinant(matrix);
+		if (!std::isfinite(determinant) || determinant == 0)
+			throw std::invalid_argument("Viewport projection must be invertible");
+		const auto inverse = glm::inverse(matrix);
+		for (int column = 0; column < 4; ++column)
+			for (int row = 0; row < 4; ++row)
+				if (!std::isfinite(inverse[column][row]))
+					throw std::invalid_argument("Viewport inverse projection must be finite");
+		m_Viewport = viewport;
+		m_InverseViewProjection = inverse;
+	}
+	void InputState::ClearViewport()
+	{
+		m_Viewport.reset();
+	}
+	std::optional<glm::dvec2> InputState::GetViewportSize() const
+	{
+		return m_Viewport ? std::optional(m_Viewport->Size) : std::nullopt;
+	}
+	std::optional<CursorRay> InputState::GetCursorRay() const
+	{
+		return RayAt(m_Cursor);
+	}
+	std::optional<CursorRay> InputState::GetMousePressRay(MouseButton button) const
+	{
+		const auto& state = m_Mouse[Index(button, m_Mouse.size())];
+		return state.Pressed ? RayAt(state.PressCursor) : std::nullopt;
+	}
+	std::optional<CursorRay> InputState::RayAt(glm::dvec2 position) const
+	{
+		if (!m_Focused || !m_Viewport || !m_Viewport->PointerEnabled)
+			return std::nullopt;
+		const auto uv = (position - m_Viewport->Origin) / m_Viewport->Size;
+		if (uv.x < 0 || uv.y < 0 || uv.x >= 1 || uv.y >= 1)
+			return std::nullopt;
+		// Public camera projection already flips Y: top-left maps to NDC (-1,-1).
+		auto nearPoint = m_InverseViewProjection * glm::dvec4(uv * 2.0 - 1.0, 0, 1);
+		auto farPoint = m_InverseViewProjection * glm::dvec4(uv * 2.0 - 1.0, 1, 1);
+		if (nearPoint.w == 0 || farPoint.w == 0)
+			return std::nullopt;
+		const auto origin = glm::dvec3(nearPoint) / nearPoint.w;
+		const auto delta = glm::dvec3(farPoint) / farPoint.w - origin;
+		const auto length = glm::length(delta);
+		if (!std::isfinite(length) || length == 0)
+			return std::nullopt;
+		return CursorRay{origin, delta / length};
 	}
 	void InputState::EndTick()
 	{
