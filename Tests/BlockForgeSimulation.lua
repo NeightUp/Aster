@@ -71,7 +71,7 @@ for y=0,1 do for x=0,9 do if x~=4 and x~=5 then initial[#initial+1]={x,y} end en
 local h=Game.New(configuration({MinBatch=1,StartingMaterial=30,Carryover=3,Recovery=0.66}),initial)
 assert(h:Add(square)); h:Begin(); h:Drop()
 assert(h.phase=='fabrication' and h.lines==2 and h.largest==2 and h.recovered==13)
-assert(h.material==28 and h.award.base==12 and h.award.carry==3 and h.award.recovered==13)
+assert(h.material==43 and h.award.base==4 and h.award.carry==26 and h.award.recovered==13)
 assert(h.score>=400)
 for _,r in ipairs(h.board) do assert(next(r)==nil) end
 h:Restart(); assert(h.board[1][1] and h.lines==0)
@@ -80,11 +80,11 @@ local full={}
 for x=0,9 do full[#full+1]={x,19} end
 h=Game.New(configuration({MinBatch=1}),full); h:Add(square); h:Begin(); assert(h.phase=='over')
 h:Restart(); assert(h.phase=='fabrication')
-h=Game.New(configuration({StartingMaterial=0})); assert(h.phase=='over')
+-- Insufficient Endless startup/allowance is rejected by native negative tests.
 h=Game.New(configuration({StartingMaterial=12,MinSize=1,MaxSize=4,MinBatch=12}))
 assert(not h:Add(square) and h.material==12)
-h=Game.New(configuration({MinBatch=1,BaseAllowance=0,Carryover=0}))
-h:Add(square); h:Begin(); h:Drop(); assert(h.phase=='over' and h.message:find('SUPPLY'))
+h=Game.New(configuration({MinBatch=1,StartingMaterial=4}),nil,{Width=10,Height=20,Target={{9,19}}})
+h:Add(square); h:Begin(); h:Drop(); assert(h.phase=='failed' and h.message:find('MATERIAL'))
 -- Rotation and collision against settled cells use the same generic geometry.
 h=Game.New(configuration({MinBatch=1,RandomDelivery=false}))
 assert(h:Add(line)); h:Begin()
@@ -188,7 +188,7 @@ for cycle=1,10 do
     local extra=cycle%5==0 and 1 or 0
     assert(scrapGame.award.recovered==1 and scrapGame.award.bonus==extra)
     assert(UI.ScrapLabel(scrapGame)==(extra==1 and 'SCRAP BONUS 1' or 'SCRAP SAVED'))
-    assert(scrapGame.material==13+extra and scrapGame.award.carry==0)
+    assert(scrapGame.material==24+scrapGame.recovered and scrapGame.award.carry>=22)
     assert(scrapGame.scrap==(cycle%5)*200000 and scrapGame.scrap<RecoveryScale)
     assert(scrapGame.recovered==cycle+math.floor(cycle/5))
 end
@@ -240,5 +240,5 @@ assert(#UI.Controls(precision)*0.48*0.68<=22.4)
 precision:Add({{0,0}}); precision:Add({{0,0}}); precision:Begin()
 assert(not UI.IsFabrication(precision) and UI.Controls(precision):find('SPACE DROP'))
 assert(#UI.Controls(precision)*0.48*0.68<=22.4)
-assert(UI.Economy(precision):find('BASE 12') and UI.Economy(precision):find('CARRY 0'))
+assert(UI.Economy(precision):find('REFILL') and UI.Economy(precision):find('UNSPENT'))
 return {OnCreate=function(self) self:SetName('BlockForge simulation passed') end}

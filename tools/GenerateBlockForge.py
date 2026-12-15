@@ -9,7 +9,7 @@ from pathlib import Path
 import struct
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ('Config', 'Geometry', 'Simulation', 'Layout', 'Presentation', 'Main')
+MODULES = ('Config', 'Geometry', 'Economy', 'Objectives', 'WorkOrders', 'Simulation', 'Reference', 'Career', 'Layout', 'Presentation', 'Screens', 'Main')
 
 
 def generate(public=False, fixture='empty'):
@@ -76,6 +76,8 @@ def generate(public=False, fixture='empty'):
     for name, material in [('Panel', 13), ('Button', 14), ('Disabled', 15)]:
         mesh([(-0.5, -0.5, 1, 1)], material, name)
     mesh(outline, 16, 'Selection outline')
+    for name, material in [('Missing target', 1), ('Correct target', 4), ('Unwanted cell', 2)]:
+        mesh(outline, material, name)
     gltf = {'asset': {'version': '2.0', 'generator': 'Aster BlockForge'},
             'extensionsUsed': ['KHR_materials_unlit'], 'materials': materials,
             'meshes': meshes, 'accessors': accessors, 'bufferViews': views,

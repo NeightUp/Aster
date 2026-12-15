@@ -1,5 +1,57 @@
 # BlockForge design
 
+## Revised direction and Milestone 02: implemented
+
+BlockForge is an industrial workstation and engineering puzzle simulator. Career
+work orders transform a specified starting chamber into an exact finished blueprint;
+line clearing is a tool for that transformation. Career is the primary menu mode.
+Endless remains an independent survival experience using the same simulation.
+
+Milestone 02 implements three introductory training assignments, four handcrafted
+ordinary jobs, a three-offer selection terminal, exact occupancy and waste inspection,
+blueprint preview/overlay, session career reserves and credits, fractional scrap,
+one-time settlement and reports. Reference replays use real fabrication, delivery,
+movement, settling and clearing. Training is tested across all batch permutations;
+ordinary jobs have documented tested seeds. The game guide records the actual
+economic rules and limits. Career progress currently ends when the executable closes.
+There is no equipment shop, reputation system or disk save implementation.
+
+## Career progression: planned
+
+Reputation should reflect successes, efficiency and failures, influencing complexity
+and compensation. Lower reputation should offer simpler and recovery-oriented jobs;
+purchased equipment is retained. Every career must have a viable economic recovery
+path. Qualifications and promotion to Operations Manager provide a career victory
+condition rather than an indefinitely escalating survival requirement.
+
+## Precision equipment: planned
+
+Purchases may unlock one-cell and two-cell fabrication, variable piece sizes, lower
+minimum batches and single/double-piece overrides. Precision capabilities may use
+cycle-based cooldowns or limited charges, with purchasable cooldown improvements.
+These extend the logistics, recovery, rotation-budget and shape restrictions below.
+No such restrictions or upgrades are implemented in the current career.
+
+## Post-career Management Mode: planned
+
+Final promotion unlocks engineering puzzles using installed equipment. Individual
+operating budgets buy materials and consumable tools instead of accumulating career
+compensation. The emphasis shifts toward puzzle solutions and budget efficiency.
+
+## Custom work orders and Fabrication Laboratory: planned
+
+A future editor could author starting/target boards, constraints, equipment and
+budgets. Publishing could require the creator to complete the challenge and record
+a valid solution as certification. A separate Fabrication Laboratory could support
+practice, creative construction, custom blueprints and pixel art.
+
+## Verified generation and Neural Lab: planned
+
+Procedural work orders must use actual simulation rules and attach known legal
+solutions. Future agents could research fabrication, placement, multi-cycle planning,
+generation, difficulty and economic optimization. Current deterministic reference
+tests are useful foundations, not a procedural generator or a stable agent protocol.
+
 ## Milestone 01: implemented
 
 A distinct Aster project runs custom connected cell pieces using public Lua APIs.
@@ -38,6 +90,10 @@ a manufacturing surface, inventory rack, processing monitor and compact cycle
 receipt. This is a presentation direction, not an implemented terminal, commercial
 artwork pass or new gameplay system. Keep operational feedback readable before
 adding decorative chrome or animation.
+
+The long-term identity is an original static industrial terminal which evolves as
+equipment is installed. The current career terminal is functional prototype UI;
+commercial artwork and elaborate animation remain deferred.
 
 ## Manufacturing: planned
 
@@ -85,6 +141,8 @@ do not identify special behavior.
 | Triggered | Amplifier Core | Increase rewards for the line-clear event consuming it |
 
 Cores may be bankable consumable rewards; other rewards may expire after one cycle.
+Reinforced, anchored, protected and tool-restricted materials are also future work.
+Current designated waste is ordinary removable material with tracked identity.
 
 ## Rewards and progression: planned
 
@@ -93,7 +151,7 @@ Cores may be bankable consumable rewards; other rewards may expire after one cyc
 - Permanent upgrades lasting the current run.
 - Bankable consumable components and temporary non-bankable benefits.
 - Fabrication, logistics, recovery, handling and specialization upgrades.
-- Optional production contracts.
+- Richer production contracts beyond the current handcrafted work orders.
 - Adaptive production pressure rather than relying solely on increasing falling speed.
 
 ## Design philosophy

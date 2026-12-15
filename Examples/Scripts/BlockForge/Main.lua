@@ -1,15 +1,21 @@
-local game,view,controller,camera,cursorX,cursorY,selected,direction,repeatTime,repeating,mouseX,mouseY,keyboardMode
+local game,view,controller,camera,cursorX,cursorY,selected,direction,repeatTime,repeating,mouseX,mouseY,keyboardMode,app,settings,initial
 local function pressed(key) return Aster.Input.WasKeyPressed(key) end
 local function down(key) return Aster.Input.IsKeyDown(key) end
 local function render()
+    if app.screen~='game' then
+        view:RenderScreen(app)
+        controller:SetName(string.format('BlockForge screen=%s credits=%d reserve=%d training=%d completed=%d failed=%d',
+            app.screen,app.career.credits,app.career.reserve,app.career.training,app.career.completed,app.career.failed))
+        return
+    end
     selected=math.max(1,math.min(selected,#game.collection))
-    view:Render(game,cursorX,cursorY,selected,not keyboardMode and mouseX or nil,not keyboardMode and mouseY or nil)
+    view:Render(game,cursorX,cursorY,selected,not keyboardMode and mouseX or nil,not keyboardMode and mouseY or nil,app)
     local a=game.active
     local queue={}
     for _,p in ipairs(game.queue) do queue[#queue+1]=p.id end
-    controller:SetName(string.format('BlockForge phase=%s material=%d batch=%d processed=%d lines=%d score=%d cycles=%d recovered=%d largest=%d x=%d y=%d rotation=%d queue=%s seed=%d selected=%d editing=%d color=%d draft=%d scrap=%d bonus=%d',
+    controller:SetName(string.format('BlockForge phase=%s material=%d batch=%d processed=%d lines=%d score=%d cycles=%d recovered=%d largest=%d x=%d y=%d rotation=%d queue=%s seed=%d selected=%d editing=%d color=%d draft=%d scrap=%d bonus=%d piece=%d serial=%d',
         game.phase,game.material,#game.collection,game.processed,game.lines,game.score,game.cycles,game.recovered,game.largest,
-        a and a.x or 0,a and a.y or 0,a and a.rotation or 0,table.concat(queue,','),game.c.Seed,selected,game.editing or 0,game.draftColor,#game.draft,game.scrap,game.award.bonus))
+        a and a.x or 0,a and a.y or 0,a and a.rotation or 0,table.concat(queue,','),game.c.Seed,selected,game.editing or 0,game.draftColor,#game.draft,game.scrap,game.award.bonus,a and a.piece.id or 0,game.serial))
 end
 local function resetInput()
     cursorX,cursorY,selected,direction,repeatTime,repeating=0,0,1,0,0,false
@@ -45,11 +51,60 @@ local function fitCamera()
     local current,near,far=camera:GetCamera()
     if math.abs(fov-current)>0.0001 then camera:SetCamera(fov,near,far) end
 end
+local function showGame(nextGame,mode)
+    game=nextGame; app.game=game; app.mode=mode; app.overlay=true; app.hint=false
+    app.screen=mode=='career' and 'briefing' or 'game'
+    resetInput()
+end
+local function ask(action,text)
+    app.confirmAction=action; app.confirmText=text; app.confirmReturn=app.screen; app.screen='confirm'
+end
+local function showReport(report,target)
+    app.report=report; app.afterReport=target; app.screen='report'; app.game=nil; game=nil; app.hint=false
+end
+local function appAction(name)
+    if name=='career' then
+        if app.career.trainingComplete then app.screen='terminal'
+        elseif app.career:StartTraining() then showGame(app.career.active.Game,'career') end
+    elseif name=='endless' then showGame(Game.New(settings,initial),'endless')
+    elseif name=='play' then app.screen='game'
+    elseif name=='next' then app.career.offerPage=(app.career.offerPage+1)%3
+    elseif name:match('^accept%d$') then
+        local order=app.career:Offers()[tonumber(name:sub(-1))]
+        if order and app.career:Start(order,false) then showGame(app.career.active.Game,'career') end
+    elseif name=='continue' then
+        if app.afterReport=='menu' then app.screen='menu'
+        elseif not app.career.trainingComplete then
+            assert(app.career:StartTraining()); showGame(app.career.active.Game,'career')
+        else app.screen='terminal' end
+    elseif name=='overlay' then app.overlay=not app.overlay
+    elseif name=='hint' then app.hint=not app.hint
+    elseif name=='reset' then ask('reset','RESET ALL CAREER TRAINING CREDITS AND MATERIALS')
+    elseif name=='menu' then
+        if game then ask('menu',app.mode=='career' and 'ABANDON THE ACTIVE ASSIGNMENT AND RETURN TO MAIN MENU' or 'END THIS ENDLESS RUN AND RETURN TO MAIN MENU') else app.screen='menu' end
+    elseif name=='retry' then
+        ask('retry',app.career.active and app.career.active.Training and 'RETRY TRAINING FROM ITS ORIGINAL SNAPSHOT' or 'ABANDON THIS JOB  LOSSES WILL BE SETTLED  RETURN TO TERMINAL')
+    elseif name=='no' then app.screen=app.confirmReturn
+    elseif name=='yes' then
+        local pending=app.confirmAction
+        if pending=='reset' then app.career=Career.New(settings); app.screen='menu'
+        elseif pending=='retry' and app.career.active and app.career.active.Training then
+            assert(app.career:RetryTraining()); showGame(app.career.active.Game,'career')
+        elseif app.career.active then showReport(assert(app.career:Settle(true)),pending=='menu' and 'menu' or 'terminal')
+        else game=nil; app.game=nil; app.screen='menu' end
+    end
+end
+local function settleIfNeeded()
+    if app.mode=='career' and game and (game.phase=='complete' or game.phase=='failed') then
+        showReport(assert(app.career:Settle()),'terminal')
+    end
+end
 return {
     OnCreate=function(self)
         controller=self
         for _,e in ipairs(Aster.GetEntities()) do if e:GetCamera() then camera=e; break end end
-        local overrides,initial={},{}
+        local overrides={}
+        initial={}
         for _,e in ipairs(Aster.GetEntities()) do
             local name=e:GetName()
             if Config.Developer then
@@ -65,8 +120,12 @@ return {
                 if x then initial[#initial+1]={tonumber(x),tonumber(y)} end
             end
         end
-        game=Game.New(configuration(overrides),initial)
-        view=View.New(); resetInput(); render()
+        settings=configuration(overrides)
+        Game.ValidateInitial(settings,initial)
+        app={screen='menu',career=Career.New(settings),overlay=true,hint=false}
+        view=View.New(); resetInput()
+        if settings.StartInEndless then appAction('endless') end
+        render()
     end,
     OnUpdate=function(self,dt)
         fitCamera()
@@ -74,9 +133,39 @@ return {
             if mouseX then mouseX,mouseY=nil,nil; render() end
             return
         end
-        if pressed('R') then game:Restart(); resetInput(); render(); return end
+        if app.screen~='game' then
+            local selectedAction
+            if app.screen=='menu' then
+                if pressed('1') then selectedAction='career' elseif pressed('2') then selectedAction='endless' end
+            elseif app.screen=='briefing' then
+                if pressed('Enter') then selectedAction='play' elseif pressed('M') then selectedAction='menu' end
+            elseif app.screen=='confirm' then
+                if pressed('Enter') then selectedAction='yes' elseif pressed('Q') then selectedAction='no' end
+            elseif app.screen=='report' then if pressed('Enter') then selectedAction='continue' end
+            elseif app.screen=='terminal' then
+                if pressed('M') then selectedAction='menu' elseif pressed('N') then selectedAction='next' elseif pressed('R') then selectedAction='reset' end
+                for i=1,3 do if pressed(tostring(i)) then selectedAction='accept'..i end end
+            end
+            if Aster.Input.WasMousePressed('Left') then
+                local x,y=point('Left'); local b=UI.HitApp(app,x,y)
+                if b and b.enabled then selectedAction=b.id end
+            end
+            if selectedAction then appAction(selectedAction); render() end
+            return
+        end
+        if pressed('M') then appAction('menu'); render(); return end
+        if game.order and pressed('B') then appAction('overlay'); render(); return end
+        if game.order and pressed('H') then appAction('hint'); render(); return end
+        if Aster.Input.WasMousePressed('Left') then
+            local x,y=point('Left'); local b=UI.HitApp(app,x,y)
+            if b and b.enabled then appAction(b.id); render(); return end
+        end
+        if pressed('R') then
+            if app.mode=='career' then appAction('retry') else game:Restart(); resetInput() end
+            render(); return
+        end
         if pressed('P') then game:Pause(); direction,repeatTime,repeating=0,0,false; render(); return end
-        if game.phase=='paused' or game.phase=='over' then return end
+        if app.hint or game.phase=='paused' or game.phase=='over' then return end
         local right=down('Right') or down('D')
         local left=down('Left') or down('A')
         local nextDirection=right==left and 0 or right and 1 or -1
@@ -144,7 +233,8 @@ return {
                 changed=game:Tick(dt,down('Down') or down('S')) or changed
             end
         end
-        if changed or dx~=0 then render() end
+        settleIfNeeded()
+        if changed or dx~=0 or app.screen~='game' then render() end
     end,
     OnDestroy=function(self) if view then view:Destroy() end end
 }

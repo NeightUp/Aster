@@ -1,31 +1,44 @@
 -- Pure simulation: board cells and pieces never contain scene handles.
 local Game = {}
 Game.__index = Game
-function Game.New(c,initial)
-    local g = setmetatable({c=c,initial=initial or {}},Game)
+function Game.New(c,initial,order,scrap)
+    if not order then
+        local minimum=c.MinBatch*c.MinSize*c.CellCost
+        assert(c.BaseAllowance>=minimum and c.StartingMaterial>=minimum,'Endless starting material and allowance must fund minimum batch')
+    end
+    local g = setmetatable({c=c,initial=initial or {},order=order,initialScrap=scrap or 0},Game)
     g:Restart()
     return g
 end
+function Game.ValidateInitial(c,cells)
+    local seen={}
+    for _,p in ipairs(cells) do
+        assert(p[1]==math.floor(p[1]) and p[2]==math.floor(p[2]) and p[1]>=0 and p[1]<c.Width and p[2]>=0 and p[2]<c.Height,'Invalid starting cell')
+        local key=p[2]*c.Width+p[1]; assert(not seen[key],'Duplicate starting cell'); seen[key]=true
+    end
+end
 function Game:Restart()
+    Game.ValidateInitial(self.c,self.initial)
     self.board={}
     for y=1,self.c.Height do self.board[y]={} end
     for _,p in ipairs(self.initial) do
         assert(p[1] == math.floor(p[1]) and p[2] == math.floor(p[2]) and p[1]>=0 and p[1]<self.c.Width and p[2]>=0 and p[2]<self.c.Height,'Invalid starting cell')
         assert(not self.board[p[2]+1][p[1]+1],'Duplicate starting cell')
-        self.board[p[2]+1][p[1]+1]={material='standard',piece=0}
+        self.board[p[2]+1][p[1]+1]={material=p.material or 'standard',piece=0,waste=p.waste and ('waste-'..(p[2]*self.c.Width+p[1])) or nil}
     end
     self.phase,self.previous,self.material,self.random,self.serial='fabrication',nil,self.c.StartingMaterial,self.c.Seed,0
     self.collection,self.queue,self.active,self.draft={}, {},nil,{}
     self.editing,self.draftColor=nil,1
     self.score,self.lines,self.largest,self.cycles,self.processed,self.manufactured,self.recovered=0,0,0,0,0,0,0
-    self.scrap,self.scrapBonuses=0,0
+    self.scrap,self.scrapBonuses=self.initialScrap,0
     self.cycleCells,self.gravity,self.award=0,0,{base=0,recovered=0,carry=0,bonus=0}
+    self.objective=self.order and Objectives.Inspect(self.board,self.order) or nil
     self.message='BUILD A CONNECTED SHAPE'
     self:CheckSupply()
 end
 function Game:CheckSupply()
     if self.material < math.max(0,self.c.MinBatch-#self.collection)*self.c.MinSize*self.c.CellCost then
-        self.phase='over'; self.message='INSUFFICIENT SUPPLY - R RESTART'
+        self.phase=self.order and 'failed' or 'over'; self.message='INSUFFICIENT MATERIAL FOR ANOTHER BATCH'
     end
 end
 function Game:CheckDraft(cells,index)
@@ -120,6 +133,8 @@ function Game:Begin()
     if self.c.RandomDelivery then
         for i=#self.queue,2,-1 do local j=self:Random(i); self.queue[i],self.queue[j]=self.queue[j],self.queue[i] end
     end
+    self.cycleConsumed=0
+    for _,piece in ipairs(self.collection) do self.cycleConsumed=self.cycleConsumed+piece.cost end
     self.collection={}; self.phase='processing'; self.cycleCells=0
     self.message='PROCESSING DELIVERIES'
     self:Spawn(); return true
@@ -134,19 +149,20 @@ end
 function Game:Spawn()
     self.gravity=0
     if #self.queue==0 then
-        -- Only complete units become spendable. Keep sub-unit scrap independent of unused-material carry.
-        local units=self.cycleCells*self.c.RecoveryUnits
-        local recovery=units//RecoveryScale
-        local combined=self.scrap+units%RecoveryScale
-        local bonus=combined//RecoveryScale
-        self.scrap=combined%RecoveryScale
-        self.scrapBonuses=self.scrapBonuses+bonus
-        local carry=math.min(self.material,self.c.Carryover)
-        self.award={base=self.c.BaseAllowance,recovered=recovery,carry=carry,bonus=bonus}
-        self.material=self.c.BaseAllowance+recovery+bonus+carry
+        local recovery,bonus,scrap=Economy.Recover(self.cycleCells,self.c.RecoveryUnits,self.scrap)
+        self.scrap=scrap; self.scrapBonuses=self.scrapBonuses+bonus
+        local replenishment=self.order and 0 or math.min(self.cycleConsumed,self.c.BaseAllowance)
+        local carry=self.material
+        self.award={base=replenishment,recovered=recovery,carry=carry,bonus=bonus}
+        self.material=carry+replenishment+recovery+bonus
         self.recovered=self.recovered+recovery+bonus; self.cycles=self.cycles+1
         self.phase='fabrication'; self.active=nil; self.draft={}
-        self.message='CYCLE COMPLETE'; self:CheckSupply(); return
+        self.message='CYCLE COMPLETE'
+        if self.order then
+            self.objective=Objectives.Inspect(self.board,self.order)
+            if self.objective.complete then self.phase='complete'; self.message='PRODUCT PASSED INSPECTION'; return end
+        end
+        self:CheckSupply(); return
     end
     local p=table.remove(self.queue,1)
     local cells,w,h=Geometry.Normalize(p.cells)
@@ -154,7 +170,7 @@ function Game:Spawn()
         for i=1,self:Random(4)-1 do cells,w,h=Geometry.Rotate(cells,1) end
     end
     self.active={piece=p,cells=cells,x=math.floor((self.c.Width-w)/2),y=self.c.Height-h,rotation=0}
-    if not self:Valid(cells,self.active.x,self.active.y) then self.phase='over'; self.message='SPAWN BLOCKED - R RESTART' end
+    if not self:Valid(cells,self.active.x,self.active.y) then self.phase=self.order and 'failed' or 'over'; self.message='SPAWN BLOCKED' end
 end
 function Game:Move(dx,dy)
     if self.phase~='processing' then return false end
@@ -189,6 +205,7 @@ function Game:ClearRows()
     self.board=rows; self.lines=self.lines+cleared; self.largest=math.max(self.largest,cleared)
     self.cycleCells=self.cycleCells+cleared*self.c.Width
     self.score=self.score+100*cleared*cleared
+    if self.order then self.objective=Objectives.Inspect(self.board,self.order) end
     return cleared
 end
 function Game:Lock()
@@ -204,7 +221,7 @@ function Game:Drop()
 end
 function Game:Pause()
     if self.phase=='paused' then self.phase=self.previous
-    elseif self.phase~='over' then self.previous=self.phase; self.phase='paused' end
+    elseif self.phase=='fabrication' or self.phase=='processing' then self.previous=self.phase; self.phase='paused' end
 end
 function Game:Tick(dt,soft)
     if self.phase~='processing' then return false end

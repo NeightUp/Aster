@@ -4,7 +4,8 @@ local Config = {
     Width=10, Height=20, Grid=5, StartingMaterial=24, MinSize=4, MaxSize=4,
     MaxWidth=4, MaxHeight=4, MinBatch=3, Capacity=12, CellCost=1, BaseAllowance=12,
     Recovery=0.6, Carryover=12, FallSeconds=0.8, Seed=1907,
-    RandomDelivery=true, OriginalOrientation=true, Developer=true
+    RandomDelivery=true, OriginalOrientation=true, StartInEndless=false,
+    CareerStarterMaterial=24, CareerStarterCredits=50, Developer=true
 }
 local function configuration(overrides)
     local c = {}
@@ -15,7 +16,7 @@ local function configuration(overrides)
         c[key] = value
     end
     for _,key in ipairs({'Width','Height','Grid','StartingMaterial','MinSize','MaxSize','MaxWidth',
-                         'MaxHeight','MinBatch','Capacity','CellCost','BaseAllowance','Carryover','Seed'}) do
+                         'MaxHeight','MinBatch','Capacity','CellCost','BaseAllowance','Carryover','Seed','CareerStarterMaterial','CareerStarterCredits'}) do
         local n = c[key]
         assert(n == math.floor(n) and n >= 0 and n <= 2147483647, 'Invalid integer: '..key)
     end

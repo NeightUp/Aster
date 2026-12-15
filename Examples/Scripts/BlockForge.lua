@@ -5,7 +5,8 @@ local Config = {
     Width=10, Height=20, Grid=5, StartingMaterial=24, MinSize=4, MaxSize=4,
     MaxWidth=4, MaxHeight=4, MinBatch=3, Capacity=12, CellCost=1, BaseAllowance=12,
     Recovery=0.6, Carryover=12, FallSeconds=0.8, Seed=1907,
-    RandomDelivery=true, OriginalOrientation=true, Developer=true
+    RandomDelivery=true, OriginalOrientation=true, StartInEndless=false,
+    CareerStarterMaterial=24, CareerStarterCredits=50, Developer=true
 }
 local function configuration(overrides)
     local c = {}
@@ -16,7 +17,7 @@ local function configuration(overrides)
         c[key] = value
     end
     for _,key in ipairs({'Width','Height','Grid','StartingMaterial','MinSize','MaxSize','MaxWidth',
-                         'MaxHeight','MinBatch','Capacity','CellCost','BaseAllowance','Carryover','Seed'}) do
+                         'MaxHeight','MinBatch','Capacity','CellCost','BaseAllowance','Carryover','Seed','CareerStarterMaterial','CareerStarterCredits'}) do
         local n = c[key]
         assert(n == math.floor(n) and n >= 0 and n <= 2147483647, 'Invalid integer: '..key)
     end
@@ -81,34 +82,198 @@ function Geometry.Validate(cells,c)
     return true,'VALID SHAPE',normalized
 end
 
+-- Exact recovery and settlement arithmetic. Values are whole units except named scrap fields.
+local Economy={}
+function Economy.Recover(cells,rate,scrap)
+    local units=cells*rate
+    local combined=scrap+units%RecoveryScale
+    return units//RecoveryScale,combined//RecoveryScale,combined%RecoveryScale
+end
+function Economy.Settle(preReserve,preScrap,material,scrap,success)
+    local units=material*RecoveryScale+scrap
+    if not success then units=math.min(units,preReserve*RecoveryScale+preScrap) end
+    return units//RecoveryScale,units%RecoveryScale
+end
+function Economy.Compensation(order,consumed,success)
+    if not success or order.Category=='TRAINING' then return 0,0 end
+    return order.Pay,consumed<=order.Reference.Expenditure and order.EfficiencyBonus or 0
+end
+
+-- Occupancy objectives ignore cosmetics. Waste identity follows cells, not coordinates.
+local Objectives={}
+function Objectives.Inspect(board,order)
+    local target={}
+    for _,p in ipairs(order.Target) do target[p[2]*order.Width+p[1]]=true end
+    local result={correct=0,missing=0,unwanted=0,waste=0,complete=false}
+    for y=0,order.Height-1 do for x=0,order.Width-1 do
+        local cell=board[y+1][x+1]
+        if target[y*order.Width+x] then
+            if cell then result.correct=result.correct+1 else result.missing=result.missing+1 end
+        elseif cell then result.unwanted=result.unwanted+1 end
+        if cell and cell.waste then result.waste=result.waste+1 end
+    end end
+    result.complete=result.missing==0 and result.unwanted==0 and result.waste==0
+    return result
+end
+
+-- Hand-authored definitions. Reference batches describe real fabrication shapes and destination columns.
+local WorkOrders={Training={},Jobs={}}
+local function integer(value,minimum,maximum)
+    return type(value)=='number' and value==math.floor(value) and value>=minimum and value<=maximum
+end
+function WorkOrders.Config(order,reserve)
+    local values={Width=order.Width,Height=order.Height,StartingMaterial=order.Allocation+(reserve or 0),
+        Seed=order.Seed,Recovery=order.Recovery,RandomDelivery=order.RandomDelivery}
+    for k,v in pairs(order.Constraints) do values[k]=v end
+    return configuration(values)
+end
+function WorkOrders.Validate(order)
+    assert(type(order)=='table' and type(order.Id)=='string' and #order.Id>0 and #order.Id<=64,'Invalid work order ID')
+    for _,key in ipairs({'Name','Description','Hint','Difficulty'}) do
+        assert(type(order[key])=='string' and #order[key]>0 and #order[key]<=500,'Invalid work order text '..key)
+    end
+    assert(order.Category=='TRAINING' or order.Category=='MATERIAL RECLAMATION' or order.Category=='COMPONENT FABRICATION','Invalid category')
+    assert(integer(order.Width,1,20) and integer(order.Height,4,30),'Invalid work order dimensions')
+    for _,key in ipairs({'Allocation','RequiredReserve','Pay','EfficiencyBonus','Seed'}) do assert(integer(order[key],0,1000000),'Invalid work order resource '..key) end
+    assert(type(order.RandomDelivery)=='boolean' and type(order.Recovery)=='number' and order.Recovery>=0 and order.Recovery<=1,'Invalid delivery/recovery')
+    assert(type(order.Constraints)=='table','Missing fabrication constraints')
+    -- Only real supported equipment constraints; economic mode rules cannot be overridden by a definition.
+    local allowed={Grid=true,MinSize=true,MaxSize=true,MaxWidth=true,MaxHeight=true,MinBatch=true,CellCost=true,Capacity=true}
+    for key in pairs(order.Constraints) do assert(allowed[key],'Unsupported work order constraint') end
+    local c=WorkOrders.Config(order,order.RequiredReserve)
+    assert(c.StartingMaterial>=c.MinBatch*c.MinSize*c.CellCost,'Allocation cannot fund the first batch')
+    local function cells(list,target)
+        assert(type(list)=='table','Missing board cells')
+        local seen,rows={},{}
+        for _,p in ipairs(list) do
+            assert(type(p)=='table' and integer(p[1],0,order.Width-1) and integer(p[2],0,order.Height-1),'Invalid board cell')
+            local key=p[2]*order.Width+p[1]
+            assert(not seen[key],'Duplicate board cell'); seen[key]=true
+            rows[p[2]]=(rows[p[2]] or 0)+1
+            if not target then
+                assert(p.material=='standard' and type(p.waste)=='boolean','Unsupported starting material')
+            end
+        end
+        if target then for _,count in pairs(rows) do assert(count<order.Width,'Full target row is not stable') end end
+    end
+    cells(order.Start,false); cells(order.Target,true)
+    assert(type(order.Reference)=='table' and type(order.Reference.Batches)=='table' and #order.Reference.Batches>=1,'Missing reference solution')
+    local expenditure=0
+    for _,batch in ipairs(order.Reference.Batches) do
+        assert(#batch>=c.MinBatch and #batch<=c.Capacity,'Invalid reference batch')
+        for _,piece in ipairs(batch) do
+            local valid,_,shape=Geometry.Validate(piece.Cells,c)
+            assert(valid and integer(piece.X,0,order.Width-1),'Invalid reference piece')
+            local _,w=Geometry.Normalize(shape); assert(piece.X+w<=order.Width,'Reference destination outside board')
+            expenditure=expenditure+#shape*c.CellCost
+        end
+    end
+    assert(expenditure==order.Reference.Expenditure,'Reference expenditure mismatch')
+    local total=#order.Start+expenditure/c.CellCost-#order.Target
+    assert(total>=0 and total%order.Width==0,'Material conservation makes target impossible')
+    return order
+end
+local square={{0,0},{1,0},{0,1},{1,1}}
+local elbow={{0,0},{1,0},{0,1},{0,2}}
+local horizontal={{0,0},{1,0},{2,0},{3,0}}
+local vertical={{0,0},{0,1},{0,2},{0,3}}
+local function batch(shapes,columns)
+    local result={}
+    for i,shape in ipairs(shapes) do result[i]={Cells=shape,X=columns[i]} end
+    return result
+end
+local product=batch({square,elbow,horizontal},{0,3,6})
+local squares=batch({square,square,square},{0,4,8})
+local rods=batch({vertical,vertical,vertical},{1,4,8})
+local function target(batches)
+    local result={}
+    for level,b in ipairs(batches) do
+        for _,piece in ipairs(b) do for _,p in ipairs(piece.Cells) do result[#result+1]={piece.X+p[1],p[2]+(level-1)*2} end end
+    end
+    return result
+end
+local function waste(rows,holes)
+    local result={}
+    for y=0,rows-1 do for x=0,9 do if not holes[x] then result[#result+1]={x,y,material='standard',waste=true} end end end
+    return result
+end
+local gaps=waste(2,{[0]=true,[1]=true,[4]=true,[5]=true,[8]=true,[9]=true})
+local rodGaps=waste(4,{[1]=true,[4]=true,[8]=true})
+local function define(id,name,category,start,goal,batches,allocation,reserve,pay,bonus,description,hint)
+    local order={Id=id,Name=name,Category=category,Start=start,Target=goal,Width=10,Height=20,
+        Allocation=allocation,RequiredReserve=reserve,Pay=pay,EfficiencyBonus=bonus,Description=description,Hint=hint,
+        Difficulty=category=='TRAINING' and 'TRAINING' or reserve>0 and 'MODERATE' or 'EASY',Recovery=0.6,
+        RandomDelivery=true,Seed=1907,Constraints={MinSize=4,MaxSize=4,MinBatch=3,MaxWidth=4,MaxHeight=4},
+        Reference={Batches=batches,Expenditure=#batches*12}}
+    return WorkOrders.Validate(order)
+end
+WorkOrders.Training={
+    define('training-01','BASIC FABRICATION','TRAINING',{},target({product}),{product},12,0,0,0,
+        'BUILD THREE SEPARATE PRODUCTS TO MATCH THE BLUEPRINT',
+        'SQUARE AT COLUMN 0  L AT 3  HORIZONTAL LINE AT 6  COLUMNS START AT ZERO'),
+    define('training-02','RECLAMATION TRAINING','TRAINING',gaps,{}, {squares},12,0,0,0,
+        'FILL THREE GAPS AND RETURN THE CHAMBER TO EMPTY',
+        'THREE SQUARES AT COLUMNS 0 4 AND 8 CLEAR TWO ROWS'),
+    define('training-03','COMPLETE WORK ORDER','TRAINING',gaps,target({product}),{squares,product},12,0,0,0,
+        'RECLAIM THE WASTE THEN BUILD THE FINISHED PRODUCT',
+        'FIRST THREE SQUARES AT 0 4 8  THEN SQUARE AT 0 L AT 3 LINE AT 6')
+}
+WorkOrders.Jobs={
+    define('reclaim-gaps','GAP RECLAMATION','MATERIAL RECLAMATION',gaps,{}, {squares},12,0,20,5,
+        'CLEAR OLD STOCK USING COMPANY MATERIAL  ZERO RESERVE REQUIRED',
+        'THREE SQUARES AT COLUMNS 0 4 AND 8'),
+    define('fabricate-assembly','SEPARATE ASSEMBLY','COMPONENT FABRICATION',{},target({product}),{product},12,0,60,15,
+        'BUILD A SQUARE AN L AND A STRAIGHT COMPONENT',
+        'SQUARE AT 0 L AT 3 HORIZONTAL LINE AT 6'),
+    define('fabricate-stacks','TWIN LEVEL ASSEMBLY','COMPONENT FABRICATION',{},target({squares,squares}),{squares,squares},12,12,100,20,
+        'BUILD THREE FOUR CELL HIGH COLUMNS  USE TWELVE RESERVE MATERIAL',
+        'TWO BATCHES OF SQUARES AT COLUMNS 0 4 AND 8'),
+    define('reclaim-slots','DEEP SLOT RECLAMATION','MATERIAL RECLAMATION',rodGaps,{}, {rods},12,0,30,5,
+        'RECLAIM FOUR ROWS OF WASTE FOR A STRONG MATERIAL RETURN',
+        'THREE VERTICAL FOUR CELL RODS AT COLUMNS 1 4 AND 8')
+}
+
 -- Pure simulation: board cells and pieces never contain scene handles.
 local Game = {}
 Game.__index = Game
-function Game.New(c,initial)
-    local g = setmetatable({c=c,initial=initial or {}},Game)
+function Game.New(c,initial,order,scrap)
+    if not order then
+        local minimum=c.MinBatch*c.MinSize*c.CellCost
+        assert(c.BaseAllowance>=minimum and c.StartingMaterial>=minimum,'Endless starting material and allowance must fund minimum batch')
+    end
+    local g = setmetatable({c=c,initial=initial or {},order=order,initialScrap=scrap or 0},Game)
     g:Restart()
     return g
 end
+function Game.ValidateInitial(c,cells)
+    local seen={}
+    for _,p in ipairs(cells) do
+        assert(p[1]==math.floor(p[1]) and p[2]==math.floor(p[2]) and p[1]>=0 and p[1]<c.Width and p[2]>=0 and p[2]<c.Height,'Invalid starting cell')
+        local key=p[2]*c.Width+p[1]; assert(not seen[key],'Duplicate starting cell'); seen[key]=true
+    end
+end
 function Game:Restart()
+    Game.ValidateInitial(self.c,self.initial)
     self.board={}
     for y=1,self.c.Height do self.board[y]={} end
     for _,p in ipairs(self.initial) do
         assert(p[1] == math.floor(p[1]) and p[2] == math.floor(p[2]) and p[1]>=0 and p[1]<self.c.Width and p[2]>=0 and p[2]<self.c.Height,'Invalid starting cell')
         assert(not self.board[p[2]+1][p[1]+1],'Duplicate starting cell')
-        self.board[p[2]+1][p[1]+1]={material='standard',piece=0}
+        self.board[p[2]+1][p[1]+1]={material=p.material or 'standard',piece=0,waste=p.waste and ('waste-'..(p[2]*self.c.Width+p[1])) or nil}
     end
     self.phase,self.previous,self.material,self.random,self.serial='fabrication',nil,self.c.StartingMaterial,self.c.Seed,0
     self.collection,self.queue,self.active,self.draft={}, {},nil,{}
     self.editing,self.draftColor=nil,1
     self.score,self.lines,self.largest,self.cycles,self.processed,self.manufactured,self.recovered=0,0,0,0,0,0,0
-    self.scrap,self.scrapBonuses=0,0
+    self.scrap,self.scrapBonuses=self.initialScrap,0
     self.cycleCells,self.gravity,self.award=0,0,{base=0,recovered=0,carry=0,bonus=0}
+    self.objective=self.order and Objectives.Inspect(self.board,self.order) or nil
     self.message='BUILD A CONNECTED SHAPE'
     self:CheckSupply()
 end
 function Game:CheckSupply()
     if self.material < math.max(0,self.c.MinBatch-#self.collection)*self.c.MinSize*self.c.CellCost then
-        self.phase='over'; self.message='INSUFFICIENT SUPPLY - R RESTART'
+        self.phase=self.order and 'failed' or 'over'; self.message='INSUFFICIENT MATERIAL FOR ANOTHER BATCH'
     end
 end
 function Game:CheckDraft(cells,index)
@@ -203,6 +368,8 @@ function Game:Begin()
     if self.c.RandomDelivery then
         for i=#self.queue,2,-1 do local j=self:Random(i); self.queue[i],self.queue[j]=self.queue[j],self.queue[i] end
     end
+    self.cycleConsumed=0
+    for _,piece in ipairs(self.collection) do self.cycleConsumed=self.cycleConsumed+piece.cost end
     self.collection={}; self.phase='processing'; self.cycleCells=0
     self.message='PROCESSING DELIVERIES'
     self:Spawn(); return true
@@ -217,19 +384,20 @@ end
 function Game:Spawn()
     self.gravity=0
     if #self.queue==0 then
-        -- Only complete units become spendable. Keep sub-unit scrap independent of unused-material carry.
-        local units=self.cycleCells*self.c.RecoveryUnits
-        local recovery=units//RecoveryScale
-        local combined=self.scrap+units%RecoveryScale
-        local bonus=combined//RecoveryScale
-        self.scrap=combined%RecoveryScale
-        self.scrapBonuses=self.scrapBonuses+bonus
-        local carry=math.min(self.material,self.c.Carryover)
-        self.award={base=self.c.BaseAllowance,recovered=recovery,carry=carry,bonus=bonus}
-        self.material=self.c.BaseAllowance+recovery+bonus+carry
+        local recovery,bonus,scrap=Economy.Recover(self.cycleCells,self.c.RecoveryUnits,self.scrap)
+        self.scrap=scrap; self.scrapBonuses=self.scrapBonuses+bonus
+        local replenishment=self.order and 0 or math.min(self.cycleConsumed,self.c.BaseAllowance)
+        local carry=self.material
+        self.award={base=replenishment,recovered=recovery,carry=carry,bonus=bonus}
+        self.material=carry+replenishment+recovery+bonus
         self.recovered=self.recovered+recovery+bonus; self.cycles=self.cycles+1
         self.phase='fabrication'; self.active=nil; self.draft={}
-        self.message='CYCLE COMPLETE'; self:CheckSupply(); return
+        self.message='CYCLE COMPLETE'
+        if self.order then
+            self.objective=Objectives.Inspect(self.board,self.order)
+            if self.objective.complete then self.phase='complete'; self.message='PRODUCT PASSED INSPECTION'; return end
+        end
+        self:CheckSupply(); return
     end
     local p=table.remove(self.queue,1)
     local cells,w,h=Geometry.Normalize(p.cells)
@@ -237,7 +405,7 @@ function Game:Spawn()
         for i=1,self:Random(4)-1 do cells,w,h=Geometry.Rotate(cells,1) end
     end
     self.active={piece=p,cells=cells,x=math.floor((self.c.Width-w)/2),y=self.c.Height-h,rotation=0}
-    if not self:Valid(cells,self.active.x,self.active.y) then self.phase='over'; self.message='SPAWN BLOCKED - R RESTART' end
+    if not self:Valid(cells,self.active.x,self.active.y) then self.phase=self.order and 'failed' or 'over'; self.message='SPAWN BLOCKED' end
 end
 function Game:Move(dx,dy)
     if self.phase~='processing' then return false end
@@ -272,6 +440,7 @@ function Game:ClearRows()
     self.board=rows; self.lines=self.lines+cleared; self.largest=math.max(self.largest,cleared)
     self.cycleCells=self.cycleCells+cleared*self.c.Width
     self.score=self.score+100*cleared*cleared
+    if self.order then self.objective=Objectives.Inspect(self.board,self.order) end
     return cleared
 end
 function Game:Lock()
@@ -287,7 +456,7 @@ function Game:Drop()
 end
 function Game:Pause()
     if self.phase=='paused' then self.phase=self.previous
-    elseif self.phase~='over' then self.previous=self.phase; self.phase='paused' end
+    elseif self.phase=='fabrication' or self.phase=='processing' then self.previous=self.phase; self.phase='paused' end
 end
 function Game:Tick(dt,soft)
     if self.phase~='processing' then return false end
@@ -300,8 +469,113 @@ function Game:Tick(dt,soft)
     return false
 end
 
+-- Legal deterministic replay. Uses Game:Add/Begin/Move/Drop and the real collision/clearing path.
+local Reference={}
+function Reference.PlayBatch(game,batch,permutation)
+    local destinations={}
+    for index=1,#batch do
+        local item=batch[permutation and permutation[index] or index]
+        assert(game:Add(item.Cells),'Reference fabrication unaffordable or illegal')
+        destinations[game.collection[#game.collection].id]=item.X
+    end
+    assert(game:Begin(),'Reference batch could not begin')
+    local delivered={}
+    while game.phase=='processing' do
+        local a=game.active
+        local x=assert(destinations[a.piece.id])
+        delivered[#delivered+1]=x
+        while a.x~=x do assert(game:Move(a.x<x and 1 or -1,0),'Reference horizontal route blocked') end
+        game:Drop()
+    end
+    assert(game.phase~='failed' and game.phase~='over','Reference failed')
+    return table.concat(delivered,',')
+end
+function Reference.Solve(order,seed,permutations)
+    WorkOrders.Validate(order)
+    local c=WorkOrders.Config(order,order.RequiredReserve); c.Seed=seed or order.Seed
+    local game=Game.New(c,order.Start,order)
+    local trace={}
+    for index,batch in ipairs(order.Reference.Batches) do trace[#trace+1]=Reference.PlayBatch(game,batch,permutations and permutations[index]) end
+    game.Replay=table.concat(trace,';')
+    assert(game.phase=='complete' and game.manufactured==order.Reference.Expenditure,'Reference did not complete objective')
+    return game
+end
+
+-- Session-only plain data, with no scene handles or filesystem access.
+local Career={}
+Career.__index=Career
+function Career.New(options)
+    return setmetatable({options=options,credits=0,reserve=0,scrap=0,training=1,trainingComplete=false,
+        starterGranted=false,completed=0,failed=0,serial=0,offerPage=0},Career)
+end
+function Career:Offers()
+    local library=WorkOrders.Jobs
+    return {library[1],library[2+self.offerPage%3],library[2+(self.offerPage+1)%3]}
+end
+function Career:CanAccept(order)
+    return order.Category~='TRAINING' and self.trainingComplete and not self.active and self.reserve>=order.RequiredReserve and
+        self.reserve+order.Allocation>=WorkOrders.Config(order,0).MinBatch*WorkOrders.Config(order,0).MinSize*WorkOrders.Config(order,0).CellCost
+end
+function Career:StartTraining()
+    if self.active or self.trainingComplete then return false end
+    return self:Start(WorkOrders.Training[self.training],true)
+end
+function Career:Start(order,training)
+    if self.active then return false end
+    WorkOrders.Validate(order)
+    if training then
+        if self.trainingComplete or order~=WorkOrders.Training[self.training] then return false end
+    elseif not self:CanAccept(order) then return false end
+    self.serial=self.serial+1
+    local reserve=training and 0 or self.reserve
+    local scrap=training and 0 or self.scrap
+    self.active={Id=self.serial,Order=order,Training=training,PreReserve=self.reserve,PreScrap=self.scrap,Settled=false,
+        Game=Game.New(WorkOrders.Config(order,reserve),order.Start,order,scrap)}
+    return true
+end
+function Career:RetryTraining()
+    if not self.active or not self.active.Training then return false end
+    local order=self.active.Order
+    self.active=nil
+    return self:Start(order,true)
+end
+function Career:Settle(abandon)
+    local active=self.active
+    if not active or active.Settled then return false end
+    local game,order=active.Game,active.Order
+    if not abandon and game.phase~='complete' and game.phase~='failed' then return false end
+    local success=not abandon and game.phase=='complete'
+    active.Settled=true
+    local report={Order=order,Success=success,Training=active.Training,Inspection=Objectives.Inspect(game.board,order),
+        Issued=order.Allocation,Consumed=game.manufactured,Recovered=game.recovered,Cycles=game.cycles,
+        Pieces=game.processed,Lines=game.lines,Largest=game.largest,StartingReserve=active.PreReserve,
+        Reason=abandon and 'ASSIGNMENT ABANDONED' or game.message,Reference=order.Reference.Expenditure}
+    if active.Training then
+        if success then self.training=self.training+1 end
+        if self.training>#WorkOrders.Training and not self.starterGranted then
+            self.trainingComplete=true; self.starterGranted=true
+            self.reserve=self.reserve+self.options.CareerStarterMaterial
+            self.credits=self.credits+self.options.CareerStarterCredits
+            report.StarterMaterial=self.options.CareerStarterMaterial
+            report.StarterCredits=self.options.CareerStarterCredits
+        end
+    else
+        self.reserve,self.scrap=Economy.Settle(active.PreReserve,active.PreScrap,game.material,game.scrap,success)
+        if success then self.completed=self.completed+1 else self.failed=self.failed+1 end
+        self.offerPage=(self.offerPage+1)%3
+    end
+    report.Base,report.Bonus=Economy.Compensation(order,game.manufactured,success)
+    report.Total=report.Base+report.Bonus
+    self.credits=self.credits+report.Total
+    report.EndingReserve=self.reserve; report.ReserveDelta=self.reserve-active.PreReserve; report.Credits=self.credits
+    report.Feedback=success and (report.Bonus>0 and 'MATERIAL UTILIZATION EXCEEDS EXPECTATIONS' or 'PRODUCT PASSED INSPECTION') or
+        'ACCOUNTING HAS NOTED YOUR MATERIAL EXPENDITURE'
+    self.report=report; self.active=nil
+    return report
+end
+
 -- Shared world-space UI geometry, used by both drawing and hit testing.
-local UI={TextBase=12,Ghost=10,Empty=11,Panel=48,Button=49,Disabled=50,Highlight=51}
+local UI={TextBase=12,Ghost=10,Empty=11,Panel=48,Button=49,Disabled=50,Highlight=51,Missing=52,Correct=53,Unwanted=54}
 function UI.IsFabrication(g)
     return g.phase=='fabrication' or (g.phase=='paused' and g.previous=='fabrication')
 end
@@ -317,13 +591,15 @@ function UI.Zones()
 end
 function UI.Economy(g)
     if g.cycles==0 then return 'STARTING SUPPLY '..g.c.StartingMaterial end
-    return 'CYCLE '..g.cycles..'  BASE '..g.award.base..'  RECOVER '..g.award.recovered..'  CARRY '..g.award.carry
+    return 'CYCLE '..g.cycles..(g.order and '  RECOVER ' or ('  REFILL '..g.award.base..'  RECOVER '))..g.award.recovered..'  UNSPENT '..g.award.carry
 end
 function UI.ScrapLabel(g)
     if g.award.bonus>0 then return 'SCRAP BONUS '..g.award.bonus end
     return g.scrap>0 and 'SCRAP SAVED' or ''
 end
 function UI.Controls(g)
+    if g.order and g.phase=='paused' then return 'P RESUME  R RETRY  M MENU' end
+    if g.order then return g.phase=='processing' and 'AD MOVE  DOWN SOFT DROP  XZ ROTATE  SPACE DROP  B OVERLAY  M MENU' or 'LEFT PLACE  RIGHT REMOVE  ENTER ADD SAVE  B OVERLAY  H HINT  M MENU' end
     if g.phase=='paused' then return 'P RESUME  R RESTART' end
     if g.phase=='over' then return 'R RESTART THE SAME SEED' end
     if g.phase=='processing' then return 'AD MOVE  DOWN SOFT DROP  XZ ROTATE  SPACE DROP  P PAUSE  R RESTART' end
@@ -333,7 +609,8 @@ end
 function UI.Grid(c)
     return -5.5,1.0,7/c.Grid
 end
-function UI.Tile(index)
+function UI.Tile(index,g)
+    if g and g.order then return {x=3+((index-1)%4)*3.5,y=0.5-math.floor((index-1)/4)*2.8,w=3.2,h=2.6} end
     return {x=3+((index-1)%4)*3.5,y=1.5-math.floor((index-1)/4)*3.6,w=3.2,h=3.3}
 end
 function UI.Contains(r,x,y)
@@ -343,7 +620,7 @@ function UI.Buttons(g,selected)
     local fabrication=g.phase=='fabrication'
     local valid=g:CheckDraft(g.draft,g.editing)
     local piece=g.collection[selected]~=nil
-    return {
+    local buttons={
         {id=g.editing and 'save' or 'add',label=g.editing and 'SAVE CHANGES' or 'ADD PIECE',x=-5.5,y=-3.3,w=7,h=1.3,enabled=fabrication and valid},
         {id='clear',label='CLEAR BUILDER',x=-5.5,y=-4.9,w=7,h=1.3,enabled=fabrication and #g.draft>0},
         {id='cancel',label='CANCEL EDIT',x=-5.5,y=-6.5,w=7,h=1.3,enabled=fabrication and g.editing~=nil},
@@ -351,6 +628,8 @@ function UI.Buttons(g,selected)
         {id='edit',label='EDIT SELECTED',x=3,y=7,w=6.7,h=1.3,enabled=fabrication and not g.editing and piece},
         {id='remove',label='REMOVE SELECTED',x=10,y=7,w=6.7,h=1.3,enabled=fabrication and not g.editing and piece}
     }
+    if g.order then buttons[5].y=-7.2; buttons[6].y=-7.2; buttons[5].h=1.1; buttons[6].h=1.1 end
+    return buttons
 end
 function UI.Hit(g,selected,x,y)
     if g.phase~='fabrication' or not x then return nil end
@@ -361,8 +640,37 @@ function UI.Hit(g,selected,x,y)
         if UI.Contains({x=-5.5+(i-1)*0.7,y=-1.4,w=0.64,h=0.65},x,y) then return 'color',i end
     end
     if not g.editing then
-        for i=1,#g.collection do if UI.Contains(UI.Tile(i),x,y) then return 'piece',i end end
+        for i=1,#g.collection do if UI.Contains(UI.Tile(i,g),x,y) then return 'piece',i end end
     end
+end
+
+function UI.AppButtons(app)
+    local function button(id,label,x,y,w,h,enabled)
+        return {id=id,label=label,x=x,y=y,w=w,h=h,enabled=enabled~=false}
+    end
+    if app.screen=='menu' then return {
+        button('career','CAREER MODE  1',-8,2,16,2),button('endless','ENDLESS MODE  2',-8,-1,16,2)} end
+    if app.screen=='briefing' then return {button('play','START ASSIGNMENT  ENTER',-8,-10,16,1.5),button('menu','MENU  M',10,-10,7,1.5)} end
+    if app.screen=='confirm' then return {
+        button('yes','CONFIRM  ENTER',-10,-2,9,1.6),button('no','CANCEL  Q',1,-2,9,1.6)} end
+    if app.screen=='report' then return {button('continue','CONTINUE  ENTER',-6,-9.5,12,1.5)} end
+    if app.screen=='terminal' then
+        local result={button('menu','MAIN MENU  M',-17,-10.5,7,1.2),button('next','OTHER JOBS  N',-9,-10.5,8,1.2),button('reset','RESET CAREER',9,-10.5,8,1.2)}
+        for i,order in ipairs(app.career:Offers()) do
+            result[#result+1]=button('accept'..i,app.career:CanAccept(order) and 'ACCEPT WORK ORDER' or ('NEEDS RESERVE '..order.RequiredReserve),
+                -16.5+(i-1)*11.5,-7.8,9.8,1.2,app.career:CanAccept(order))
+        end
+        return result
+    end
+    local result={button('menu','MENU  M',11.8,10.5,5.6,1)}
+    if app.game and app.game.order then
+        result[#result+1]=button('overlay',app.overlay and 'OVERLAY ON  B' or 'OVERLAY OFF  B',6.6,4.2,10.2,0.9)
+        result[#result+1]=button('hint',app.hint and 'HIDE HINT  H' or 'SHOW HINT  H',-17,-10.9,10,0.8)
+    end
+    return result
+end
+function UI.HitApp(app,x,y)
+    for _,b in ipairs(UI.AppButtons(app)) do if UI.Contains(b,x,y) then return b end end
 end
 
 -- Rendering owns only pooled scene entities. All hit rectangles live in Layout.lua.
@@ -397,7 +705,7 @@ function View:Shape(piece,x,y,size,name)
         self:Item(name,(p.color or piece.color or 1)-1,x+(p[1]+0.5)*scale,y+(p[2]+0.5)*scale,scale,scale,0.12)
     end
 end
-function View:Render(g,cursorX,cursorY,selected,mouseX,mouseY)
+function View:Render(g,cursorX,cursorY,selected,mouseX,mouseY,app)
     self.used=0
     local c=g.c
     local zones=UI.Zones()
@@ -418,6 +726,22 @@ function View:Render(g,cursorX,cursorY,selected,mouseX,mouseY)
         local cell=g.board[y+1][x+1]
         block(x,y,cell and (cell.color or 1)-1 or UI.Empty,'BlockForge cell '..x..' '..y,-0.2)
     end end
+    if g.order then
+        local targets={}
+        for _,p in ipairs(g.order.Target) do targets[p[2]*c.Width+p[1]]=true end
+        for y=0,c.Height-1 do for x=0,c.Width-1 do
+            local cell=g.board[y+1][x+1]
+            if app and app.overlay then
+                if targets[y*c.Width+x] then block(x,y,cell and UI.Correct or UI.Missing,'BlockForge blueprint overlay',0)
+                elseif cell then block(x,y,UI.Unwanted,'BlockForge unwanted overlay',0) end
+            end
+            if cell and cell.waste then
+                self:Rect('BlockForge waste marker backing',UI.Panel,
+                    {x=-17+(x+0.15)*boardScale,y=-10+(y+0.1)*boardScale,w=0.7*boardScale,h=0.8*boardScale},0.03)
+                self:Text('W',-17+(x+0.25)*boardScale,-10+(y+0.2)*boardScale,boardScale,0.04)
+            end
+        end end
+    end
     if g.active and (g.phase=='processing' or g.phase=='paused') then
         local a=g.active
         local landing=a.y
@@ -430,11 +754,11 @@ function View:Render(g,cursorX,cursorY,selected,mouseX,mouseY)
     self:Text('BLOCKFORGE',-17,10.7,1.1)
     self:Text(string.upper(g.phase),-5.5,10.7,1.1)
     if UI.IsFabrication(g) then
-        self:Text('SCORE '..g.score..'  LINES '..g.lines,-17,-10.9,0.7)
+        if not g.order then self:Text('SCORE '..g.score..'  LINES '..g.lines,-17,-10.9,0.7) end
         self:Text('MATERIAL '..g.material,-5.5,9.3,1.05)
-        self:Text('INVENTORY',3,9.15,1.1)
+        if not g.order then self:Text('INVENTORY',3,9.15,1.1) end
         self:Text('COST '..#g.draft*c.CellCost,-5.5,8.4,0.85)
-        self:Text('BATCH '..#g.collection..' OF '..c.MinBatch,3,8.4,0.85)
+        self:Text('BATCH '..#g.collection..' OF '..c.MinBatch,3,g.order and 3.4 or 8.4,0.85)
         local gx,gy,step=UI.Grid(c)
         for y=0,c.Grid-1 do for x=0,c.Grid-1 do
             local occupied=false
@@ -442,7 +766,7 @@ function View:Render(g,cursorX,cursorY,selected,mouseX,mouseY)
             self:Item('BlockForge fabrication '..x..' '..y,occupied and g.draftColor-1 or UI.Empty,
                 gx+(x+0.5)*step,gy+(y+0.5)*step,step*0.95,step*0.95,0.05)
         end end
-        local hover,hx,hy=UI.Hit(g,selected,mouseX,mouseY)
+        local hover,hx,hy=UI.Hit(g,selected,mouseX,mouseY,app)
         if hover=='grid' then cursorX,cursorY=hx,hy end
         self:Item('BlockForge cursor',UI.Highlight,gx+(cursorX+0.5)*step,gy+(cursorY+0.5)*step,step,step,0.2)
         local valid,message=g:CheckDraft(g.draft,g.editing)
@@ -458,28 +782,31 @@ function View:Render(g,cursorX,cursorY,selected,mouseX,mouseY)
             self:Text(b.label,b.x+0.25,b.y+0.4,scale)
         end
         local chosen=g.collection[selected]
-        self:Text(chosen and ((g.editing and 'EDITING ID ' or 'SELECTED ID ')..chosen.id) or 'MANUFACTURED PIECES',3,5.8,0.8)
+        self:Text(chosen and ((g.editing and 'EDITING ID ' or 'SELECTED ID ')..chosen.id) or 'MANUFACTURED PIECES',3,g.order and -5.8 or 5.8,0.75)
         for i,piece in ipairs(g.collection) do
-            local r=UI.Tile(i)
+            local r=UI.Tile(i,g)
             self:Rect('BlockForge tile '..i,UI.Panel,r,-0.1)
             if i==selected then self:Rect('BlockForge selected piece',UI.Highlight,r,0.2) end
-            self:Text('ID '..piece.id,r.x+0.2,r.y+2.6,0.75)
-            self:Shape(piece,r.x+0.25,r.y+0.15,2.2,'BlockForge manufactured '..piece.id)
+            self:Text('ID '..piece.id,r.x+0.2,r.y+r.h-0.65,0.7)
+            self:Shape(piece,r.x+0.25,r.y+0.15,g.order and 1.65 or 2.2,'BlockForge manufactured '..piece.id)
         end
-        if #g.collection==0 then
+        if #g.collection==0 and not g.order then
             self:Text('BUILD PIECES TO FILL INVENTORY',3,3.6,0.75)
             self:Text('CLICK A TILE TO SELECT',3,2.5,0.75)
         end
-        self:Text(c.RandomDelivery and 'DELIVERY RANDOMIZED' or 'DELIVERY AS BUILT',3,-6.8,0.8)
-        self:Text(g.editing and 'ORIGINAL RETAINED UNTIL SAVE' or 'SELECT THEN EDIT OR REMOVE',3,-7.8,0.72)
+        self:Text(c.RandomDelivery and 'DELIVERY RANDOMIZED' or 'DELIVERY AS BUILT',3,g.order and -8.2 or -6.8,0.75)
+        if not g.order then self:Text(g.editing and 'ORIGINAL RETAINED UNTIL SAVE' or 'SELECT THEN EDIT OR REMOVE',3,-7.8,0.72) end
     else
         self:Text('CURRENT',-5.5,9.3,1.1)
-        self:Text('NEXT',6,9.3,1.1)
-        self:Text('SCORE '..g.score..'  LINES '..g.lines,-5.5,7.8,1)
+        self:Text('NEXT',6,g.order and 2.4 or 9.3,1.1)
+        if g.order then
+            self:Text('SCORE '..g.score,-5.5,7.8,0.85)
+            self:Text('LINES '..g.lines,-5.5,6.8,0.85)
+        else self:Text('SCORE '..g.score..'  LINES '..g.lines,-5.5,7.8,1) end
         if g.active then self:Shape({cells=g.active.cells,color=g.active.piece.color},-4,0.5,5,'BlockForge current preview') end
-        if g.queue[1] then self:Shape(g.queue[1],8,0.5,5,'BlockForge next')
-        else self:Text('FINAL DELIVERY',6.2,4,0.9) end
-        self:Text('DELIVERIES LEFT '..#g.queue,6,-2,0.85)
+        if g.queue[1] then self:Shape(g.queue[1],8,g.order and -3.5 or 0.5,g.order and 4 or 5,'BlockForge next')
+        else self:Text('FINAL DELIVERY',6.2,g.order and 0 or 4,0.85) end
+        self:Text('DELIVERIES LEFT '..#g.queue,6,g.order and -5.3 or -2,0.75)
         self:Text('MATERIAL '..g.material,-5.5,-5.8,0.85)
         self:Text('RECOVERY AWARDED AT CYCLE END',-5.5,-7,0.75)
     end
@@ -491,6 +818,8 @@ function View:Render(g,cursorX,cursorY,selected,mouseX,mouseY)
     end
     self:Text(UI.ScrapLabel(g),11,-9.9,0.68)
     self:Text('STATUS '..g.message,-5.5,-10.9,0.72)
+    if g.order then self:Blueprint(g,app) end
+    if app then self:Buttons(UI.AppButtons(app)) end
     if g.phase=='paused' or g.phase=='over' then
         self:Rect('BlockForge pause backdrop',UI.Panel,{x=-17,y=-1.5,w=10,h=3},0.6)
         self:Rect('BlockForge pause border',UI.Highlight,{x=-17,y=-1.5,w=10,h=3},0.7)
@@ -507,18 +836,135 @@ function View:Destroy()
     self.pool={}
 end
 
-local game,view,controller,camera,cursorX,cursorY,selected,direction,repeatTime,repeating,mouseX,mouseY,keyboardMode
+-- Screen presentation and small shared display helpers; no economic or simulation mutations.
+function View:Finish()
+    for i=self.used+1,#self.pool do
+        local item=self.pool[i]
+        if item.mesh then item.entity:RemoveMeshRenderer(); item.mesh=nil end
+    end
+end
+function View:Buttons(buttons)
+    for _,b in ipairs(buttons) do
+        self:Rect('BlockForge app button '..b.id,b.enabled and UI.Button or UI.Disabled,b,0.05)
+        self:Text(b.label,b.x+0.3,b.y+0.35,math.min(0.85,(b.w-0.6)/(#b.label*0.48)))
+    end
+end
+function View:Wrapped(text,x,y,width,scale,z)
+    local line=''
+    for word in string.upper(text):gmatch('%S+') do
+        if #line+#word+1>width and #line>0 then self:Text(line,x,y,scale,z); y=y-0.85; line='' end
+        line=line=='' and word or line..' '..word
+    end
+    if #line>0 then self:Text(line,x,y,scale,z) end
+    return y-0.85
+end
+function View:BoardPreview(cells,width,height,x,y,size,name)
+    local scale=size/math.max(width,height)
+    self:Rect(name..' background',UI.Panel,{x=x,y=y,w=width*scale,h=height*scale},-0.2)
+    self:Rect(name..' border',UI.Ghost,{x=x,y=y,w=width*scale,h=height*scale},0)
+    for _,p in ipairs(cells) do self:Item(name,0,x+(p[1]+0.5)*scale,y+(p[2]+0.5)*scale,scale*0.9,scale*0.9,0.05) end
+    if #cells==0 then self:Text('EMPTY',x+0.1,y+size*0.5,0.6) end
+end
+function View:Blueprint(g,app)
+    local order=g.order
+    local progress=Objectives.Inspect(g.board,order)
+    self:Rect('BlockForge blueprint panel',UI.Panel,{x=2.6,y=4,w=14.8,h=6.3},0.01)
+    self:Text('TARGET',3,9.4,0.8)
+    self:BoardPreview(order.Target,order.Width,order.Height,3,4.3,4.8,'BlockForge target preview')
+    self:Text('CORRECT '..progress.correct,6.6,9.1,0.8)
+    self:Text('MISSING '..progress.missing,6.6,8.1,0.8)
+    self:Text('UNWANTED '..progress.unwanted,6.6,7.1,0.8)
+    self:Text('WASTE LEFT '..progress.waste,6.6,6.1,0.8)
+    self:Text(g.phase=='processing' and 'BATCH IN PROGRESS' or 'EXACT MATCH REQUIRED',6.6,5.2,0.72)
+    if app then
+        self:Text('CREDITS '..app.career.credits,3,10.7,0.8)
+        if app.hint then
+            self:Rect('BlockForge hint panel',UI.Panel,{x=-17,y=-5,w=34,h=8},0.6)
+            self:Text(order.Name,-16,1.8,0.95,0.8)
+            self:Wrapped(order.Hint,-16,0.3,52,0.9,0.8)
+            self:Text('H TO CLOSE HINT',-16,-3.4,0.8,0.8)
+        end
+    end
+end
+function View:RenderScreen(app)
+    self.used=0
+    self:Rect('BlockForge terminal background',UI.Panel,{x=-18,y=-11.5,w=36,h=23},-0.5)
+    self:Text('BLOCKFORGE',-17,10.5,1.3)
+    if app.screen=='menu' then
+        self:Text('WORK ORDER FOUNDATIONS',-9,7.5,1.05)
+        self:Wrapped('AN INDUSTRIAL FABRICATION AND ENGINEERING WORKSTATION',-12,5.8,45,0.9)
+        self:Text('CAREER IS THE PRIMARY MODE',-8,-3,0.8)
+        self:Text('SESSION PROGRESS ENDS WHEN THE GAME CLOSES',-12,-5,0.8)
+        self:Text('EXIT WITH THE WINDOW CLOSE BUTTON',-10,-6.5,0.8)
+    elseif app.screen=='briefing' then
+        local order=app.game.order
+        self:Text(order.Name,-15,8.5,1.1)
+        self:Wrapped(order.Description,-15,6.9,55,0.9)
+        self:Text('STARTING CHAMBER',-14,4.5,0.85); self:Text('REQUIRED BLUEPRINT',3,4.5,0.85)
+        self:BoardPreview(order.Start,order.Width,order.Height,-14,-5,8.5,'BlockForge briefing start')
+        self:BoardPreview(order.Target,order.Width,order.Height,3,-5,8.5,'BlockForge briefing target')
+        self:Text('ISSUED '..order.Allocation..'  MINIMUM BATCH '..order.Constraints.MinBatch,-15,-6.7,0.9)
+        self:Text('H SHOWS AN OPTIONAL SOLUTION HINT DURING PLAY',-15,-8,0.8)
+    elseif app.screen=='confirm' then
+        self:Text('CONFIRM ACTION',-9,6,1.2)
+        self:Wrapped(app.confirmText,-12,3.8,45,0.95)
+        self:Text('NO CHANGES UNTIL CONFIRMED',-10,0.5,0.85)
+    elseif app.screen=='terminal' then
+        local c=app.career
+        self:Text('CAREER TERMINAL',-7,10.5,1.1)
+        self:Text('CREDITS '..c.credits..'  RESERVE '..c.reserve,-17,9.1,0.95)
+        self:Text('PASSED '..c.completed..'  FAILED '..c.failed,3,9.1,0.85)
+        for i,order in ipairs(c:Offers()) do
+            local x=-17+(i-1)*11.5
+            self:Rect('BlockForge order card '..i,UI.Button,{x=x,y=-8.3,w=10.8,h=16.7},-0.3)
+            self:Text(i..' '..order.Name,x+0.35,7.3,math.min(0.85,10/(#order.Name+2)/0.48))
+            self:Text(order.Category,x+0.35,6.3,0.7)
+            self:Text(order.Difficulty,x+0.35,5.4,0.75)
+            self:Text('START',x+0.5,4.2,0.8); self:Text('TARGET',x+5.5,4.2,0.8)
+            self:BoardPreview(order.Start,order.Width,order.Height,x+0.6,-2,5.7,'BlockForge order start')
+            self:BoardPreview(order.Target,order.Width,order.Height,x+5.6,-2,5.7,'BlockForge order target')
+            self:Wrapped(order.Description,x+0.35,-3,28,0.65)
+            self:Text('ISSUED '..order.Allocation..'  PAY '..order.Pay,x+0.35,-5.5,0.75)
+            self:Text('RESERVE NEEDED '..order.RequiredReserve,x+0.35,-6.4,0.7)
+        end
+    elseif app.screen=='report' then
+        local r=app.report
+        self:Text(r.Success and 'WORK ORDER COMPLETE' or 'WORK ORDER FAILED',-11,8.6,1.15)
+        self:Text(r.Order.Name,-15,7.2,1)
+        self:Text('CORRECT '..r.Inspection.correct..'  MISSING '..r.Inspection.missing..'  UNWANTED '..r.Inspection.unwanted..'  WASTE '..r.Inspection.waste,-15,5.8,0.8)
+        self:Text('MATERIAL ISSUED '..r.Issued,-15,4.3,0.95)
+        self:Text('CONSUMED '..r.Consumed..'  REFERENCE '..r.Reference,-15,3,0.95)
+        local efficiency=r.Success and r.Consumed>0 and (math.floor(r.Reference/r.Consumed*100)..' PCT') or 'NOT RATED'
+        self:Text('RECOVERED '..r.Recovered..'  EFFICIENCY '..efficiency,-15,1.7,0.85)
+        self:Text('RESERVE '..r.StartingReserve..' TO '..r.EndingReserve..(r.ReserveDelta>=0 and '  GAIN ' or '  LOSS ')..math.abs(r.ReserveDelta),-15,0.4,0.9)
+        self:Text('CYCLES '..r.Cycles..'  PIECES '..r.Pieces..'  LINES '..r.Lines..'  BEST '..r.Largest,-15,-0.9,0.85)
+        self:Text('BASE PAY '..r.Base..'  EFFICIENCY BONUS '..r.Bonus,-15,-2.2,0.95)
+        self:Text('COMPENSATION '..r.Total..'  CREDITS '..r.Credits,-15,-3.5,0.95)
+        self:Wrapped(r.StarterMaterial and ('TRAINING COMPLETE  STARTER MATERIAL '..r.StarterMaterial..' AND CREDITS '..r.StarterCredits) or r.Feedback,-15,-5,49,0.85)
+        if not r.Success then self:Wrapped(r.Reason,-15,-7,49,0.75)
+        elseif r.Training then self:Text('TRAINING STOCK IS SEPARATE FROM CAREER RESERVES',-15,-7.2,0.75) end
+    end
+    self:Buttons(UI.AppButtons(app)); self:Finish()
+end
+
+local game,view,controller,camera,cursorX,cursorY,selected,direction,repeatTime,repeating,mouseX,mouseY,keyboardMode,app,settings,initial
 local function pressed(key) return Aster.Input.WasKeyPressed(key) end
 local function down(key) return Aster.Input.IsKeyDown(key) end
 local function render()
+    if app.screen~='game' then
+        view:RenderScreen(app)
+        controller:SetName(string.format('BlockForge screen=%s credits=%d reserve=%d training=%d completed=%d failed=%d',
+            app.screen,app.career.credits,app.career.reserve,app.career.training,app.career.completed,app.career.failed))
+        return
+    end
     selected=math.max(1,math.min(selected,#game.collection))
-    view:Render(game,cursorX,cursorY,selected,not keyboardMode and mouseX or nil,not keyboardMode and mouseY or nil)
+    view:Render(game,cursorX,cursorY,selected,not keyboardMode and mouseX or nil,not keyboardMode and mouseY or nil,app)
     local a=game.active
     local queue={}
     for _,p in ipairs(game.queue) do queue[#queue+1]=p.id end
-    controller:SetName(string.format('BlockForge phase=%s material=%d batch=%d processed=%d lines=%d score=%d cycles=%d recovered=%d largest=%d x=%d y=%d rotation=%d queue=%s seed=%d selected=%d editing=%d color=%d draft=%d scrap=%d bonus=%d',
+    controller:SetName(string.format('BlockForge phase=%s material=%d batch=%d processed=%d lines=%d score=%d cycles=%d recovered=%d largest=%d x=%d y=%d rotation=%d queue=%s seed=%d selected=%d editing=%d color=%d draft=%d scrap=%d bonus=%d piece=%d serial=%d',
         game.phase,game.material,#game.collection,game.processed,game.lines,game.score,game.cycles,game.recovered,game.largest,
-        a and a.x or 0,a and a.y or 0,a and a.rotation or 0,table.concat(queue,','),game.c.Seed,selected,game.editing or 0,game.draftColor,#game.draft,game.scrap,game.award.bonus))
+        a and a.x or 0,a and a.y or 0,a and a.rotation or 0,table.concat(queue,','),game.c.Seed,selected,game.editing or 0,game.draftColor,#game.draft,game.scrap,game.award.bonus,a and a.piece.id or 0,game.serial))
 end
 local function resetInput()
     cursorX,cursorY,selected,direction,repeatTime,repeating=0,0,1,0,0,false
@@ -554,11 +1000,60 @@ local function fitCamera()
     local current,near,far=camera:GetCamera()
     if math.abs(fov-current)>0.0001 then camera:SetCamera(fov,near,far) end
 end
+local function showGame(nextGame,mode)
+    game=nextGame; app.game=game; app.mode=mode; app.overlay=true; app.hint=false
+    app.screen=mode=='career' and 'briefing' or 'game'
+    resetInput()
+end
+local function ask(action,text)
+    app.confirmAction=action; app.confirmText=text; app.confirmReturn=app.screen; app.screen='confirm'
+end
+local function showReport(report,target)
+    app.report=report; app.afterReport=target; app.screen='report'; app.game=nil; game=nil; app.hint=false
+end
+local function appAction(name)
+    if name=='career' then
+        if app.career.trainingComplete then app.screen='terminal'
+        elseif app.career:StartTraining() then showGame(app.career.active.Game,'career') end
+    elseif name=='endless' then showGame(Game.New(settings,initial),'endless')
+    elseif name=='play' then app.screen='game'
+    elseif name=='next' then app.career.offerPage=(app.career.offerPage+1)%3
+    elseif name:match('^accept%d$') then
+        local order=app.career:Offers()[tonumber(name:sub(-1))]
+        if order and app.career:Start(order,false) then showGame(app.career.active.Game,'career') end
+    elseif name=='continue' then
+        if app.afterReport=='menu' then app.screen='menu'
+        elseif not app.career.trainingComplete then
+            assert(app.career:StartTraining()); showGame(app.career.active.Game,'career')
+        else app.screen='terminal' end
+    elseif name=='overlay' then app.overlay=not app.overlay
+    elseif name=='hint' then app.hint=not app.hint
+    elseif name=='reset' then ask('reset','RESET ALL CAREER TRAINING CREDITS AND MATERIALS')
+    elseif name=='menu' then
+        if game then ask('menu',app.mode=='career' and 'ABANDON THE ACTIVE ASSIGNMENT AND RETURN TO MAIN MENU' or 'END THIS ENDLESS RUN AND RETURN TO MAIN MENU') else app.screen='menu' end
+    elseif name=='retry' then
+        ask('retry',app.career.active and app.career.active.Training and 'RETRY TRAINING FROM ITS ORIGINAL SNAPSHOT' or 'ABANDON THIS JOB  LOSSES WILL BE SETTLED  RETURN TO TERMINAL')
+    elseif name=='no' then app.screen=app.confirmReturn
+    elseif name=='yes' then
+        local pending=app.confirmAction
+        if pending=='reset' then app.career=Career.New(settings); app.screen='menu'
+        elseif pending=='retry' and app.career.active and app.career.active.Training then
+            assert(app.career:RetryTraining()); showGame(app.career.active.Game,'career')
+        elseif app.career.active then showReport(assert(app.career:Settle(true)),pending=='menu' and 'menu' or 'terminal')
+        else game=nil; app.game=nil; app.screen='menu' end
+    end
+end
+local function settleIfNeeded()
+    if app.mode=='career' and game and (game.phase=='complete' or game.phase=='failed') then
+        showReport(assert(app.career:Settle()),'terminal')
+    end
+end
 return {
     OnCreate=function(self)
         controller=self
         for _,e in ipairs(Aster.GetEntities()) do if e:GetCamera() then camera=e; break end end
-        local overrides,initial={},{}
+        local overrides={}
+        initial={}
         for _,e in ipairs(Aster.GetEntities()) do
             local name=e:GetName()
             if Config.Developer then
@@ -574,8 +1069,12 @@ return {
                 if x then initial[#initial+1]={tonumber(x),tonumber(y)} end
             end
         end
-        game=Game.New(configuration(overrides),initial)
-        view=View.New(); resetInput(); render()
+        settings=configuration(overrides)
+        Game.ValidateInitial(settings,initial)
+        app={screen='menu',career=Career.New(settings),overlay=true,hint=false}
+        view=View.New(); resetInput()
+        if settings.StartInEndless then appAction('endless') end
+        render()
     end,
     OnUpdate=function(self,dt)
         fitCamera()
@@ -583,9 +1082,39 @@ return {
             if mouseX then mouseX,mouseY=nil,nil; render() end
             return
         end
-        if pressed('R') then game:Restart(); resetInput(); render(); return end
+        if app.screen~='game' then
+            local selectedAction
+            if app.screen=='menu' then
+                if pressed('1') then selectedAction='career' elseif pressed('2') then selectedAction='endless' end
+            elseif app.screen=='briefing' then
+                if pressed('Enter') then selectedAction='play' elseif pressed('M') then selectedAction='menu' end
+            elseif app.screen=='confirm' then
+                if pressed('Enter') then selectedAction='yes' elseif pressed('Q') then selectedAction='no' end
+            elseif app.screen=='report' then if pressed('Enter') then selectedAction='continue' end
+            elseif app.screen=='terminal' then
+                if pressed('M') then selectedAction='menu' elseif pressed('N') then selectedAction='next' elseif pressed('R') then selectedAction='reset' end
+                for i=1,3 do if pressed(tostring(i)) then selectedAction='accept'..i end end
+            end
+            if Aster.Input.WasMousePressed('Left') then
+                local x,y=point('Left'); local b=UI.HitApp(app,x,y)
+                if b and b.enabled then selectedAction=b.id end
+            end
+            if selectedAction then appAction(selectedAction); render() end
+            return
+        end
+        if pressed('M') then appAction('menu'); render(); return end
+        if game.order and pressed('B') then appAction('overlay'); render(); return end
+        if game.order and pressed('H') then appAction('hint'); render(); return end
+        if Aster.Input.WasMousePressed('Left') then
+            local x,y=point('Left'); local b=UI.HitApp(app,x,y)
+            if b and b.enabled then appAction(b.id); render(); return end
+        end
+        if pressed('R') then
+            if app.mode=='career' then appAction('retry') else game:Restart(); resetInput() end
+            render(); return
+        end
         if pressed('P') then game:Pause(); direction,repeatTime,repeating=0,0,false; render(); return end
-        if game.phase=='paused' or game.phase=='over' then return end
+        if app.hint or game.phase=='paused' or game.phase=='over' then return end
         local right=down('Right') or down('D')
         local left=down('Left') or down('A')
         local nextDirection=right==left and 0 or right and 1 or -1
@@ -653,7 +1182,8 @@ return {
                 changed=game:Tick(dt,down('Down') or down('S')) or changed
             end
         end
-        if changed or dx~=0 then render() end
+        settleIfNeeded()
+        if changed or dx~=0 or app.screen~='game' then render() end
     end,
     OnDestroy=function(self) if view then view:Destroy() end end
 }

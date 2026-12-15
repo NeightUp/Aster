@@ -3019,3 +3019,88 @@ The geometric font and very small viewport readability limits remain. Linux/macO
 native/sanitizer runs were not performed on this Windows host. Partial/full queue
 control, terminal-style presentation, special cores, external shipments, rotation
 limits and upgrades remain future design notes. Stop here for another player pass.
+
+## BlockForge Milestone 02 — 2026-12-15
+
+### Debug validation
+
+`./tools/Build.ps1 -GpuTests` configured/built and passed **119/119** tests in
+274.50 seconds (`build/blockforge-02-debug-final.log`). This includes existing
+BlockFall, engine, runtime/export and five GUI checks. The final presentation
+changes were subsequently checked by all three focused BlockForge tests, passing
+in 49.24 seconds (`build/blockforge-02-debug-focused-final.log`).
+
+### Release validation
+
+`./tools/Build.ps1 -Preset release -GpuTests` configured/built and passed
+**119/119** tests in 145.83 seconds (`build/blockforge-02-release-final.log`).
+After the final presentation corrections and C++ formatting, all three focused
+BlockForge checks passed in 14.64 seconds
+(`build/blockforge-02-release-focused-final.log`). Both full suites include 28
+GPU-labelled tests. These are observed local Windows results, not CI results.
+
+The first direct focused CTest invocation omitted the compiler runtime DLL directory
+from PATH and could not launch Integration.BlockForgeGame (0xc0000135). Repeating
+with the same toolchain PATH used by Build.ps1 resolved that launch environment error.
+
+### Behavioral and reference coverage
+
+Tests exercise malformed definitions, exact/missing/unwanted occupancy, waste identity
+through compaction, whole-batch completion, zero-material success before funding
+failure, blocked-spawn and funding failure, one-time issuance/settlement/rewards,
+ordinary-job loss settlement, joint whole/fractional anti-farming caps, training
+retries, persisted credits/reserves/scrap, zero-reserve recovery and revised Endless
+uncapped consumption-based refill. Existing editing/refund/color/collision/rotation
+and deterministic tests remain in the actual bundled simulation suite.
+
+Reference replays manufacture and process legal pieces through Game APIs. Training
+01/02 each cover six distinct delivery orders; Training 03 covers all 36 pairs of
+orders. Each of four ordinary jobs passes seeds 1 through 32 and 1907. No claim is
+made about arbitrary seeds or future generated puzzles. Full starting rows are
+allowed; full target rows are rejected. Simple material conservation is validated.
+
+The real PlaySession input integration navigates menu/training/terminal/reclamation/
+fabrication/reports, manufactures shapes with mouse inputs, delivers by piece ID,
+checks +12 and -12 reserve changes and credits, cancels/confirms abandonment, returns
+to independent Endless and preserves the authoring document and revision. It also
+checks blueprint overlay toggling, bundled source consistency and generated assets.
+
+### Graphical observations and export
+
+Native Windows standalone inspection at 1280x720 confirmed menu, training briefing,
+career workstation, persistent blueprint/overlay, contextual hint, job cards,
+mouse job acceptance, abandonment confirmation/report and return to terminal.
+Disposable visual fixtures under build/ advanced training and reclamation using
+the real reference simulation to inspect later screens: successful reclamation
+displayed reserve 24 to 36, pay 20 plus bonus 5, credits 75, and the updated terminal.
+These fixture-assisted visual checks supplement the unmodified real-input loop;
+they are not a claim of manually playing every assignment.
+
+Inspection caught poor waste-label contrast and an invalid efficiency percentage
+on abandoned jobs. Dark marker backing and NOT RATED failure feedback corrected
+these. A subsequent native capture confirmed clear W markers on Deep Slot waste.
+Career Processing score/lines were separated to keep larger values away from the
+blueprint. Full Processing playability is covered by input integration; extended
+player visual/usability acceptance remains open.
+
+The unmodified project also ran inside the enlarged editor viewport: menu, briefing,
+blueprint and fabrication were readable, capture consumed its activation click,
+and an actual mouse placement updated the builder/cost. Stop restored the three
+authoring entities. No physical DPI-switching or non-Windows visual claim is made.
+
+The final Release archive is `build/BlockForge-M02.zip`, extracted under
+`build/BlockForge-M02/`. Verification returned ok with 32 files and its gameplay
+bundle matches final source byte-for-byte. The copied executable independently
+presented eight Vulkan frames, simulated eight fixed steps and updated one script
+instance (`build/blockforge-02-delivery-smoke.log`). Packages remain uncommitted.
+
+### Review and limitations
+
+The full diff was reviewed for settlement/exploit paths, completion ordering,
+metadata ownership, input/phase transitions, reference legality, generated bundle,
+layout, naming, tests and scope. git diff --check passed. No engine API, dependency,
+BlockFall or branding change was required. Career persistence is session-only;
+closing runtime or stopping editor Play loses progress. Balance is provisional,
+and very small views remain limited by the geometric font and available pixels.
+Linux/macOS and sanitizer execution were not performed on this Windows host.
+Deferred systems remain documented as plans. Milestone 02 stops for user playtesting.

@@ -1,90 +1,242 @@
-# BlockForge Milestones 01, 01B and 01C
+# BlockForge — Work Order Foundations (Milestone 02)
 
-BlockForge is Aster's manufacturing and falling-block prototype. It is a separate
-project; BlockFall and the engine branding are unchanged. Milestone 01 implements
-fabrication, a finite processing queue, persistent board state, and material
-recovery. Milestone 01B adds mouse fabrication, transactional editing, cosmetic
-colors, solid lettering and a new layout. Milestone 01C separates functional
-zones and adds hidden fractional scrap recovery. Reusable viewport picking was added
-to Aster; no game-specific engine API or new dependency was added.
+BlockForge is an industrial engineering puzzle workstation. Career is the primary
+mode: transform a supplied chamber into an exact finished blueprint. Clearing rows
+is a tool for doing the job. Endless is a separate survival mode using the same
+fabrication, geometry, collision, rotation, settling and clearing simulation.
+Aster branding, BlockFall and the Lua sandbox are preserved.
 
-## Open and play
+## Launch and navigation
 
-1. Run `./build/release/AsterEditor.exe` from the repository root.
-2. Open `Examples/BlockForge.asterproject` using File > Open Project.
-3. Start Play, then click inside the game viewport to capture gameplay input.
-   Escape releases editor gameplay focus. The authored camera is used in play.
-4. Left-click builder cells to place blocks; right-click occupied cells to remove
-   them. Hover highlights the cell without moving the keyboard cursor. Click a
-   palette swatch to choose one of ten cosmetic colors (the default is neutral).
-5. Click **Add Piece** to manufacture the valid connected shape. **Clear Builder**
-   clears the draft. At least three pieces are needed before **Begin Processing**
-   enables. Disabled buttons cannot change resources or pieces; feedback explains
-   invalid geometry, insufficient resources and minimum batch requirements.
-6. Click a collection tile to select it (gold outline, stable ID). **Edit Selected**
-   copies it into the builder; **Save Changes** replaces it only after validation.
-   **Cancel Edit** leaves its original geometry/color/resources intact. Saving
-   deducts/refunds only the cost difference and preserves ID and collection order.
-   **Remove Selected** refunds its committed cost once. Finish/cancel an edit
-   before removing pieces or beginning Processing.
-7. During Processing: Left/Right or A/D move, Down/S soft drop, Up/X rotate
-   clockwise, Z counterclockwise, Space hard drops. The board, current-piece,
-   next-piece and landing-outline previews retain cosmetic color. Fabrication
-   controls are hidden. Mouse clicks do not drop or rotate pieces.
-8. P pauses/resumes either phase. R immediately restarts the same seed and starting
-   board, including while paused or over. Focus loss freezes gameplay. No restart
-   confirmation is used in this prototype.
+Open `Examples/BlockForge.asterproject` in AsterEditor and press Play. Click the
+viewport once to capture gameplay input; the activation click is consumed. Escape
+or clicking editor UI releases capture. Play uses the authored camera. Enlarge a
+small docked viewport or close floating panels for comfortable reading.
 
-Keyboard fabrication remains available: arrows move the cursor, Space toggles a
-cell, Enter adds/saves, C clears, Tab selects the next collection tile, E edits,
-Q cancels, Backspace removes, F begins Processing, and 1..9/0 select colors 1..10.
-For a quick square: Space, Right, Space, Up, Space, Left, Space, Enter. The cursor
-stays where it was. Mouse input does not require keyboard navigation.
-
-Editor Play automatically uses the authored camera; Stop restores the authoring
-camera choice. The activation click captures input and is deliberately consumed.
-Click again to place a cell. Escape or clicking editor UI releases capture.
-Right-click never orbits the editor camera during Play. Floating editor windows
-can obscure the viewport; move/close them or enlarge the viewport for playtesting.
-Ordinary landscape runtime windows fit the full interface, and the game camera
-adapts its field of view as the viewport changes. Very small docked views remain
-limited by physical pixel count; enlarge them for comfortable text and previews.
-
-Dragging/painting and optional mouse Processing controls are intentionally deferred;
-only discrete click edges mutate the builder or activate buttons.
-
-## Screen organization and phases
-
-The left board retains the full-height primary play area, with a secondary score
-and lines readout beneath it. During Fabrication the central panel is the
-workstation: material, cost, grid, validity, palette and production actions. The
-right inventory has its own header, batch count, selection/edit actions, twelve
-spaced tiles and stable IDs. A delivery label states **DELIVERY RANDOMIZED** with
-the default configuration; inventory position is not promised delivery order.
-
-During Processing, the workstation and inventory are replaced by spacious current
-and next-piece panels, prominent score/lines and a remaining-delivery count.
-Fabrication actions are hidden. A single contextual controls line sits above the
-footer; economy and status each get their own footer line. They no longer share
-positions with processing instructions. Pause retains the phase's read-only layout,
-disables fabrication actions, and overlays a bordered PAUSED / P TO RESUME panel on
-the board. Game Over uses the same intentional overlay with restart guidance.
-
-Delivery still uses the run's deterministic seeded shuffle by default. The developer
-RandomDelivery=false option remains a testing aid; partial/full queue control is a
-future logistics upgrade, not a current player ability.
-
-## Standalone and export
-
-From the repository root:
+From the repository root, standalone development startup is:
 
 ```powershell
 ./build/release/AsterRuntime.exe --scene Examples/BlockForge.aster.json --silent-audio
 ```
 
-This prototype has no audio. Use File > Export game in the saved BlockForge
-project, select `BlockForge.asterexport`, validate, then export a ZIP to a new
-path. The existing CLI path is also supported:
+The main menu offers **Career Mode (1)** and **Endless Mode (2)**. Close the native
+window to exit: Aster's Lua API has no application-exit command, so no engine
+capability was added just for a menu Exit button. Career state lasts until this Play
+session/runtime closes. Returning to the menu preserves settled career progress.
+There are no disk saves, arbitrary file access, save slots or migration yet.
+
+Career starts with three briefings/training jobs. Enter or Start Assignment enters
+the workstation. After training, use the three-card job terminal to choose a job.
+The first card is always a zero-reserve reclamation job; Other Jobs (N) pages the
+remaining handcrafted library. Each card shows starting/target previews, category,
+difficulty, company allocation, pay and required reserve. Unaffordable jobs cannot
+be accepted. Confirmed abandonment settles losses before returning to the menu or
+terminal. Cancel confirmation with Q. Terminal Reset Career requires confirmation
+and wipes training, credits, reserves and scrap together.
+
+## Workstation controls
+
+| Control | Action |
+| --- | --- |
+| Left / right mouse click | Place / remove a builder cell, idempotently |
+| Palette swatch or 1..9 / 0 | Choose cosmetic color 1..10 |
+| Add Piece / Enter | Manufacture a valid piece (Save Changes while editing) |
+| Clear Builder / C | Clear the draft |
+| Click inventory tile / Tab | Select manufactured piece |
+| Edit Selected / E | Copy selected piece into a transactional draft |
+| Save Changes / Enter | Validate and commit only the cost difference |
+| Cancel Edit / Q | Preserve the original piece/resources |
+| Remove Selected / Backspace | Refund that piece's current committed cost once |
+| Begin Processing / F | Commit the whole collection (minimum three by default) |
+| Left/Right or A/D | Processing horizontal movement with delayed repeat |
+| Down / S | Soft drop |
+| Up / X; Z | Clockwise; counterclockwise rotation |
+| Space | Hard drop (toggle keyboard builder cell during Fabrication) |
+| B / Overlay button | Toggle target outlines on the chamber in Career |
+| H / Hint button | Optional reference-solution hint; freezes gameplay while open |
+| P | Pause/resume, retaining the prior phase |
+| M / Menu button | Confirm leaving an active run/assignment |
+| R | Endless restart; Career confirmed retry/abandonment |
+
+Career training retries restore the original job snapshot. Ordinary Career R does
+**not** restore spent reserve: it confirms abandonment, settles losses and returns
+to the terminal. Restarting an ordinary assignment means accepting it again with
+its new settled reserve. This prevents retry/allocation duplication.
+
+Standard Career equipment uses exactly four connected cells, at most four wide/high,
+a 5x5 builder, minimum batches of three and original manufactured orientation.
+No precision equipment or queue ordering upgrades are available. Delivery remains
+seeded random; inventory order is for selecting/editing, not promised delivery.
+Mouse Processing controls and drag painting remain deferred.
+
+## Blueprint and objective inspection
+
+The chamber stays on the left. Career keeps a target preview and counts accessible
+at upper right in both phases; inventory tiles remain below during Fabrication.
+Processing hides fabrication actions and shows current/next deliveries. Whole
+material and credits, controls, recovery and status have separate zones.
+
+The optional overlay marks missing targets with cyan outlines, correct occupied
+targets with green outlines, and unwanted occupied cells with red outlines. Starting
+waste has a **W** marker in addition to color; it remains waste even after compaction.
+Overlay outlines lie behind the active piece and never affect picking/collision.
+Cosmetic piece/cell colors do not participate in objective matching.
+
+Inspection counts correct target occupancy, missing targets, unwanted cells and
+remaining designated waste. Success requires all four conditions to pass **after
+the entire committed batch** finishes and normal clearing/compaction runs. A
+mid-batch match is only intermediate progress. Completion is evaluated before
+minimum-material failure, so a correct zero-balance product succeeds. Blocked spawn
+or inability to fund another minimum batch while incomplete produces a failed job
+report. There are no speed objectives or arbitrary job timers.
+
+## Training and verified job library
+
+Coordinates below are zero-based, X from left, Y from bottom. Hints are optional.
+Every listed piece is manufactured in the stated original orientation and hard-dropped at the indicated minimum X column after legal horizontal movement.
+
+| Assignment | Starting chamber / target | Reference batches |
+| --- | --- | --- |
+| Training 01 Basic Fabrication | Empty; target three separated structures | Square at X=0; L cells `(0,0)(1,0)(0,1)(0,2)` at X=3; horizontal four-cell line at X=6 |
+| Training 02 Reclamation | Bottom two rows filled at X=2,3,6,7; target empty | Three squares at X=0,4,8, clearing both rows |
+| Training 03 Complete Work Order | Same waste as Training 02; target as Training 01 | Reclamation batch, then construction batch; recovery funds the second batch |
+| Gap Reclamation | Same geometry as Training 02 | Same three-square reference |
+| Deep Slot Reclamation | Bottom four rows filled except X=1,4,8; target empty | Three vertical four-cell rods at X=1,4,8 |
+| Separate Assembly | Same construction target as Training 01 | Same construction reference |
+| Twin Level Assembly | Empty; three 2x4 pillars at X=0,4,8 | Two three-square batches at X=0,4,8 |
+
+All training uses company-funded virtual stock. Retries do not change career money
+or reserves. Training 01/02 success advances training only. Training 03 success
+unlocks the terminal and grants a **one-time** starter reserve of 24 and 50 credits
+(defaults in Config.lua). Training recovered stock is not banked into the career.
+
+Reference proofs use the **actual Game:Add/Begin/Move/Drop simulation**. Tests cover
+six distinct delivery-column permutations for each one-batch training job and all
+36 paired permutations for Training 03, induced by legal manufacturing permutations
+with the actual seeded shuffle enabled. Every ordinary job is replayed at seeds
+1..32 and the shipped seed 1907. These are reference solutions and tested seed/order
+assumptions, not claims that every player strategy succeeds or that the references
+are mathematically optimal. Definitions support future verified generators; no
+procedural generator is implemented.
+
+## Career accounting and compensation
+
+| Ordinary job | Issued | Reference consumption | Recovered | Required reserve | Reference reserve change | Base pay + efficiency bonus |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Gap Reclamation | 12 | 12 | 12 | 0 | +12 | 20 + 5 |
+| Deep Slot Reclamation | 12 | 12 | 24 | 0 | +24 | 30 + 5 |
+| Separate Assembly | 12 | 12 | 0 | 0 | 0 | 60 + 15 |
+| Twin Level Assembly | 12 | 24 | 0 | 12 | -12 | 100 + 20 |
+
+All numbers are provisional and data-driven. The issued allocation is added once
+at acceptance to the pre-job career reserve. Between batches, **all** unused whole
+material survives, recovery is awarded, and Career grants **no automatic base
+allowance**. Piece removal refunds exactly its cost; edits apply only the cost
+difference. Returned finished products/settled cells are not liquid material.
+
+Successful settlement banks all remaining liquid material and fractional scrap:
+
+`Ending reserve = Starting reserve + Issued + Whole recovered - Net consumed`.
+
+Whole recovered includes scrap units released during that job. Fractional changes
+remain in the hidden buffer. Net consumed is the total manufacturing cost after
+refunds/edits, including discarded committed pieces on an interrupted assignment.
+There is no automatic refund of pieces/board material at abandonment; remove any
+refundable collection pieces before leaving if desired.
+
+Failed/abandoned jobs award no credits and cap returned total material value at
+its pre-job value:
+
+`returned micro-units = min(preReserve*scale + preScrap, liquidMaterial*scale + jobScrap)`.
+
+Split this total into whole reserve and fractional scrap. This joint cap prevents
+farming company allocations or converting job-earned fractions into free reserve.
+Actual losses can reduce reserve; there is no debt or permanent career failure.
+The zero-reserve Gap Reclamation offer remains available for recovery. Training
+stock is isolated instead of using this ordinary-job settlement policy.
+
+Success pays base compensation plus the configured efficiency bonus if net
+consumption is at most the explicit reference expenditure. Unspent wealth and
+recovery are not double-counted as efficiency. Reports show inspection, issued,
+consumed/reference, recovered, reserve before/after/change, cycles, pieces, lines,
+largest clear, base/bonus/total compensation and updated credits. Settlement is
+applied once; returning to the terminal cannot pay it again. Credits have no shop
+or purchasing function yet.
+
+## Recovery and revised Endless rules
+
+Both modes retain the exact Milestone 01C millionth-unit buffer:
+
+- `scale = 1,000,000`, `rate = floor(Recovery*scale + 0.5)`.
+- `units = cleared cells this completed batch * rate`.
+- `whole = units // scale`; `combined = oldScrap + units % scale`.
+- `bonus = combined // scale`; `newScrap = combined % scale`.
+
+Only whole units are spendable. The remainder stays in `[0,scale)`. Recovery shown
+on reports includes whole + bonus; the cycle footer separates a released scrap bonus.
+The buffer persists through cycles and successful ordinary jobs, is capped on
+failure with the joint-value rule, and resets for a fresh training snapshot/new
+career/Endless restart. It does not survive closing this session. At ten columns
+and 60%, a row already yields exactly six units; other widths/rates create fractions.
+
+Endless preserves all unused material, removes the old carryover cap, and refills
+only what the completed batch consumed, up to the configured standard allowance:
+
+`refill = min(committed batch cost, BaseAllowance)`
+
+`next material = unspent + refill + whole recovery + scrap bonus`.
+
+`BaseAllowance` is the legacy configuration name for this **standard allowance**.
+`Carryover` is retained as a legacy developer key but is ignored in both modes.
+Startup stock and allowance must fund `MinBatch * MinSize * CellCost`; insufficient
+Endless configurations produce a clear validation error. Empty batches cannot
+begin and cannot generate refill. With valid equipment/allowance, a completed
+Endless batch can always fund another minimum batch; obstruction is the survival
+failure condition. Career and Endless never share liquid material accounts.
+
+## Modules, definitions and developer tools
+
+The sandbox-safe generator concatenates twelve lexical modules into
+`Examples/Scripts/BlockForge.lua`: Config, Geometry, Economy, Objectives, WorkOrders,
+Simulation, Reference, Career, Layout, Presentation, Screens and Main. No runtime
+loader, filesystem API or new dependency is added. Simulation is shared by both
+modes; Reference uses its real actions. Career and work order state are plain data
+without scene handles, ready for a future deliberate save/solver interface.
+
+WorkOrders.lua contains IDs, names, descriptions, categories, difficulty, dimensions,
+starting material/waste, target cells, allocations, supported constraints, minimum
+reserve, recovery, random policy, seed, compensation and reference batches/cost.
+Validation rejects malformed/duplicate/out-of-range cells, unsupported materials,
+invalid money/configuration, full target rows, invalid reference pieces/batches and
+basic cell-conservation violations. Full **starting** rows are legal and clear on
+normal settling. Conservation alone is not a solvability certificate; shipped
+references are replayed in tests. Reinforced/anchored materials are not supported.
+
+Edit source modules, then run `py tools/GenerateBlockForge.py`; the generator replaces
+the default scene/project/export recipe, so keep custom authored scenes separately.
+The config defaults from Milestone 01 remain: board 10x20, builder 5x5, material 24,
+size 4, bounds 4x4, batch 3, capacity 12, cost 1, allowance 12, recovery 0.6, fall 0.8
+seconds, seed 1907, randomized delivery and original orientation. New starter reward
+keys are CareerStarterMaterial=24 and CareerStarterCredits=50.
+
+Developer tags `BlockForge config KEY=VALUE` and `BlockForge initial X Y` still apply
+to Endless. Use `StartInEndless=true` to bypass the menu for a fixture. The generator
+supports `--fixture empty|rows|cavity|nearly-full`; `--public` disables scene-tag
+configuration/initial loading. Career definitions supply their own settings/seed.
+The controller name exposes screen or gameplay state, credits/reserve/training/
+completion counts, active piece ID, serial, pending queue IDs, position, material,
+statistics and micro-unit scrap for reproducible tests; fractional amounts are not
+shown as spendable player currency.
+
+## Builds, export and manual acceptance
+
+Use `./tools/Build.ps1` and `./tools/Build.ps1 -Preset release`; add `-GpuTests` for
+explicit Vulkan/editor checks. Integration.BlockForgeGame verifies source/bundle
+consistency, reference proofs, economy and the complete real-input career/Endless
+navigation loop while preserving the authoring document. Actual results and platform
+limits are in [Validation.md](Validation.md).
+
+Use File > Export game in the saved project with BlockForge.asterexport, or:
 
 ```powershell
 ./.tools/cmake-4.5.1-windows-x86_64/bin/cmake.exe --install build/release --config Release --prefix build/blockforge-sdk --component AsterRuntime
@@ -92,219 +244,14 @@ py tools/ExportGame.py create --scene-tool build/release/AsterSceneTool.exe --ru
 py tools/ExportGame.py verify build/BlockForge.zip
 ```
 
-Extract the archive and run `AsterRuntime.exe` at the archive root without a scene argument.
-Packaging includes the generated gameplay bundle, the start scene and its own
-original geometric asset/font. It excludes developer source modules and tests.
-See [Export.md](Export.md) for platform-specific dependencies and distribution.
+Extract the ZIP and run its root AsterRuntime.exe without a scene argument.
 
-## Configuration and developer boards
-
-Edit `Examples/Scripts/BlockForge/Config.lua`, then run
-`py tools/GenerateBlockForge.py`. This rebuilds the bundle, assets, default scene,
-project and recipe, so save any custom scene under another name first. The Lua
-sandbox has no module/file loader: the generator concatenates six lexical source
-sections into one script. Runtime never reads source modules or executes a loader.
-Geometry and Simulation contain the pure gameplay data/functions; Layout shares
-button/grid/tile rectangles between drawing and hit tests. Presentation and Main adapt scene rendering and input. Tests verify the shipped bundle matches
-these sources exactly and exercise those same functions.
-
-All experimental defaults are centralized in Config.lua:
-
-| Key | Default | Meaning |
-| --- | --- | --- |
-| Width, Height | 10, 20 | Board dimensions; supported 1..20 by 4..30 |
-| Grid | 5 | Fabrication side length, 1..8 |
-| StartingMaterial | 24 | Initial supply |
-| MinSize, MaxSize | 4, 4 | Occupied cell count, 1..64 |
-| MaxWidth, MaxHeight | 4, 4 | Bounding limits, at most Grid |
-| MinBatch | 3 | Pieces required to process, 1..Capacity |
-| Capacity | 12 | Maximum collection size, 1..12; all slots fit without scrolling |
-| CellCost | 1 | Material cost per occupied cell |
-| BaseAllowance | 12 | Supply per subsequent fabrication |
-| Recovery | 0.6 | Fraction of cleared cells recovered, 0..1 |
-| Carryover | 12 | Independent cap on unused material |
-| FallSeconds | 0.8 | Fixed gravity interval, 0.05..60 |
-| Seed | 1907 | Integer random seed, 0..2147483647 |
-| RandomDelivery | true | Seeded shuffle, false preserves insertion order |
-| OriginalOrientation | true | Preserve drawing orientation; false randomizes spawn orientation |
-| Developer | true | Enable scene configuration and starting-board tags |
-
-In developer builds, add an empty entity named, for example,
-`BlockForge config StartingMaterial=40` or `BlockForge config RandomDelivery=false`
-to override one setting without rebundling. Use one entity per key. Invalid
-settings fail with a script diagnostic rather than entering a broken game.
-Adjust MaxWidth/MaxHeight when reducing Grid. Integer limits, feasible minimum
-shape area, and at least one shape that fits the board are checked.
-
-An empty entity named `BlockForge initial X Y` seeds an occupied board cell, where
-X/Y are zero-based integers, Y=0 at the bottom. Duplicate/out-of-range cells fail.
-Restart restores this board. Generate predefined developer scenes with:
-
-```powershell
-py tools/GenerateBlockForge.py --fixture rows
-py tools/GenerateBlockForge.py --fixture cavity
-py tools/GenerateBlockForge.py --fixture nearly-full
-```
-
-Each command replaces the default scene. `rows` leaves a two-cell central gap in
-two rows; drop a square to test recovery. `cavity` includes an enclosed cavity;
-`nearly-full` stresses spawn failure. Regenerate with no arguments to restore the
-empty board. `--public` strips developer scene overrides/initial-board loading
-from the bundled runtime and emits an empty scene; regenerate normally to restore
-development mode. This is a build choice, not an in-game cheat switch.
-
-The controller name exposes phase, materials, batch count, processed pieces,
-lines, score, cycles, recovery, largest clear, active position/rotation, pending
-piece IDs and initial seed for headless checks/bug reports. Report configuration,
-starting board and ordered inputs alongside that state. IDs are unique within a
-run and reset on restart. Each cell carries material/core/color fields through rotations
-and settling; no core effects are implemented.
-
-## Economy and rules
-
-Commit deducts cell count times CellCost; removing a piece refunds exactly that
-cost. Capacity (at most twelve) bounds the prototype collection. Spending
-that would prevent finishing the minimum batch is rejected with feedback.
-At successful processing completion, the next supply is:
-
-`BaseAllowance + whole recovery + scrap bonus + min(unspent material, Carryover)`.
-
-Recovery uses exact integer accounting at six decimal places:
-
-- `scale = 1,000,000`
-- `rate = floor(Recovery * scale + 0.5)` (nearest millionth, ties upward)
-- `units = cleared cells this cycle * rate`
-- `whole recovery = units // scale`
-- `combined scrap = previous scrap + units % scale`
-- `scrap bonus = combined scrap // scale`
-- `new hidden scrap = combined scrap % scale`
-
-Only full material units are spendable or displayed. The buffer stays in
-`[0, scale)` and can release at most one extra unit per cycle. It survives
-Fabrication, edits, pause, zero-clear cycles and Game Over until restart; it is
-independent of the unused-material carry cap and cannot be spent or refunded.
-An unfinished Processing phase awards nothing yet. Restart resets the buffer,
-bonus history, awards and all other gameplay state. Run state is transient;
-there is no persistence across closing/reloading the game.
-
-The footer shows the last completed cycle's base, whole recovery and carryover.
-A highlighted **SCRAP BONUS 1** badge means one additional spendable unit was
-released; do not add it twice to the recovery number. **SCRAP SAVED** acknowledges
-retained partial progress without showing fractional amounts. Total recovered
-statistics include whole recovery plus bonuses. The starting footer instead
-identifies the starting supply.
-
-Example: two cleared cells at 60% produce 1 whole unit and 0.2 hidden units.
-Five such completed cycles award 6 total recovered units: five ordinary units
-and one bonus. Carryover may be zero without losing that hidden progress.
-At the default ten-cell board width and 60% efficiency, each full row already
-recovers exactly 6 units; there is no fractional scrap from those defaults.
-Whole-unit leftovers below a piece's cost still use the ordinary carryover rule;
-material is not rounded to multiples of four, and fabrication costs are unchanged.
-Use a different width or efficiency to exercise partial recovery (for example,
-a ten-cell row at 65% yields 6 whole units plus 0.5 hidden units).
-
-The carry cap never reduces the base, whole recovery or scrap bonus. Rows award `100 * simultaneous lines^2`; hard drops add two points per
-cell. Statistics track material manufactured (net of refunds), recovered material,
-remaining material, processed pieces, lines, largest clear, cycles and score.
-
-If initial or awarded supply cannot fund MinBatch minimum-size pieces, the run
-ends with INSUFFICIENT SUPPLY and R restarts. This is the explicit prototype
-starvation rule, not an emergency subsidy. A blocked incoming spawn also ends the
-run. Every shape must fit the fabrication grid, configured bounds and board in its
-original orientation. Randomized orientation can cause an incoming piece not to
-fit a narrow board; it then follows the same spawn-failure rule. Rotations normalize
-about the shape's lower-left bounding box with bounded kicks, not competitive SRS.
-No fabrication timer, rotation budget, speed escalation, external shipments or
-special effects run in Milestone 01.
-
-## Validation and limits
-
-`./tools/Build.ps1` and `./tools/Build.ps1 -Preset release` build and run the suites.
-`Integration.BlockForgeGame` exercises real Lua geometry/simulation and the actual
-packaged controller through PlaySession, including authoring-document isolation,
-asset import and export preflight. Explicit GPU checks `Runtime.BlockForgeGame`
-and `Runtime.ExportedBlockForge` require `ASTER_RUN_GPU_TESTS=ON`. Headless checks
-cannot establish appearance or mouse usability. Actual observed outcomes are in
-[Validation.md](Validation.md). Linux/macOS sanitizer execution requires a supported
-host and is not claimed on this Windows workstation.
-
-This is a mechanical prototype: no save/replay format, runtime font shaping,
-audio, touch controls, campaign or progression UI. The next step is user playtesting
-of the mouse/editor interface and balance, before adding gameplay systems. The
-future vision is preserved in [BlockForgeDesign.md](BlockForgeDesign.md).
-
-## Text and colors
-
-Milestone 01 rendered every on-pixel as a separate inset rectangle: visible gutters
-fragmented the glyphs, especially below one screen pixel. The font still uses the
-Aster-owned 3 by 5 uppercase masks, but adjacent on-pixels now form solid horizontal
-strokes with no gutters and a tiny overlap at shared row edges. UI labels, controls
-and previews have separate positions and depth layers. We inspected the old and new
-Vulkan output, including standalone and embedded editor views. No font library or
-new licensed artwork is needed. This is an interim solid geometric font, without
-anti-aliasing, Unicode shaping or resolution-independent font hinting. Very small
-views still show ordinary raster aliasing, but no intentional striped strokes.
-
-The ten unlit palette entries are cosmetic: no score, geometry or economy rule
-reads color. Each piece stores its selected color and every occupied cell stores
-color metadata; normalization, rotation, settling and row compaction preserve it.
-Cell gutters separate neighbors; landing previews are hollow translucent outlines,
-while selection uses a gold border and IDs. Future special cores must additionally
-use a symbol/shape, not ordinary color alone.
-
-## File map
-
-Added `Examples/BlockForge.asterproject`, `.aster.json`, `.asterexport`,
-`Examples/Assets/BlockForge.gltf`, generated `Examples/Scripts/BlockForge.lua`,
-and six source modules in `Examples/Scripts/BlockForge/` (`Config.lua`,
-`Geometry.lua`, `Simulation.lua`, `Layout.lua`, `Presentation.lua`, `Main.lua`).
-`tools/GenerateBlockForge.py` builds the assets/bundle and developer presets.
-`Tests/BlockForgeTests.cpp` and `Tests/BlockForgeSimulation.lua` test the real game;
-`Tests/CMakeLists.txt` registers integration/runtime/export checks.
-`docs/BlockForge.md` and `docs/BlockForgeDesign.md` describe current and future
-behavior. Existing `docs/Architecture.md`, `docs/Validation.md` and
-`Examples/Assets/README.md` record delivery, validation and asset provenance.
-
-## Manual Milestone 01B acceptance checklist
-
-1. Open the project and Play; click blank viewport space once to capture. Make a
-   square with four left-clicks, pick a palette color and click Add Piece. Confirm
-   material drops by four, the preview keeps its color, and the tile has an ID.
-2. Right-click a builder cell twice: it is removed once. Left-click a filled cell
-   twice: it remains a single cell. Try disconnected cells and incomplete shapes;
-   Add stays disabled and the feedback describes the problem.
-3. Manufacture three differently colored pieces. Click each tile to select it;
-   Edit Selected loads that exact piece. Remove a cell to make an invalid edit,
-   try Save, then Cancel. Confirm original preview, ID and materials remain intact.
-4. Edit again, recolor and Save: ID and tile position stay unchanged and cosmetic
-   changes cost nothing. With developer variable-size limits, add/remove connected
-   cells and verify only the cost difference is deducted/refunded. Remove a saved
-   piece and verify exactly its current cost is refunded.
-5. Begin Processing after reaching the minimum. Confirm keyboard movement/rotation,
-   next preview, hollow landing outline, colors on settled cells, pause/restart and
-   return to Fabrication. Clicking former button locations must not drop a piece.
-6. Resize an ordinary landscape game window and an editor viewport. Confirm controls
-   remain visible and clicks follow the resized grid. Click editor panels (including
-   an overlapping floating panel) to release capture; they must not paint the grid.
-   Confirm right-click removes cells without orbiting. Escape releases capture.
-7. For the full twelve-tile test set StartingMaterial=48 (or more), manufacture twelve
-   four-cell pieces and inspect/select/edit the final tile. All rows fit without
-   scrolling. Restore the default configuration when finished.
-
-Automated logical-DPI/offset/resize mappings are tested. Please additionally try
-physical display scaling and moving the editor between monitors: a physical
-multi-DPI monitor matrix has not been manually validated here.
-
-
-## Manual Milestone 01C acceptance
-
-Open the updated project, start a new Play session, and inspect Fabrication at an
-ordinary landscape window size. Confirm the board, workstation, inventory and
-footer are visibly separate; all twelve manufactured tiles still fit. Manufacture,
-select, edit/recolor and refund pieces as before. Begin Processing and confirm the
-workstation controls disappear, current/next deliveries and score stand out, and
-controls/economy/status do not overlap. Pause/resume both phases and check the board
-overlay and disabled actions. Restart must clear recovery history and show starting
-supply again. With fractional recovery settings, watch for SCRAP SAVED and an
-occasional highlighted bonus; no fractional currency should be shown.
+For manual acceptance: choose Career, read each training briefing, compare the
+persistent blueprint and toggle B, inspect W waste markers, complete the three
+reference jobs, then choose Gap Reclamation and check the +12 reserve settlement.
+Choose Twin Level Assembly with enough reserve, build its two batches, inspect the
+pay/efficiency report and -12 reserve change. Return to the terminal, try confirmed
+and cancelled abandonment, then return to menu and play Endless independently.
+Try both standalone and an enlarged editor viewport. Report configuration, work
+order ID, seed, inputs and controller status for bugs. Very small views remain
+limited by the interim uppercase geometric font and physical pixel count.

@@ -782,3 +782,28 @@ clearing, seeded shuffle and default 60%-of-ten-cells recovery remain unchanged.
 See BlockForge.md for the exact formula and its six-decimal precision boundary.
 Future logistics upgrades and workstation-terminal presentation remain design notes,
 not delivered mechanics. Validation outcomes are recorded in Validation.md.
+
+## BlockForge Milestone 02 work orders
+
+Career and Endless share Simulation.lua and Geometry.lua. WorkOrders.lua validates
+seven authored definitions, Objectives.lua compares exact occupancy and tracked waste,
+Economy.lua owns recovery/settlement/compensation, and Career.lua owns session training,
+offers, reserves, credits and exactly-once settlement. Reference.lua proves legal
+solutions through the real simulation. Screens.lua adds menu, briefing, confirmation,
+terminal and report views; Main.lua coordinates screen input. The sandbox-safe
+generator bundles twelve ordered modules. No engine/runtime API or dependency changed.
+
+Completion is checked after a full committed batch, clearing and compaction, before
+funding failure. Starting waste metadata follows cells through compaction. Career
+allocation is issued once, whole leftovers are uncapped, and ordinary-job scrap
+persists. Successful jobs bank all liquid material; failure/abandonment caps combined
+whole and fractional value at the pre-job value. Training stock is isolated and
+its starter reward is granted once. Endless now refills only consumed material up
+to its standard allowance and preserves all unspent material. Minimum-batch financing
+is validated. The guide specifies formulas, reference solutions and tested seeds.
+
+Career state contains plain Lua data separated from assignment state. Persistence
+is session-only: there is no suitable sandboxed save API introduced in this milestone.
+Reputation, purchases, cores, special materials, procedural generation, promotions,
+Management Mode and custom editing remain planned. Actual local build, input replay,
+GPU/export and graphical outcomes are recorded in Validation.md.
