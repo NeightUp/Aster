@@ -574,6 +574,61 @@ function Career:Settle(abandon)
     return report
 end
 
+-- A fixed, versioned text format. Loading never evaluates Lua code.
+local Saves={}
+local function count(value,maximum)
+    return type(value)=='number' and value==math.floor(value) and value>=0 and value<=maximum
+end
+local function findOrder(id)
+    for _,library in ipairs({WorkOrders.Training,WorkOrders.Jobs}) do
+        for _,order in ipairs(library) do if order.Id==id then return order end end
+    end
+end
+function Saves.EncodeCareer(c)
+    return table.concat({'1',c.training,c.trainingComplete and 1 or 0,c.starterGranted and 1 or 0,
+        c.credits,c.reserve,c.scrap,c.completed,c.failed,c.offerPage,c.serial,
+        c.active and c.active.Order.Id or '-'},' ')
+end
+function Saves.DecodeCareer(line,settings)
+    local version,training,complete,reward,credits,reserve,scrap,passed,failed,page,serial,id=
+        line:match('^(%d+) (%d+) (%d+) (%d+) (%d+) (%d+) (%d+) (%d+) (%d+) (%d+) (%d+) ([%w%-]+)$')
+    if version~='1' then return nil end
+    training,complete,reward=tonumber(training),tonumber(complete),tonumber(reward)
+    credits,reserve,scrap,passed,failed,page,serial=tonumber(credits),tonumber(reserve),tonumber(scrap),
+        tonumber(passed),tonumber(failed),tonumber(page),tonumber(serial)
+    if not (count(training,#WorkOrders.Training+1) and training>=1 and count(complete,1) and reward==complete
+        and ((complete==1)==(training>#WorkOrders.Training))
+        and count(credits,2147483647) and count(reserve,2147000000) and count(scrap,RecoveryScale-1)
+        and count(passed,2147483647) and count(failed,2147483647) and count(page,2) and count(serial,2147483647)
+        and serial>=passed+failed+training-1+(id=='-' and 0 or 1)
+        and (complete==1 or (credits==0 and reserve==0 and scrap==0 and passed==0 and failed==0))) then
+        return nil
+    end
+    local c=Career.New(settings)
+    c.training,c.trainingComplete,c.starterGranted=training,complete==1,reward==1
+    c.credits,c.reserve,c.scrap,c.completed,c.failed,c.offerPage,c.serial=credits,reserve,scrap,passed,failed,page,serial
+    if id~='-' then
+        local order=findOrder(id)
+        if not order then return nil end
+        c.serial=serial-1
+        if not c:Start(order,order.Category=='TRAINING') then return nil end
+    end
+    return c
+end
+function Saves.Encode(profile)
+    return table.concat({'BLOCKFORGE PROFILE 1',profile[1] or '-',profile[2] or '-',profile[3] or '-',''},'\n')
+end
+function Saves.Decode(data,settings)
+    local one,two,three=data:match('^BLOCKFORGE PROFILE 1\n([^\n]+)\n([^\n]+)\n([^\n]+)\n$')
+    if not one then return nil end
+    local profile={one,two,three}
+    for i,line in ipairs(profile) do
+        if line=='-' then profile[i]=false
+        elseif not Saves.DecodeCareer(line,settings) then return nil end
+    end
+    return profile
+end
+
 -- Shared world-space UI geometry, used by both drawing and hit testing.
 local UI={TextBase=12,Ghost=10,Empty=11,Panel=48,Button=49,Disabled=50,Highlight=51,Missing=52,Correct=53,Unwanted=54}
 function UI.IsFabrication(g)
@@ -650,12 +705,23 @@ function UI.AppButtons(app)
     end
     if app.screen=='menu' then return {
         button('career','CAREER MODE  1',-8,2,16,2),button('endless','ENDLESS MODE  2',-8,-1,16,2)} end
+    if app.screen=='slots' then
+        local buttons={button('menu','MAIN MENU  M',-17,-10.5,8,1.2)}
+        for i=1,3 do
+            local y=3-(i-1)*5
+            buttons[#buttons+1]=button('slot'..i,app.profile[i] and 'CONTINUE  '..i or 'NEW CAREER  '..i,-16,y,11,1.2)
+            if app.profile[i] then buttons[#buttons+1]=button('delete'..i,'DELETE',9,y,6,1.2) end
+        end
+        return buttons
+    end
+    if app.screen=='save-error' then return {button('save-retry','RETRY SAVE  ENTER',-8,-3,16,1.5)} end
+    if app.screen=='profile-error' then return {button('menu','MAIN MENU  M',-8,-3,16,1.5)} end
     if app.screen=='briefing' then return {button('play','START ASSIGNMENT  ENTER',-8,-10,16,1.5),button('menu','MENU  M',10,-10,7,1.5)} end
     if app.screen=='confirm' then return {
         button('yes','CONFIRM  ENTER',-10,-2,9,1.6),button('no','CANCEL  Q',1,-2,9,1.6)} end
     if app.screen=='report' then return {button('continue','CONTINUE  ENTER',-6,-9.5,12,1.5)} end
     if app.screen=='terminal' then
-        local result={button('menu','MAIN MENU  M',-17,-10.5,7,1.2),button('next','OTHER JOBS  N',-9,-10.5,8,1.2),button('reset','RESET CAREER',9,-10.5,8,1.2)}
+        local result={button('menu','MAIN MENU  M',-17,-10.5,7,1.2),button('next','OTHER JOBS  N',-9,-10.5,8,1.2),button('reset','DELETE CAREER',9,-10.5,8,1.2)}
         for i,order in ipairs(app.career:Offers()) do
             result[#result+1]=button('accept'..i,app.career:CanAccept(order) and 'ACCEPT WORK ORDER' or ('NEEDS RESERVE '..order.RequiredReserve),
                 -16.5+(i-1)*11.5,-7.8,9.8,1.2,app.career:CanAccept(order))
@@ -894,8 +960,26 @@ function View:RenderScreen(app)
         self:Text('WORK ORDER FOUNDATIONS',-9,7.5,1.05)
         self:Wrapped('AN INDUSTRIAL FABRICATION AND ENGINEERING WORKSTATION',-12,5.8,45,0.9)
         self:Text('CAREER IS THE PRIMARY MODE',-8,-3,0.8)
-        self:Text('SESSION PROGRESS ENDS WHEN THE GAME CLOSES',-12,-5,0.8)
+        if app.transient then self:Text('TEMPORARY PLAY SESSION',-12,-5,0.8) end
         self:Text('EXIT WITH THE WINDOW CLOSE BUTTON',-10,-6.5,0.8)
+    elseif app.screen=='slots' then
+        self:Text('CAREER SLOTS',-7,10.5,1.05)
+        for i=1,3 do
+            local y=3-(i-1)*5
+            local saved=app.profile[i]
+            self:Text('CAREER '..i,-16,y+3,1)
+            if saved then
+                local c=Saves.DecodeCareer(saved,app.career.options)
+                self:Text((c.trainingComplete and 'TRAINED' or 'TRAINING '..c.training)..'  CREDITS '..c.credits..
+                    '  RESERVE '..c.reserve..'  PASSED '..c.completed,-16,y+1.8,0.77)
+            else self:Text('EMPTY SLOT',-16,y+1.8,0.77) end
+        end
+    elseif app.screen=='save-error' then
+        self:Text('CAREER SAVE FAILED',-12,6,1.1)
+        self:Wrapped('PREVIOUS CHECKPOINT RETAINED  RETRY TO CONTINUE',-12,3.5,45,0.9)
+    elseif app.screen=='profile-error' then
+        self:Text('CAREER DATA UNAVAILABLE',-12,6,1.1)
+        self:Wrapped('CHECK STORAGE ACCESS OR RESTORE A BACKUP  EXISTING DATA WILL BE KEPT',-12,3.5,45,0.9)
     elseif app.screen=='briefing' then
         local order=app.game.order
         self:Text(order.Name,-15,8.5,1.1)
@@ -904,7 +988,7 @@ function View:RenderScreen(app)
         self:BoardPreview(order.Start,order.Width,order.Height,-14,-5,8.5,'BlockForge briefing start')
         self:BoardPreview(order.Target,order.Width,order.Height,3,-5,8.5,'BlockForge briefing target')
         self:Text('ISSUED '..order.Allocation..'  MINIMUM BATCH '..order.Constraints.MinBatch,-15,-6.7,0.9)
-        self:Text('H SHOWS AN OPTIONAL SOLUTION HINT DURING PLAY',-15,-8,0.8)
+        self:Text(app.interrupted and 'INTERRUPTED ASSIGNMENT RESTARTED AT ACCEPTANCE' or 'H SHOWS AN OPTIONAL SOLUTION HINT DURING PLAY',-15,-8,0.8)
     elseif app.screen=='confirm' then
         self:Text('CONFIRM ACTION',-9,6,1.2)
         self:Wrapped(app.confirmText,-12,3.8,45,0.95)
@@ -1000,9 +1084,10 @@ local function fitCamera()
     local current,near,far=camera:GetCamera()
     if math.abs(fov-current)>0.0001 then camera:SetCamera(fov,near,far) end
 end
-local function showGame(nextGame,mode)
+local function showGame(nextGame,mode,interrupted)
     game=nextGame; app.game=game; app.mode=mode; app.overlay=true; app.hint=false
     app.screen=mode=='career' and 'briefing' or 'game'
+    app.interrupted=interrupted==true
     resetInput()
 end
 local function ask(action,text)
@@ -1011,24 +1096,49 @@ end
 local function showReport(report,target)
     app.report=report; app.afterReport=target; app.screen='report'; app.game=nil; game=nil; app.hint=false
 end
+local function persist()
+    if app.transient then return end
+    local ok=Aster.WriteSave('profile',Saves.Encode(app.profile))
+    if not ok then
+        app.saveReturn=app.screen
+        app.screen='save-error'
+    end
+end
+local function checkpoint()
+    app.profile[app.slot]=Saves.EncodeCareer(app.career)
+    persist()
+end
 local function appAction(name)
     if name=='career' then
-        if app.career.trainingComplete then app.screen='terminal'
-        elseif app.career:StartTraining() then showGame(app.career.active.Game,'career') end
+        app.screen=app.profileError and 'profile-error' or 'slots'
+    elseif name:match('^slot[123]$') then
+        local slot=tonumber(name:sub(-1))
+        local saved=app.profile[slot]
+        app.slot=slot
+        app.career=saved and Saves.DecodeCareer(saved,settings) or Career.New(settings)
+        if app.career.active then showGame(app.career.active.Game,'career',true)
+        elseif app.career.trainingComplete then app.screen='terminal'
+        else assert(app.career:StartTraining()); showGame(app.career.active.Game,'career'); checkpoint() end
+    elseif name:match('^delete[123]$') then
+        app.deleteSlot=tonumber(name:sub(-1))
+        if app.profile[app.deleteSlot] then ask('delete','DELETE CAREER SLOT '..app.deleteSlot) end
+    elseif name=='save-retry' then
+        app.screen=app.saveReturn
+        persist()
     elseif name=='endless' then showGame(Game.New(settings,initial),'endless')
-    elseif name=='play' then app.screen='game'
-    elseif name=='next' then app.career.offerPage=(app.career.offerPage+1)%3
+    elseif name=='play' then app.screen='game'; app.interrupted=false
+    elseif name=='next' then app.career.offerPage=(app.career.offerPage+1)%3; checkpoint()
     elseif name:match('^accept%d$') then
         local order=app.career:Offers()[tonumber(name:sub(-1))]
-        if order and app.career:Start(order,false) then showGame(app.career.active.Game,'career') end
+        if order and app.career:Start(order,false) then showGame(app.career.active.Game,'career'); checkpoint() end
     elseif name=='continue' then
         if app.afterReport=='menu' then app.screen='menu'
         elseif not app.career.trainingComplete then
-            assert(app.career:StartTraining()); showGame(app.career.active.Game,'career')
+            assert(app.career:StartTraining()); showGame(app.career.active.Game,'career'); checkpoint()
         else app.screen='terminal' end
     elseif name=='overlay' then app.overlay=not app.overlay
     elseif name=='hint' then app.hint=not app.hint
-    elseif name=='reset' then ask('reset','RESET ALL CAREER TRAINING CREDITS AND MATERIALS')
+    elseif name=='reset' then app.deleteSlot=app.slot; ask('delete','DELETE CAREER SLOT '..app.slot)
     elseif name=='menu' then
         if game then ask('menu',app.mode=='career' and 'ABANDON THE ACTIVE ASSIGNMENT AND RETURN TO MAIN MENU' or 'END THIS ENDLESS RUN AND RETURN TO MAIN MENU') else app.screen='menu' end
     elseif name=='retry' then
@@ -1036,16 +1146,16 @@ local function appAction(name)
     elseif name=='no' then app.screen=app.confirmReturn
     elseif name=='yes' then
         local pending=app.confirmAction
-        if pending=='reset' then app.career=Career.New(settings); app.screen='menu'
+        if pending=='delete' then app.profile[app.deleteSlot]=false; app.screen='slots'; persist()
         elseif pending=='retry' and app.career.active and app.career.active.Training then
-            assert(app.career:RetryTraining()); showGame(app.career.active.Game,'career')
-        elseif app.career.active then showReport(assert(app.career:Settle(true)),pending=='menu' and 'menu' or 'terminal')
+            assert(app.career:RetryTraining()); showGame(app.career.active.Game,'career'); checkpoint()
+        elseif app.career.active then showReport(assert(app.career:Settle(true)),pending=='menu' and 'menu' or 'terminal'); checkpoint()
         else game=nil; app.game=nil; app.screen='menu' end
     end
 end
 local function settleIfNeeded()
     if app.mode=='career' and game and (game.phase=='complete' or game.phase=='failed') then
-        showReport(assert(app.career:Settle()),'terminal')
+        showReport(assert(app.career:Settle()),'terminal'); checkpoint()
     end
 end
 return {
@@ -1072,6 +1182,13 @@ return {
         settings=configuration(overrides)
         Game.ValidateInitial(settings,initial)
         app={screen='menu',career=Career.New(settings),overlay=true,hint=false}
+        local data,reason=Aster.ReadSave('profile')
+        app.profile={}
+        app.transient=reason=='disabled'
+        if data then
+            local profile=Saves.Decode(data,settings)
+            if profile then app.profile=profile else app.profileError=true end
+        elseif reason~='missing' and reason~='disabled' then app.profileError=true end
         view=View.New(); resetInput()
         if settings.StartInEndless then appAction('endless') end
         render()
@@ -1086,6 +1203,13 @@ return {
             local selectedAction
             if app.screen=='menu' then
                 if pressed('1') then selectedAction='career' elseif pressed('2') then selectedAction='endless' end
+            elseif app.screen=='slots' then
+                for i=1,3 do if pressed(tostring(i)) then selectedAction='slot'..i end end
+                if pressed('M') then selectedAction='menu' end
+            elseif app.screen=='save-error' then
+                if pressed('Enter') then selectedAction='save-retry' end
+            elseif app.screen=='profile-error' then
+                if pressed('M') then selectedAction='menu' end
             elseif app.screen=='briefing' then
                 if pressed('Enter') then selectedAction='play' elseif pressed('M') then selectedAction='menu' end
             elseif app.screen=='confirm' then

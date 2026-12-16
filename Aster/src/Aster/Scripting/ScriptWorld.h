@@ -9,6 +9,7 @@ namespace Aster
 {
 	class AudioWorld;
 	class InputState;
+	class GameStorage;
 	// Root-confined text read, at most 1 MiB, with truncation/growth detection.
 	std::string LoadScriptSource(const std::filesystem::path& root, std::string_view asset);
 	// Single-threaded. Scene, optional physics/audio worlds and input must outlive this object.
@@ -19,7 +20,8 @@ namespace Aster
 		using SourceProvider = std::function<std::string(std::string_view)>;
 		using PrefabProvider = std::function<std::unique_ptr<Scene>(std::string_view)>;
 		ScriptWorld(Scene& scene, SourceProvider source, PhysicsWorld* physics = nullptr, PrefabProvider prefab = {},
-					AudioWorld* audio = nullptr, const InputState* input = nullptr);
+					AudioWorld* audio = nullptr, const InputState* input = nullptr,
+					const GameStorage* storage = nullptr);
 		~ScriptWorld(); // Releases VMs only; Stop explicitly runs OnDestroy callbacks.
 		ScriptWorld(const ScriptWorld&) = delete;
 		ScriptWorld& operator=(const ScriptWorld&) = delete;

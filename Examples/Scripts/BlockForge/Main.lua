@@ -51,9 +51,10 @@ local function fitCamera()
     local current,near,far=camera:GetCamera()
     if math.abs(fov-current)>0.0001 then camera:SetCamera(fov,near,far) end
 end
-local function showGame(nextGame,mode)
+local function showGame(nextGame,mode,interrupted)
     game=nextGame; app.game=game; app.mode=mode; app.overlay=true; app.hint=false
     app.screen=mode=='career' and 'briefing' or 'game'
+    app.interrupted=interrupted==true
     resetInput()
 end
 local function ask(action,text)
@@ -62,24 +63,49 @@ end
 local function showReport(report,target)
     app.report=report; app.afterReport=target; app.screen='report'; app.game=nil; game=nil; app.hint=false
 end
+local function persist()
+    if app.transient then return end
+    local ok=Aster.WriteSave('profile',Saves.Encode(app.profile))
+    if not ok then
+        app.saveReturn=app.screen
+        app.screen='save-error'
+    end
+end
+local function checkpoint()
+    app.profile[app.slot]=Saves.EncodeCareer(app.career)
+    persist()
+end
 local function appAction(name)
     if name=='career' then
-        if app.career.trainingComplete then app.screen='terminal'
-        elseif app.career:StartTraining() then showGame(app.career.active.Game,'career') end
+        app.screen=app.profileError and 'profile-error' or 'slots'
+    elseif name:match('^slot[123]$') then
+        local slot=tonumber(name:sub(-1))
+        local saved=app.profile[slot]
+        app.slot=slot
+        app.career=saved and Saves.DecodeCareer(saved,settings) or Career.New(settings)
+        if app.career.active then showGame(app.career.active.Game,'career',true)
+        elseif app.career.trainingComplete then app.screen='terminal'
+        else assert(app.career:StartTraining()); showGame(app.career.active.Game,'career'); checkpoint() end
+    elseif name:match('^delete[123]$') then
+        app.deleteSlot=tonumber(name:sub(-1))
+        if app.profile[app.deleteSlot] then ask('delete','DELETE CAREER SLOT '..app.deleteSlot) end
+    elseif name=='save-retry' then
+        app.screen=app.saveReturn
+        persist()
     elseif name=='endless' then showGame(Game.New(settings,initial),'endless')
-    elseif name=='play' then app.screen='game'
-    elseif name=='next' then app.career.offerPage=(app.career.offerPage+1)%3
+    elseif name=='play' then app.screen='game'; app.interrupted=false
+    elseif name=='next' then app.career.offerPage=(app.career.offerPage+1)%3; checkpoint()
     elseif name:match('^accept%d$') then
         local order=app.career:Offers()[tonumber(name:sub(-1))]
-        if order and app.career:Start(order,false) then showGame(app.career.active.Game,'career') end
+        if order and app.career:Start(order,false) then showGame(app.career.active.Game,'career'); checkpoint() end
     elseif name=='continue' then
         if app.afterReport=='menu' then app.screen='menu'
         elseif not app.career.trainingComplete then
-            assert(app.career:StartTraining()); showGame(app.career.active.Game,'career')
+            assert(app.career:StartTraining()); showGame(app.career.active.Game,'career'); checkpoint()
         else app.screen='terminal' end
     elseif name=='overlay' then app.overlay=not app.overlay
     elseif name=='hint' then app.hint=not app.hint
-    elseif name=='reset' then ask('reset','RESET ALL CAREER TRAINING CREDITS AND MATERIALS')
+    elseif name=='reset' then app.deleteSlot=app.slot; ask('delete','DELETE CAREER SLOT '..app.slot)
     elseif name=='menu' then
         if game then ask('menu',app.mode=='career' and 'ABANDON THE ACTIVE ASSIGNMENT AND RETURN TO MAIN MENU' or 'END THIS ENDLESS RUN AND RETURN TO MAIN MENU') else app.screen='menu' end
     elseif name=='retry' then
@@ -87,16 +113,16 @@ local function appAction(name)
     elseif name=='no' then app.screen=app.confirmReturn
     elseif name=='yes' then
         local pending=app.confirmAction
-        if pending=='reset' then app.career=Career.New(settings); app.screen='menu'
+        if pending=='delete' then app.profile[app.deleteSlot]=false; app.screen='slots'; persist()
         elseif pending=='retry' and app.career.active and app.career.active.Training then
-            assert(app.career:RetryTraining()); showGame(app.career.active.Game,'career')
-        elseif app.career.active then showReport(assert(app.career:Settle(true)),pending=='menu' and 'menu' or 'terminal')
+            assert(app.career:RetryTraining()); showGame(app.career.active.Game,'career'); checkpoint()
+        elseif app.career.active then showReport(assert(app.career:Settle(true)),pending=='menu' and 'menu' or 'terminal'); checkpoint()
         else game=nil; app.game=nil; app.screen='menu' end
     end
 end
 local function settleIfNeeded()
     if app.mode=='career' and game and (game.phase=='complete' or game.phase=='failed') then
-        showReport(assert(app.career:Settle()),'terminal')
+        showReport(assert(app.career:Settle()),'terminal'); checkpoint()
     end
 end
 return {
@@ -123,6 +149,13 @@ return {
         settings=configuration(overrides)
         Game.ValidateInitial(settings,initial)
         app={screen='menu',career=Career.New(settings),overlay=true,hint=false}
+        local data,reason=Aster.ReadSave('profile')
+        app.profile={}
+        app.transient=reason=='disabled'
+        if data then
+            local profile=Saves.Decode(data,settings)
+            if profile then app.profile=profile else app.profileError=true end
+        elseif reason~='missing' and reason~='disabled' then app.profileError=true end
         view=View.New(); resetInput()
         if settings.StartInEndless then appAction('endless') end
         render()
@@ -137,6 +170,13 @@ return {
             local selectedAction
             if app.screen=='menu' then
                 if pressed('1') then selectedAction='career' elseif pressed('2') then selectedAction='endless' end
+            elseif app.screen=='slots' then
+                for i=1,3 do if pressed(tostring(i)) then selectedAction='slot'..i end end
+                if pressed('M') then selectedAction='menu' end
+            elseif app.screen=='save-error' then
+                if pressed('Enter') then selectedAction='save-retry' end
+            elseif app.screen=='profile-error' then
+                if pressed('M') then selectedAction='menu' end
             elseif app.screen=='briefing' then
                 if pressed('Enter') then selectedAction='play' elseif pressed('M') then selectedAction='menu' end
             elseif app.screen=='confirm' then

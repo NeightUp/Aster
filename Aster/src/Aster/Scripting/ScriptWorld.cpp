@@ -7,6 +7,7 @@
 #include "Aster/Scene/MeshRendererComponent.h"
 #include "Aster/Scene/Prefab.h"
 #include "Aster/Scene/SceneLighting.h"
+#include "Aster/Scripting/GameStorage.h"
 #include <algorithm>
 #include <array>
 #include <cstdlib>
@@ -42,6 +43,8 @@ namespace Aster
 		static constexpr size_t MaxSource = 1024 * 1024;
 		enum class Command
 		{
+			ReadSave,
+			WriteSave,
 			CreateEntity,
 			FindEntity,
 			GetEntities,
@@ -136,9 +139,9 @@ namespace Aster
 			Entity Handle;
 		};
 		Impl(Scene& scene, SourceProvider source, PhysicsWorld* physics, PrefabProvider prefab, AudioWorld* audio,
-			 const InputState* input)
+			 const InputState* input, const GameStorage* storage)
 			: m_Scene(scene), m_Source(std::move(source)), m_Physics(physics), m_Prefab(std::move(prefab)),
-			  m_Audio(audio), m_Input(input)
+			  m_Audio(audio), m_Input(input), m_Storage(storage)
 		{
 			if (!m_Source)
 				throw std::invalid_argument("Script source provider is required");
@@ -464,7 +467,43 @@ namespace Aster
 			auto& instance = Current(state);
 			auto& owner = instance.Owner;
 			auto& scene = owner.m_Scene;
-			if constexpr (Operation == Command::OverlapSphere || Operation == Command::OverlapBody)
+			if constexpr (Operation == Command::ReadSave || Operation == Command::WriteSave)
+			{
+				owner.RequireMutation();
+				if (!owner.m_Storage)
+				{
+					lua_pushnil(state);
+					lua_pushliteral(state, "disabled");
+					return 2;
+				}
+				std::optional<std::string> data;
+				try
+				{
+					const auto key = String(state, 1, 32);
+					if constexpr (Operation == Command::WriteSave)
+						owner.m_Storage->Write(key, String(state, 2, GameStorage::MaxBytes));
+					else
+						data = owner.m_Storage->Read(key);
+				}
+				catch (const std::exception&)
+				{
+					lua_pushnil(state);
+					lua_pushliteral(state, "storage error");
+					return 2;
+				}
+				if constexpr (Operation == Command::WriteSave)
+					lua_pushboolean(state, 1);
+				else if (data)
+					lua_pushlstring(state, data->data(), data->size());
+				else
+				{
+					lua_pushnil(state);
+					lua_pushliteral(state, "missing");
+					return 2;
+				}
+				return 1;
+			}
+			else if constexpr (Operation == Command::OverlapSphere || Operation == Command::OverlapBody)
 			{
 				if (!owner.m_Physics)
 					throw std::invalid_argument("Physics world is unavailable");
@@ -887,7 +926,9 @@ namespace Aster
 			luaL_setfuncs(state, methods, 0);
 			lua_pop(state, 1);
 			lua_newtable(state);
-			const luaL_Reg engine[]{{"SpawnPrefab", Dispatch<Command::SpawnPrefab>},
+			const luaL_Reg engine[]{{"ReadSave", Dispatch<Command::ReadSave>},
+									{"WriteSave", Dispatch<Command::WriteSave>},
+									{"SpawnPrefab", Dispatch<Command::SpawnPrefab>},
 									{"CreateEntity", Dispatch<Command::CreateEntity>},
 									{"FindEntity", Dispatch<Command::FindEntity>},
 									{"GetEntities", Dispatch<Command::GetEntities>},
@@ -1093,13 +1134,14 @@ namespace Aster
 		PrefabProvider m_Prefab;
 		AudioWorld* m_Audio;
 		const InputState* m_Input;
+		const GameStorage* m_Storage;
 		size_t m_Memory = 0;
 		std::map<UUID, std::unique_ptr<Instance>> m_Instances;
 		bool m_InCallback = false, m_Faulted = false, m_Stopped = false, m_Advancing = false;
 	};
 	ScriptWorld::ScriptWorld(Scene& scene, SourceProvider source, PhysicsWorld* physics, PrefabProvider prefab,
-							 AudioWorld* audio, const InputState* input)
-		: m_Impl(std::make_unique<Impl>(scene, std::move(source), physics, std::move(prefab), audio, input))
+							 AudioWorld* audio, const InputState* input, const GameStorage* storage)
+		: m_Impl(std::make_unique<Impl>(scene, std::move(source), physics, std::move(prefab), audio, input, storage))
 	{
 	}
 	ScriptWorld::~ScriptWorld() = default;

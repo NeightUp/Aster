@@ -150,3 +150,32 @@ Editor play controls run a separate
 scene clone; see `docs/PlayMode.md`.
 Audio sources and lifecycle controls are
 documented in `docs/Audio.md`.
+
+
+## Game data storage
+
+`Aster.ReadSave(key)` returns a binary Lua string, or nil and a reason.
+`Aster.WriteSave(key, bytes)` returns true, or nil and a reason. The APIs work
+inside lifecycle callbacks. Reasons are `missing` (reads), `disabled` (no host
+store), and `storage error` (invalid input, I/O or unsafe entry). Keys contain
+1–32 lowercase ASCII letters, digits or hyphens. A record is at most 16 KiB of
+opaque bytes, with up to 32 records per namespace. Games own their data-only serialization, validation and versioning.
+There is no Lua filesystem or code evaluation involved in loading a record.
+
+The standalone runtime supplies the exact package name as the game identity,
+prefixed by `package:`. Publishers should use a distinct, stable package name.
+`--save-namespace NAME` explicitly enables storage for a loose scene in a
+separate `development:` namespace. Editor, smoke and benchmark runs cannot
+access standalone data. Embedded hosts can provide an explicit GameStorage
+capability whose lifetime encloses ScriptWorld.
+
+Roots are LocalAppData/Aster/GameData (Windows), Library/Application Support/
+Aster/GameData beneath the home directory (macOS), and XDG_DATA_HOME/Aster/
+GameData or ~/.local/share/Aster/GameData (Linux). Namespace directories use
+hex-encoded identity bytes, segmented into path components for long identities. Records reject path syntax, symlinks and Windows
+reparse points. The store assumes the user's OS data directory is under their
+control. It is not a security boundary against another local process running
+as that user and racing filesystem changes. Writes stage a new file on the same
+volume and atomically replace the old record after a successful close. This
+reduces interrupted-write risk and does not guarantee power-loss durability.
+There is no cross-process transaction locking or backup rotation.

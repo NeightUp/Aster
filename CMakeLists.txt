@@ -90,6 +90,7 @@ add_library(Aster STATIC
     Aster/src/Aster/Renderer/DrawOrder.cpp
     Aster/src/Aster/Physics/PhysicsScene.cpp
     Aster/src/Aster/Physics/PhysicsWorld.cpp
+    Aster/src/Aster/Scripting/GameStorage.cpp
     Aster/src/Aster/Scripting/ScriptWorld.cpp
     Aster/src/Aster/Scripting/ScriptComponent.cpp
     Aster/src/Aster/Assets/GltfImporter.cpp

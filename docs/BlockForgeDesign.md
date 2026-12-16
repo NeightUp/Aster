@@ -13,7 +13,7 @@ blueprint preview/overlay, session career reserves and credits, fractional scrap
 one-time settlement and reports. Reference replays use real fabrication, delivery,
 movement, settling and clearing. Training is tested across all batch permutations;
 ordinary jobs have documented tested seeds. The game guide records the actual
-economic rules and limits. Career progress currently ends when the executable closes.
+economic rules and limits. Milestone 02B adds standalone profile and career checkpoints.
 There is no equipment shop, reputation system or disk save implementation.
 
 ## Career progression: planned
@@ -168,3 +168,32 @@ Deterministic headless gameplay simulation is a long-term research target: the
 prototype already separates deterministic gameplay data and uses headless tests,
 but has no stable external replay/research protocol. Possible Neural Lab
 integration for automated gameplay and balancing research remains future work.
+
+
+## BlockForge Industries and the hidden story (planned)
+
+The fictional industrial fabrication and material reclamation company presents
+dry corporate humor, bureaucratic inefficiency and incompetent management.
+A first playthrough should primarily feel like an industrial job simulator.
+Reclamation might destroy evidence, fabrication might produce fraudulent
+replacements, and promotions or administrative authorizations might transfer
+apparent responsibility to employees being prepared as scapegoats.
+
+Occasional terminal email could deliver instructions, equipment announcements,
+performance feedback and jokes. Replies could range from enthusiastic or neutral
+cooperation to reluctance, objections or retaining copies for personal records.
+The interface should leave their narrative significance implicit. Fictional output
+such as PERSONNEL_TRACKER.EXE, PERSONAL STORAGE: E: and
+LOCAL COPY: E:\PERSONAL\MSG_0082.LOG may quietly hint at the story. These strings
+represent in-game fiction. They imply no host executables, tracking or drive access.
+Retained correspondence could help an observant employee gather evidence and
+cooperate with investigators.
+
+Provisional endings include unsuccessful employees accidentally exposing the company
+and escaping prosecution, successful employees receiving a promotion while unaware,
+exceptional employees becoming scapegoats, and observant informants exposing the
+fraud. Thresholds and conditions remain open. Completed workstations could continue
+as budget puzzles without recurring story mail. Independent careers and optional
+Career+ benefits could coexist with completed saves. The global profile would retain
+discovered endings and unlocked benefits. Custom orders, certified community
+challenges and creative construction remain planned.

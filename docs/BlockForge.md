@@ -21,9 +21,32 @@ From the repository root, standalone development startup is:
 
 The main menu offers **Career Mode (1)** and **Endless Mode (2)**. Close the native
 window to exit: Aster's Lua API has no application-exit command, so no engine
-capability was added just for a menu Exit button. Career state lasts until this Play
-session/runtime closes. Returning to the menu preserves settled career progress.
-There are no disk saves, arbitrary file access, save slots or migration yet.
+capability was added just for a menu Exit button. Packaged play saves a version 1 player profile with three independent career slots.
+Select Career, then press 1, 2 or 3 or click a slot to create or continue it. The slot
+number is its stable identifier and label. Each occupied slot shows training status,
+credits, reserve and completed orders. Back out with M. Delete requires confirmation.
+
+Editor Play and ordinary loose-scene runs use temporary slots. To test disk storage
+from the source scene, add `--save-namespace blockforge-playtest` to the launch
+command. This uses a separate development namespace. On Windows the packaged
+profile is held under `%LOCALAPPDATA%/Aster/GameData`, in the directory named
+`game-` followed by the lowercase UTF-8 hex encoding of `package:BlockForge`.
+The file is `record-profile.dat`. See [Scripting.md](Scripting.md) for other platforms.
+
+Career saves when creating a slot, accepting an assignment, settling an assignment,
+changing offers or confirming deletion. Each career record holds training and reward
+status, credits, reserve, exact scrap, counts, offer page, assignment serial and the
+active work order ID if any. The profile has its own version and contains the slots
+as individually versioned records. This format reserves profile evolution for later
+milestones. There are no timestamps. An unreadable or unsupported profile blocks
+Career and keeps the existing bytes. Restore a backup with the game closed. A save
+failure pauses further career input and offers a retry of the same transaction.
+
+On reopening a career with an active assignment, the briefing says it restarted.
+It restores the original acceptance balance and assignment with its allocation
+included once. Chamber edits, processing and interim recovery since acceptance
+are discarded. Force quitting can intentionally roll back those changes. Explicit
+abandonment still settles actual losses. Use one running copy per storage namespace.
 
 Career starts with three briefings/training jobs. Enter or Start Assignment enters
 the workstation. After training, use the three-card job terminal to choose a job.
@@ -31,8 +54,7 @@ The first card is always a zero-reserve reclamation job; Other Jobs (N) pages th
 remaining handcrafted library. Each card shows starting/target previews, category,
 difficulty, company allocation, pay and required reserve. Unaffordable jobs cannot
 be accepted. Confirmed abandonment settles losses before returning to the menu or
-terminal. Cancel confirmation with Q. Terminal Reset Career requires confirmation
-and wipes training, credits, reserves and scrap together.
+terminal. Cancel confirmation with Q. Terminal Delete Career requires confirmation and clears only the selected slot.
 
 ## Workstation controls
 
@@ -176,7 +198,7 @@ Only whole units are spendable. The remainder stays in `[0,scale)`. Recovery sho
 on reports includes whole + bonus; the cycle footer separates a released scrap bonus.
 The buffer persists through cycles and successful ordinary jobs, is capped on
 failure with the joint-value rule, and resets for a fresh training snapshot/new
-career/Endless restart. It does not survive closing this session. At ten columns
+Endless restart or confirmed career deletion. Career scrap is saved at checkpoints. At ten columns
 and 60%, a row already yields exactly six units; other widths/rates create fractions.
 
 Endless preserves all unused material, removes the old carryover cap, and refills
@@ -196,9 +218,9 @@ failure condition. Career and Endless never share liquid material accounts.
 
 ## Modules, definitions and developer tools
 
-The sandbox-safe generator concatenates twelve lexical modules into
+The sandbox-safe generator concatenates thirteen lexical modules into
 `Examples/Scripts/BlockForge.lua`: Config, Geometry, Economy, Objectives, WorkOrders,
-Simulation, Reference, Career, Layout, Presentation, Screens and Main. No runtime
+Simulation, Reference, Career, Saves, Layout, Presentation, Screens and Main. No runtime
 loader, filesystem API or new dependency is added. Simulation is shared by both
 modes; Reference uses its real actions. Career and work order state are plain data
 without scene handles, ready for a future deliberate save/solver interface.
@@ -255,3 +277,11 @@ and cancelled abandonment, then return to menu and play Endless independently.
 Try both standalone and an enlarged editor viewport. Report configuration, work
 order ID, seed, inputs and controller status for bugs. Very small views remain
 limited by the interim uppercase geometric font and physical pixel count.
+
+For a persistence playtest, start Career 1 in a packaged run, complete Basic
+Fabrication, then close and relaunch. Career 1 should show Training 2. Continue
+and add a piece in the reclamation assignment. Close and relaunch again. The
+interruption notice should appear, and starting the assignment should restore
+all 12 issued material and an empty inventory. Create Career 2 from the slot
+picker and confirm Career 1 still shows Training 2. Cancel a Delete prompt and
+verify the slot is still playable.

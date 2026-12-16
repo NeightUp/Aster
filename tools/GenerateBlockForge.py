@@ -9,7 +9,7 @@ from pathlib import Path
 import struct
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ('Config', 'Geometry', 'Economy', 'Objectives', 'WorkOrders', 'Simulation', 'Reference', 'Career', 'Layout', 'Presentation', 'Screens', 'Main')
+MODULES = ('Config', 'Geometry', 'Economy', 'Objectives', 'WorkOrders', 'Simulation', 'Reference', 'Career', 'Saves', 'Layout', 'Presentation', 'Screens', 'Main')
 
 
 def generate(public=False, fixture='empty'):

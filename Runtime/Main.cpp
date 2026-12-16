@@ -16,6 +16,7 @@
 #include "Aster/Scene/SceneCamera.h"
 #include "Aster/Scene/SceneSerializer.h"
 #include "Aster/Scene/TransformComponent.h"
+#include "Aster/Scripting/GameStorage.h"
 #include "Aster/Scripting/ScriptWorld.h"
 #include "FrameBenchmark.h"
 
@@ -70,7 +71,7 @@ int main(int argc, char** argv)
 		const auto arguments = Aster::GetApplicationArguments(argc, argv);
 		bool gpuTest = false, smoke = false, requireValidation = false, silentAudio = false, loaderTest = false;
 		std::optional<Aster::FrameBenchmark> benchmark;
-		std::string modelPath, scenePath;
+		std::string modelPath, scenePath, saveNamespace;
 		for (size_t index = 1; index < arguments.size(); ++index)
 		{
 			std::string option = arguments[index];
@@ -95,6 +96,8 @@ int main(int argc, char** argv)
 					throw std::invalid_argument("Benchmark frame count must be an integer in [1,3600]");
 				benchmark.emplace(count);
 			}
+			else if (option == "--save-namespace" && index + 1 < arguments.size())
+				saveNamespace = arguments[++index];
 			else if (option == "--model" && index + 1 < arguments.size())
 				modelPath = arguments[++index];
 			else if (option == "--scene" && index + 1 < arguments.size())
@@ -196,6 +199,13 @@ int main(int argc, char** argv)
 		std::unique_ptr<Aster::SceneRenderer> renderer;
 		std::unique_ptr<Aster::PhysicsWorld> physics;
 		std::unique_ptr<Aster::AudioWorld> audio;
+		std::optional<Aster::GameStorage> storage;
+		if (!smoke && !benchmark && (game || (!scenePath.empty() && !saveNamespace.empty())))
+		{
+			auto root = Aster::GameStorage::UserDataRoot();
+			if (root.is_absolute())
+				storage.emplace(std::move(root), game ? "package:" + game->Name : "development:" + saveNamespace);
+		}
 		std::unique_ptr<Aster::ScriptWorld> scripts;
 		Aster::CameraComponent camera;
 		Aster::TransformComponent cameraTransform;
@@ -217,7 +227,7 @@ int main(int argc, char** argv)
 				scripts = std::make_unique<Aster::ScriptWorld>(
 					*scene, [&](std::string_view asset) { return Aster::LoadScriptSource(sceneRoot, asset); },
 					physics.get(), [&](std::string_view asset) { return Aster::LoadPrefab(sceneRoot, asset); },
-					audio.get(), benchmark ? &benchmarkInput : &gameplayInput);
+					audio.get(), benchmark ? &benchmarkInput : &gameplayInput, storage ? &*storage : nullptr);
 			renderer = std::make_unique<Aster::SceneRenderer>(context.GetRHIDevice());
 			renderer->Update(*scene, sceneRoot);
 			if (smoke)

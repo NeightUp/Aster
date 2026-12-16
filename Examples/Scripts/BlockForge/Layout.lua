@@ -74,12 +74,23 @@ function UI.AppButtons(app)
     end
     if app.screen=='menu' then return {
         button('career','CAREER MODE  1',-8,2,16,2),button('endless','ENDLESS MODE  2',-8,-1,16,2)} end
+    if app.screen=='slots' then
+        local buttons={button('menu','MAIN MENU  M',-17,-10.5,8,1.2)}
+        for i=1,3 do
+            local y=3-(i-1)*5
+            buttons[#buttons+1]=button('slot'..i,app.profile[i] and 'CONTINUE  '..i or 'NEW CAREER  '..i,-16,y,11,1.2)
+            if app.profile[i] then buttons[#buttons+1]=button('delete'..i,'DELETE',9,y,6,1.2) end
+        end
+        return buttons
+    end
+    if app.screen=='save-error' then return {button('save-retry','RETRY SAVE  ENTER',-8,-3,16,1.5)} end
+    if app.screen=='profile-error' then return {button('menu','MAIN MENU  M',-8,-3,16,1.5)} end
     if app.screen=='briefing' then return {button('play','START ASSIGNMENT  ENTER',-8,-10,16,1.5),button('menu','MENU  M',10,-10,7,1.5)} end
     if app.screen=='confirm' then return {
         button('yes','CONFIRM  ENTER',-10,-2,9,1.6),button('no','CANCEL  Q',1,-2,9,1.6)} end
     if app.screen=='report' then return {button('continue','CONTINUE  ENTER',-6,-9.5,12,1.5)} end
     if app.screen=='terminal' then
-        local result={button('menu','MAIN MENU  M',-17,-10.5,7,1.2),button('next','OTHER JOBS  N',-9,-10.5,8,1.2),button('reset','RESET CAREER',9,-10.5,8,1.2)}
+        local result={button('menu','MAIN MENU  M',-17,-10.5,7,1.2),button('next','OTHER JOBS  N',-9,-10.5,8,1.2),button('reset','DELETE CAREER',9,-10.5,8,1.2)}
         for i,order in ipairs(app.career:Offers()) do
             result[#result+1]=button('accept'..i,app.career:CanAccept(order) and 'ACCEPT WORK ORDER' or ('NEEDS RESERVE '..order.RequiredReserve),
                 -16.5+(i-1)*11.5,-7.8,9.8,1.2,app.career:CanAccept(order))

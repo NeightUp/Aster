@@ -56,8 +56,26 @@ function View:RenderScreen(app)
         self:Text('WORK ORDER FOUNDATIONS',-9,7.5,1.05)
         self:Wrapped('AN INDUSTRIAL FABRICATION AND ENGINEERING WORKSTATION',-12,5.8,45,0.9)
         self:Text('CAREER IS THE PRIMARY MODE',-8,-3,0.8)
-        self:Text('SESSION PROGRESS ENDS WHEN THE GAME CLOSES',-12,-5,0.8)
+        if app.transient then self:Text('TEMPORARY PLAY SESSION',-12,-5,0.8) end
         self:Text('EXIT WITH THE WINDOW CLOSE BUTTON',-10,-6.5,0.8)
+    elseif app.screen=='slots' then
+        self:Text('CAREER SLOTS',-7,10.5,1.05)
+        for i=1,3 do
+            local y=3-(i-1)*5
+            local saved=app.profile[i]
+            self:Text('CAREER '..i,-16,y+3,1)
+            if saved then
+                local c=Saves.DecodeCareer(saved,app.career.options)
+                self:Text((c.trainingComplete and 'TRAINED' or 'TRAINING '..c.training)..'  CREDITS '..c.credits..
+                    '  RESERVE '..c.reserve..'  PASSED '..c.completed,-16,y+1.8,0.77)
+            else self:Text('EMPTY SLOT',-16,y+1.8,0.77) end
+        end
+    elseif app.screen=='save-error' then
+        self:Text('CAREER SAVE FAILED',-12,6,1.1)
+        self:Wrapped('PREVIOUS CHECKPOINT RETAINED  RETRY TO CONTINUE',-12,3.5,45,0.9)
+    elseif app.screen=='profile-error' then
+        self:Text('CAREER DATA UNAVAILABLE',-12,6,1.1)
+        self:Wrapped('CHECK STORAGE ACCESS OR RESTORE A BACKUP  EXISTING DATA WILL BE KEPT',-12,3.5,45,0.9)
     elseif app.screen=='briefing' then
         local order=app.game.order
         self:Text(order.Name,-15,8.5,1.1)
@@ -66,7 +84,7 @@ function View:RenderScreen(app)
         self:BoardPreview(order.Start,order.Width,order.Height,-14,-5,8.5,'BlockForge briefing start')
         self:BoardPreview(order.Target,order.Width,order.Height,3,-5,8.5,'BlockForge briefing target')
         self:Text('ISSUED '..order.Allocation..'  MINIMUM BATCH '..order.Constraints.MinBatch,-15,-6.7,0.9)
-        self:Text('H SHOWS AN OPTIONAL SOLUTION HINT DURING PLAY',-15,-8,0.8)
+        self:Text(app.interrupted and 'INTERRUPTED ASSIGNMENT RESTARTED AT ACCEPTANCE' or 'H SHOWS AN OPTIONAL SOLUTION HINT DURING PLAY',-15,-8,0.8)
     elseif app.screen=='confirm' then
         self:Text('CONFIRM ACTION',-9,6,1.2)
         self:Wrapped(app.confirmText,-12,3.8,45,0.95)

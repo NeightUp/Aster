@@ -807,3 +807,14 @@ is session-only: there is no suitable sandboxed save API introduced in this mile
 Reputation, purchases, cores, special materials, procedural generation, promotions,
 Management Mode and custom editing remain planned. Actual local build, input replay,
 GPU/export and graphical outcomes are recorded in Validation.md.
+
+
+## BlockForge Milestone 02B persistence
+
+GameStorage supplies bounded, namespaced opaque records through ScriptWorld.
+The standalone host chooses the capability and per-user data root. Editor Play
+and automated smoke tests run without that capability. BlockForge validates
+versioned data-only career and profile records. Each acceptance checkpoint records
+the settled career balance and active work order ID. Settlement and slot deletion
+replace the profile atomically. Interrupted assignments restart from acceptance.
+See Scripting.md and BlockForge.md for platform paths and recovery limits.

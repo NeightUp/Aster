@@ -3104,3 +3104,51 @@ closing runtime or stopping editor Play loses progress. Balance is provisional,
 and very small views remain limited by the geometric font and available pixels.
 Linux/macOS and sanitizer execution were not performed on this Windows host.
 Deferred systems remain documented as plans. Milestone 02 stops for user playtesting.
+
+## BlockForge Milestone 02B
+
+### Storage and career behavior
+
+The BlockForge integration exercises the Lua storage bridge against a disposable
+filesystem namespace, binary byte round trips, missing data, replacement, namespace
+separation, invalid keys and rejection of an oversized write without losing the
+previous record. A ScriptWorld without a host store reports disabled for reads and
+writes. The editor PlaySession path has no host store and continues to use temporary
+slots. Gameplay coverage includes malformed/profile version rejection, independent
+career records, exact scrap and reserve values, acceptance checkpoint replay,
+abandonment, one-time rewards and settlement, and deletion confirmation through
+real inputs. Existing reference replays are still included.
+
+### Standalone and export
+
+A disposable standalone scene used the real controller, storage API and reference
+simulation to settle Basic Fabrication. Relaunch restored Training 02. A second
+relaunch after spending four units in Training 02 restored the same accepted order
+with 12 material and no unfinished production. These automated process restarts
+used the development namespace and a workspace-local substitute for LocalAppData.
+
+The verified 32-file Release export (build/BlockForge-M02B.zip) contains the exact
+final gameplay bundle. A native window check opened the unmodified export, created
+Career 1 using the slot picker, closed the window, reopened the same executable and
+continued Career 1. The briefing displayed the interruption notice. The package
+wrote record-profile.dat beneath its expected package namespace in the isolated
+LocalAppData test directory. No player save was touched. The graphical check
+covered slot creation and continuation. Training completion across launches was
+verified by the standalone reference fixture.
+
+The profile uses one atomic record with versioned career entries. An unreadable
+profile blocks Career pending backup restoration. Concurrent writers to the same
+namespace and power-loss durability were not tested. Linux/macOS and sanitizer
+execution were not performed on this Windows host.
+
+### Release validation
+
+The Windows Release configure/build and GPU-enabled suite passed 119/119 checks
+in 157.00 seconds (build/blockforge-02b-release-final.log), including BlockFall,
+BlockForge, and their packaged Vulkan smoke tests.
+
+### Debug validation
+
+The Windows Debug configure/build and GPU-enabled suite passed 119/119 checks
+in 275.30 seconds (build/blockforge-02b-debug-final.log). Working and staged
+git diff --check passed.
