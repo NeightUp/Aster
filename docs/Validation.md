@@ -3196,3 +3196,35 @@ Working and staged git diff --check passed.
 Very small viewports still limit readable text and grid detail. The glyph set covers
 printable ASCII. Linux, macOS and the sanitizer preset were not run on this Windows
 host.
+
+## BlockForge Experimental Puzzle Pack 01 — December 16, 2026
+
+### Puzzle verification
+
+Integration.BlockForgeGame solved all five supplied references with Game:Add,
+Begin, Move and Drop. Irregular Reclamation and Reclaim and Reshape each produced
+six distinct successful delivery traces. Line counts were 0, 2, 1, 0 and 2,
+respectively. Default recovered material matched those counts at six per cleared
+ten-cell row. The same integration drove the developer menu, solved Interlocking
+Assembly through actual input, checked the result screen, restarted with 12
+units and returned to puzzle selection.
+
+### Windows export and playtest
+
+The 32-file developer archive (build/BlockForge-PuzzlePack01.zip) verified.
+In its native window, the picker showed five entries, Wide Chamber Construction
+loaded at 14×14 with 24 material, R cleared a draft immediately, and M returned
+to the picker. A copied career save in isolated storage retained its exact SHA-256.
+Only default reference solutions and the stated permutations were verified.
+Linux, macOS and sanitizer validation were outside this Windows run.
+
+### Release validation
+
+The Windows GPU-enabled Release workflow passed 119/119 tests, including existing
+BlockFall, BlockForge and runtime exports. The final focused BlockForge integration
+passed after the developer configuration checks were tightened.
+
+### Debug validation
+
+The Windows GPU-enabled Debug workflow passed 119/119 tests. Its final focused
+BlockForge integration also passed. Working and staged git diff --check passed.

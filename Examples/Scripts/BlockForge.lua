@@ -233,6 +233,82 @@ WorkOrders.Jobs={
         'THREE VERTICAL FOUR CELL RODS AT COLUMNS 1 4 AND 8')
 }
 
+-- Experimental orders are isolated from Career offers and the save decoder.
+local Puzzles={}
+local function puzzleCells(rows,waste)
+    local cells={}
+    for row,line in ipairs(rows) do
+        for x=1,#line do
+            if line:sub(x,x)=='#' then
+                cells[#cells+1]={x-1,#rows-row,material=waste and 'standard' or nil,waste=waste}
+            end
+        end
+    end
+    return cells
+end
+local interlock=batch({
+    {{0,0},{1,0},{1,1},{2,1}},{{0,0},{0,1},{1,1},{2,1}},{{0,0},{1,0},{2,0},{1,1}}
+},{1,2,3})
+local irregular=batch({
+    {{0,1},{1,1},{2,1},{1,0}},{{0,0},{0,1},{1,1},{2,1}},{{0,1},{1,1},{2,1},{2,0}}
+},{0,3,7})
+local reshape=batch({
+    {{0,0},{0,1},{0,2},{1,0}},{{0,0},{1,0},{2,0},{1,1}},{{0,0},{1,0},{1,1},{1,2}}
+},{0,3,8})
+local wideFirst=batch({
+    {{0,0},{0,1},{0,2},{1,0}},{{1,0},{2,0},{0,1},{1,1}},{{0,0},{1,0},{1,1},{1,2}}
+},{1,4,8})
+local wideSecond=batch({
+    {{0,0},{0,1},{1,1},{2,1}},{{0,0},{1,0},{1,1},{2,1}},{{0,0},{1,0},{2,0},{1,1}}
+},{2,5,7})
+local assembly=puzzleCells({'....#.....','...###....','..###.....','..#.......','..##......','.##.......'})
+local irregularWaste=puzzleCells({'......#...','#.#.#####.'},true)
+local function puzzle(id,name,description,hint,width,height,allocation,start,target,batches,random)
+    return WorkOrders.Validate({
+        Id=id,Name=name,Description=description,Hint=hint,Width=width,Height=height,
+        Category='COMPONENT FABRICATION',Difficulty='EXPERIMENTAL',Start=start,Target=target,
+        Allocation=allocation,RequiredReserve=0,Pay=0,EfficiencyBonus=0,Recovery=0.6,
+        RandomDelivery=random,Seed=1907,Constraints={MinSize=4,MaxSize=4,MinBatch=3,MaxWidth=4,MaxHeight=4},
+        Reference={Batches=batches,Expenditure=#batches*12}
+    })
+end
+Puzzles.Orders={
+    puzzle('puzzle-01','Interlocking Assembly','Stack three interlocking components in sequence.',
+        'Build a rising zigzag at column 1, then a left-foot bridge at 2, then a T at 3.',10,20,12,{},assembly,{interlock},false),
+    puzzle('puzzle-02','Irregular Reclamation','Fill the irregular gaps and clear all waste.',
+        'Use three top bars with feet at their middle, left and right. Drop at columns 0, 3 and 7 respectively.',
+        10,20,12,irregularWaste,{}, {irregular},true),
+    puzzle('puzzle-03','Reclaim and Reshape','Use a clear to trim components into the final product.',
+        'Fill the floor with an L at 0, a T at 3 and a mirrored L at 8.',10,20,12,
+        puzzleCells({'..#...##..'},true),puzzleCells({'#........#','#...#....#'}),{reshape},true),
+    puzzle('puzzle-04','Wide Chamber Construction','Plan two ordered batches across a wider chamber.',
+        'First use columns 1, 4 and 8. The second batch lands at 2, 5 and 7.',14,14,24,{},
+        puzzleCells({'........#.....','.......###....','......##......','.######..#....','.##.##...#....','.##..##.##....'}),
+        {wideFirst,wideSecond},false),
+    puzzle('puzzle-05','Reclamation and Assembly','Recover the stock for a second, ordered assembly batch.',
+        'Clear the irregular gaps at 0, 3 and 7. Assemble the zigzag, bridge and T at 1, 2 and 3.',
+        10,20,12,irregularWaste,assembly,{irregular,interlock},false)
+}
+function Puzzles.Config(order,overrides)
+    local c=WorkOrders.Config(order,0)
+    c.RecoveryUnits=nil
+    for _,key in ipairs({'Width','Height','FallSeconds','RandomDelivery','Seed','MinBatch','MinSize','MaxSize'}) do
+        if overrides[key]~=nil then c[key]=overrides[key] end
+    end
+    if c.MinSize>math.min(c.Width,c.MaxWidth)*math.min(c.Height,c.MaxHeight) then return nil end
+    c.Developer=nil
+    return configuration(c)
+end
+function Puzzles.Fits(order,c)
+    if not c then return false end
+    for _,cells in ipairs({order.Start,order.Target}) do
+        for _,p in ipairs(cells) do
+            if p[1]>=c.Width or p[2]>=c.Height then return false end
+        end
+    end
+    return c.StartingMaterial>=c.MinBatch*c.MinSize*c.CellCost
+end
+
 -- Pure simulation: board cells and pieces never contain scene handles.
 local Game = {}
 Game.__index = Game
@@ -723,8 +799,24 @@ function UI.AppButtons(app)
     local function button(id,label,x,y,w,h,enabled)
         return {id=id,label=label,x=x,y=y,w=w,h=h,enabled=enabled~=false}
     end
-    if app.screen=='menu' then return {
-        button('career','Career mode / 1',-8,2,16,2),button('endless','Endless mode / 2',-8,-1,16,2)} end
+    if app.screen=='menu' then
+        local buttons={button('career','Career mode / 1',-8,2,16,2),
+            button('endless','Endless mode / 2',-8,-1,16,2)}
+        if Config.Developer then buttons[#buttons+1]=button('puzzles','Puzzle experiments / 3',-8,-4,16,2) end
+        return buttons
+    end
+    if app.screen=='puzzles' then
+        local buttons={button('menu','Main menu / M',-17,-10.5,8,1.2)}
+        for i,order in ipairs(Puzzles.Orders) do
+            local enabled=Puzzles.Fits(order,app.puzzleConfigs[i])
+            buttons[#buttons+1]=button('puzzle'..i,i..'. '..order.Name..(enabled and '' or ' / Invalid setup'),
+                -15,4.8-(i-1)*2.5,19,1.65,enabled)
+        end
+        return buttons
+    end
+    if app.screen=='puzzle-result' then
+        return {button('puzzle-restart','Restart / R',-15,-5,12,1.5),button('puzzles','Puzzle selection / M',0,-5,15,1.5)}
+    end
     if app.screen=='slots' then
         local buttons={button('menu','Main menu / M',-17,-10.5,8,1.2)}
         for i=1,3 do
@@ -753,7 +845,7 @@ function UI.AppButtons(app)
             -2,-8.8,19,1.45,affordable)
         return result
     end
-    local result={button('menu','Menu / M',11.8,10.5,5.6,1)}
+    local result={button('menu',app.mode=='puzzle' and 'Puzzles / M' or 'Menu / M',11.8,10.5,5.6,1)}
     if app.game and app.game.order then
         result[#result+1]=button('blueprint',app.fullBlueprint and 'Zoom / V' or 'Full / V',3,4.2,3.3,0.9)
         result[#result+1]=button('overlay',app.overlay and 'Overlay on / B' or 'Overlay off / B',6.6,4.2,10.2,0.9)
@@ -1011,7 +1103,7 @@ function View:Blueprint(g,app)
     self:Text('WASTE LEFT '..progress.waste,6.8,6.05,0.79)
     self:Text(g.phase=='processing' and 'BATCH IN PROGRESS' or 'EXACT MATCH REQUIRED',6.8,5.23,0.71)
     if app then
-        self:Fit('Credits '..app.career.credits,5.8,10.75,5.6,0.85)
+        self:Fit(app.mode=='puzzle' and 'Experiment' or 'Credits '..app.career.credits,5.8,10.75,5.6,0.85)
         if app.hint then
             self:Rect('BlockForge hint panel',UI.Panel,{x=-17,y=-5,w=34,h=8},0.6)
             self:Text(order.Name,-16,1.8,0.95,0.8)
@@ -1029,6 +1121,15 @@ function View:RenderScreen(app,mx,my)
         self:Text('BlockForge Industries / Fabrication and Reclamation',-12,5.8,0.91)
         if app.transient then self:Text('TEMPORARY PLAY SESSION',-12,-5,0.8) end
         self:Text('EXIT WITH THE WINDOW CLOSE BUTTON',-10,-6.5,0.8)
+    elseif app.screen=='puzzles' then
+        self:Text('Experimental Puzzle Pack 01',-15,8.3,1.36)
+        self:Text('Independent work orders. R restarts, M returns, H shows a hint.',-15,7.1,0.82)
+        if next(app.puzzleOverrides) then self:Text('Scene overrides are experimental and unverified.',-15,-6.5,0.85) end
+    elseif app.screen=='puzzle-result' then
+        self:Text(app.game.phase=='complete' and 'Puzzle solved' or 'Puzzle ended',-15,8,1.4)
+        self:Text(app.game.order.Name,-15,6.5,1)
+        self:Text(app.game.message,-15,4.5,0.95)
+        self:Text('Rows cleared '..app.game.lines..' / Material recovered '..app.game.recovered,-15,3,0.9)
     elseif app.screen=='slots' then
         self:Text('CAREER SLOTS',-7,10.5,1.05)
         for i=1,3 do
@@ -1190,7 +1291,21 @@ local function checkpoint()
     persist()
 end
 local function appAction(name)
-    if name=='career' then
+    if name=='puzzles' then
+        if not app.puzzleConfigs then
+            app.puzzleConfigs={}
+            for i,order in ipairs(Puzzles.Orders) do
+                app.puzzleConfigs[i]=Puzzles.Config(order,app.puzzleOverrides)
+            end
+        end
+        game=nil; app.game=nil; app.hint=false; app.screen='puzzles'
+    elseif name:match('^puzzle[1-5]$') then
+        local index=tonumber(name:sub(-1))
+        local order,c=Puzzles.Orders[index],app.puzzleConfigs[index]
+        if Puzzles.Fits(order,c) then showGame(Game.New(c,order.Start,order),'puzzle') end
+    elseif name=='puzzle-restart' then
+        game:Restart(); showGame(game,'puzzle')
+    elseif name=='career' then
         app.screen=app.profileError and 'profile-error' or 'slots'
     elseif name:match('^slot[123]$') then
         local slot=tonumber(name:sub(-1))
@@ -1224,7 +1339,8 @@ local function appAction(name)
     elseif name=='hint' then app.hint=not app.hint
     elseif name=='reset' then app.deleteSlot=app.slot; ask('delete','DELETE CAREER SLOT '..app.slot)
     elseif name=='menu' then
-        if game then ask('menu',app.mode=='career' and 'ABANDON THE ACTIVE ASSIGNMENT AND RETURN TO MAIN MENU' or 'END THIS ENDLESS RUN AND RETURN TO MAIN MENU') else app.screen='menu' end
+        if app.mode=='puzzle' and game then appAction('puzzles')
+        elseif game then ask('menu',app.mode=='career' and 'ABANDON THE ACTIVE ASSIGNMENT AND RETURN TO MAIN MENU' or 'END THIS ENDLESS RUN AND RETURN TO MAIN MENU') else app.screen='menu' end
     elseif name=='retry' then
         ask('retry',app.career.active and app.career.active.Training and 'RETRY TRAINING FROM ITS ORIGINAL SNAPSHOT' or 'ABANDON THIS JOB  LOSSES WILL BE SETTLED  RETURN TO TERMINAL')
     elseif name=='no' then app.screen=app.confirmReturn
@@ -1238,7 +1354,9 @@ local function appAction(name)
     end
 end
 local function settleIfNeeded()
-    if app.mode=='career' and game and (game.phase=='complete' or game.phase=='failed') then
+    if not game or (game.phase~='complete' and game.phase~='failed') then return end
+    if app.mode=='puzzle' then app.screen='puzzle-result'
+    elseif app.mode=='career' then
         showReport(assert(app.career:Settle()),'terminal'); checkpoint()
     end
 end
@@ -1265,7 +1383,7 @@ return {
         end
         settings=configuration(overrides)
         Game.ValidateInitial(settings,initial)
-        app={screen='menu',offer=1,career=Career.New(settings),overlay=true,hint=false}
+        app={screen='menu',offer=1,career=Career.New(settings),overlay=true,hint=false,puzzleOverrides=overrides}
         local data,reason=Aster.ReadSave('profile')
         app.profile={}
         app.transient=reason=='disabled'
@@ -1286,7 +1404,13 @@ return {
         if app.screen~='game' then
             local selectedAction
             if app.screen=='menu' then
-                if pressed('1') then selectedAction='career' elseif pressed('2') then selectedAction='endless' end
+                if pressed('1') then selectedAction='career' elseif pressed('2') then selectedAction='endless'
+                elseif Config.Developer and pressed('3') then selectedAction='puzzles' end
+            elseif app.screen=='puzzles' then
+                if pressed('M') then selectedAction='menu' end
+                for i=1,5 do if pressed(tostring(i)) then selectedAction='puzzle'..i end end
+            elseif app.screen=='puzzle-result' then
+                if pressed('M') then selectedAction='puzzles' elseif pressed('R') then selectedAction='puzzle-restart' end
             elseif app.screen=='slots' then
                 for i=1,3 do if pressed(tostring(i)) then selectedAction='slot'..i end end
                 if pressed('M') then selectedAction='menu' end
@@ -1331,7 +1455,9 @@ return {
             if b and b.enabled then appAction(b.id); render(); return end
         end
         if pressed('R') then
-            if app.mode=='career' then appAction('retry') else game:Restart(); resetInput() end
+            if app.mode=='career' then appAction('retry')
+            elseif app.mode=='puzzle' then appAction('puzzle-restart')
+            else game:Restart(); resetInput() end
             render(); return
         end
         if pressed('P') then game:Pause(); direction,repeatTime,repeating=0,0,false; render(); return end

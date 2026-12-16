@@ -829,3 +829,12 @@ engine API. Preview grids and independent frames share world coordinates. The
 same layout rectangles drive control rendering and hit testing. Career offer
 selection lives in screen state, with acceptance and checkpointing remaining
 explicit actions. Existing save records require no migration.
+
+## BlockForge Experimental Puzzle Pack 01
+
+Five hand-authored work orders reuse the existing reference replays and simulator.
+The developer-only picker owns attempt state and uses separate completion and
+restart handling, outside Career settlement and save writes. Explicit scene
+configuration tags can vary delivery, gravity, board dimensions, minimum batch
+and piece size. Shipped defaults have tested reference solutions. Overrides can
+invalidate those solutions.

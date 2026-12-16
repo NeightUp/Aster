@@ -220,8 +220,8 @@ failure condition. Career and Endless never share liquid material accounts.
 
 ## Modules, definitions and developer tools
 
-The sandbox-safe generator concatenates fourteen lexical modules into
-`Examples/Scripts/BlockForge.lua`: Config, Geometry, Economy, Objectives, WorkOrders,
+The sandbox-safe generator concatenates fifteen lexical modules into
+`Examples/Scripts/BlockForge.lua`: Config, Geometry, Economy, Objectives, WorkOrders, Puzzles,
 Simulation, Reference, Career, Saves, Font, Layout, Presentation, Screens and Main. No runtime
 loader, filesystem API or new dependency is added. Simulation is shared by both
 modes; Reference uses its real actions. Career and work order state are plain data
@@ -305,3 +305,43 @@ The generated ASCII glyph meshes use Noto Sans CJK SC with its actual advance
 metrics. The game distribution includes the SIL Open Font License under
 notices/licenses/NotoSansCJK.txt. The mesh is generated from a 48-pixel em and
 retains one pooled entity per visible glyph.
+
+## Experimental Puzzle Pack 01
+
+Use the developer build and choose **Puzzle experiments / 3** from the main menu.
+Click a puzzle or press **1–5**. **R** resets the entire puzzle immediately,
+**M** returns to puzzle selection, and **H** reveals an optional hint. Hints start
+hidden. A completed or failed attempt ends at a separate puzzle result screen.
+Puzzle play uses its own material supply and leaves all career saves and balances
+alone. Public bundles generated with the public flag hide this route.
+
+| Puzzle | Chamber | Initial material | Default delivery | Experiment |
+| --- | --- | --- | --- | --- |
+| Interlocking Assembly | 10×20 | 12 | Ordered | Decompose and stack irregular components |
+| Irregular Reclamation | 10×20 | 12 | Randomized | Fill irregular gaps and recover 12 material |
+| Reclaim and Reshape | 10×20 | 12 | Randomized | Trim a product through a clear |
+| Wide Chamber Construction | 14×14 | 24 | Ordered | Plan across two batches |
+| Reclamation and Assembly | 10×20 | 12 | Ordered | Recover the supply for a second batch |
+
+The default experiments use exactly four cells per piece, a three-piece minimum
+batch and 60% recovery. Ordered delivery follows the order pieces were added.
+The reference suites verify all five default solutions and all six delivery
+permutations for Irregular Reclamation and Reclaim and Reshape. They establish
+legal hard-drop solutions, not timing margins at arbitrary fall speeds or
+solvability under arbitrary rule changes.
+
+For comparisons, edit a copy of the developer scene and add named entities using
+the existing configuration syntax. For example, use one tag per line:
+
+    BlockForge config RandomDelivery=false
+    BlockForge config FallSeconds=2.5
+    BlockForge config MinBatch=2
+    BlockForge config MinSize=2
+    BlockForge config MaxSize=5
+
+The puzzle route uses explicitly supplied Width, Height, Seed, RandomDelivery,
+FallSeconds, MinBatch, MinSize and MaxSize overrides. With no explicit dimension
+override each puzzle uses its own chamber. A configuration that cannot fit the
+blueprint or fund the initial legal minimum is unavailable in the picker.
+Overrides are unverified and may change or remove a solution. The standard
+developer scene tags still apply to Endless as documented above.

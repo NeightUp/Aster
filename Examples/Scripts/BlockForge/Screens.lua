@@ -62,7 +62,7 @@ function View:Blueprint(g,app)
     self:Text('WASTE LEFT '..progress.waste,6.8,6.05,0.79)
     self:Text(g.phase=='processing' and 'BATCH IN PROGRESS' or 'EXACT MATCH REQUIRED',6.8,5.23,0.71)
     if app then
-        self:Fit('Credits '..app.career.credits,5.8,10.75,5.6,0.85)
+        self:Fit(app.mode=='puzzle' and 'Experiment' or 'Credits '..app.career.credits,5.8,10.75,5.6,0.85)
         if app.hint then
             self:Rect('BlockForge hint panel',UI.Panel,{x=-17,y=-5,w=34,h=8},0.6)
             self:Text(order.Name,-16,1.8,0.95,0.8)
@@ -80,6 +80,15 @@ function View:RenderScreen(app,mx,my)
         self:Text('BlockForge Industries / Fabrication and Reclamation',-12,5.8,0.91)
         if app.transient then self:Text('TEMPORARY PLAY SESSION',-12,-5,0.8) end
         self:Text('EXIT WITH THE WINDOW CLOSE BUTTON',-10,-6.5,0.8)
+    elseif app.screen=='puzzles' then
+        self:Text('Experimental Puzzle Pack 01',-15,8.3,1.36)
+        self:Text('Independent work orders. R restarts, M returns, H shows a hint.',-15,7.1,0.82)
+        if next(app.puzzleOverrides) then self:Text('Scene overrides are experimental and unverified.',-15,-6.5,0.85) end
+    elseif app.screen=='puzzle-result' then
+        self:Text(app.game.phase=='complete' and 'Puzzle solved' or 'Puzzle ended',-15,8,1.4)
+        self:Text(app.game.order.Name,-15,6.5,1)
+        self:Text(app.game.message,-15,4.5,0.95)
+        self:Text('Rows cleared '..app.game.lines..' / Material recovered '..app.game.recovered,-15,3,0.9)
     elseif app.screen=='slots' then
         self:Text('CAREER SLOTS',-7,10.5,1.05)
         for i=1,3 do

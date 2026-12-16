@@ -77,7 +77,21 @@ local function checkpoint()
     persist()
 end
 local function appAction(name)
-    if name=='career' then
+    if name=='puzzles' then
+        if not app.puzzleConfigs then
+            app.puzzleConfigs={}
+            for i,order in ipairs(Puzzles.Orders) do
+                app.puzzleConfigs[i]=Puzzles.Config(order,app.puzzleOverrides)
+            end
+        end
+        game=nil; app.game=nil; app.hint=false; app.screen='puzzles'
+    elseif name:match('^puzzle[1-5]$') then
+        local index=tonumber(name:sub(-1))
+        local order,c=Puzzles.Orders[index],app.puzzleConfigs[index]
+        if Puzzles.Fits(order,c) then showGame(Game.New(c,order.Start,order),'puzzle') end
+    elseif name=='puzzle-restart' then
+        game:Restart(); showGame(game,'puzzle')
+    elseif name=='career' then
         app.screen=app.profileError and 'profile-error' or 'slots'
     elseif name:match('^slot[123]$') then
         local slot=tonumber(name:sub(-1))
@@ -111,7 +125,8 @@ local function appAction(name)
     elseif name=='hint' then app.hint=not app.hint
     elseif name=='reset' then app.deleteSlot=app.slot; ask('delete','DELETE CAREER SLOT '..app.slot)
     elseif name=='menu' then
-        if game then ask('menu',app.mode=='career' and 'ABANDON THE ACTIVE ASSIGNMENT AND RETURN TO MAIN MENU' or 'END THIS ENDLESS RUN AND RETURN TO MAIN MENU') else app.screen='menu' end
+        if app.mode=='puzzle' and game then appAction('puzzles')
+        elseif game then ask('menu',app.mode=='career' and 'ABANDON THE ACTIVE ASSIGNMENT AND RETURN TO MAIN MENU' or 'END THIS ENDLESS RUN AND RETURN TO MAIN MENU') else app.screen='menu' end
     elseif name=='retry' then
         ask('retry',app.career.active and app.career.active.Training and 'RETRY TRAINING FROM ITS ORIGINAL SNAPSHOT' or 'ABANDON THIS JOB  LOSSES WILL BE SETTLED  RETURN TO TERMINAL')
     elseif name=='no' then app.screen=app.confirmReturn
@@ -125,7 +140,9 @@ local function appAction(name)
     end
 end
 local function settleIfNeeded()
-    if app.mode=='career' and game and (game.phase=='complete' or game.phase=='failed') then
+    if not game or (game.phase~='complete' and game.phase~='failed') then return end
+    if app.mode=='puzzle' then app.screen='puzzle-result'
+    elseif app.mode=='career' then
         showReport(assert(app.career:Settle()),'terminal'); checkpoint()
     end
 end
@@ -152,7 +169,7 @@ return {
         end
         settings=configuration(overrides)
         Game.ValidateInitial(settings,initial)
-        app={screen='menu',offer=1,career=Career.New(settings),overlay=true,hint=false}
+        app={screen='menu',offer=1,career=Career.New(settings),overlay=true,hint=false,puzzleOverrides=overrides}
         local data,reason=Aster.ReadSave('profile')
         app.profile={}
         app.transient=reason=='disabled'
@@ -173,7 +190,13 @@ return {
         if app.screen~='game' then
             local selectedAction
             if app.screen=='menu' then
-                if pressed('1') then selectedAction='career' elseif pressed('2') then selectedAction='endless' end
+                if pressed('1') then selectedAction='career' elseif pressed('2') then selectedAction='endless'
+                elseif Config.Developer and pressed('3') then selectedAction='puzzles' end
+            elseif app.screen=='puzzles' then
+                if pressed('M') then selectedAction='menu' end
+                for i=1,5 do if pressed(tostring(i)) then selectedAction='puzzle'..i end end
+            elseif app.screen=='puzzle-result' then
+                if pressed('M') then selectedAction='puzzles' elseif pressed('R') then selectedAction='puzzle-restart' end
             elseif app.screen=='slots' then
                 for i=1,3 do if pressed(tostring(i)) then selectedAction='slot'..i end end
                 if pressed('M') then selectedAction='menu' end
@@ -218,7 +241,9 @@ return {
             if b and b.enabled then appAction(b.id); render(); return end
         end
         if pressed('R') then
-            if app.mode=='career' then appAction('retry') else game:Restart(); resetInput() end
+            if app.mode=='career' then appAction('retry')
+            elseif app.mode=='puzzle' then appAction('puzzle-restart')
+            else game:Restart(); resetInput() end
             render(); return
         end
         if pressed('P') then game:Pause(); direction,repeatTime,repeating=0,0,false; render(); return end

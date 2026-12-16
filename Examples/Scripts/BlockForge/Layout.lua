@@ -72,8 +72,24 @@ function UI.AppButtons(app)
     local function button(id,label,x,y,w,h,enabled)
         return {id=id,label=label,x=x,y=y,w=w,h=h,enabled=enabled~=false}
     end
-    if app.screen=='menu' then return {
-        button('career','Career mode / 1',-8,2,16,2),button('endless','Endless mode / 2',-8,-1,16,2)} end
+    if app.screen=='menu' then
+        local buttons={button('career','Career mode / 1',-8,2,16,2),
+            button('endless','Endless mode / 2',-8,-1,16,2)}
+        if Config.Developer then buttons[#buttons+1]=button('puzzles','Puzzle experiments / 3',-8,-4,16,2) end
+        return buttons
+    end
+    if app.screen=='puzzles' then
+        local buttons={button('menu','Main menu / M',-17,-10.5,8,1.2)}
+        for i,order in ipairs(Puzzles.Orders) do
+            local enabled=Puzzles.Fits(order,app.puzzleConfigs[i])
+            buttons[#buttons+1]=button('puzzle'..i,i..'. '..order.Name..(enabled and '' or ' / Invalid setup'),
+                -15,4.8-(i-1)*2.5,19,1.65,enabled)
+        end
+        return buttons
+    end
+    if app.screen=='puzzle-result' then
+        return {button('puzzle-restart','Restart / R',-15,-5,12,1.5),button('puzzles','Puzzle selection / M',0,-5,15,1.5)}
+    end
     if app.screen=='slots' then
         local buttons={button('menu','Main menu / M',-17,-10.5,8,1.2)}
         for i=1,3 do
@@ -102,7 +118,7 @@ function UI.AppButtons(app)
             -2,-8.8,19,1.45,affordable)
         return result
     end
-    local result={button('menu','Menu / M',11.8,10.5,5.6,1)}
+    local result={button('menu',app.mode=='puzzle' and 'Puzzles / M' or 'Menu / M',11.8,10.5,5.6,1)}
     if app.game and app.game.order then
         result[#result+1]=button('blueprint',app.fullBlueprint and 'Zoom / V' or 'Full / V',3,4.2,3.3,0.9)
         result[#result+1]=button('overlay',app.overlay and 'Overlay on / B' or 'Overlay off / B',6.6,4.2,10.2,0.9)

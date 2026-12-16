@@ -10,7 +10,7 @@ import os
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ('Config', 'Geometry', 'Economy', 'Objectives', 'WorkOrders', 'Simulation', 'Reference', 'Career', 'Saves', 'Font', 'Layout', 'Presentation', 'Screens', 'Main')
+MODULES = ('Config', 'Geometry', 'Economy', 'Objectives', 'WorkOrders', 'Puzzles', 'Simulation', 'Reference', 'Career', 'Saves', 'Font', 'Layout', 'Presentation', 'Screens', 'Main')
 
 
 def generate(public=False, fixture='empty'):
