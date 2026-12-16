@@ -1,5 +1,5 @@
 -- Shared world-space UI geometry, used by both drawing and hit testing.
-local UI={TextBase=12,Ghost=10,Empty=11,Panel=48,Button=49,Disabled=50,Highlight=51,Missing=52,Correct=53,Unwanted=54}
+local UI={Primary={career=true,play=true,accept=true,begin=true,continue=true,['save-retry']=true},Ghost=10,Empty=11,Panel=12,Button=13,Disabled=14,Hover=15,Danger=16,Frame=17,Highlight=18,Missing=19,Correct=20,Unwanted=21}
 function UI.IsFabrication(g)
     return g.phase=='fabrication' or (g.phase=='paused' and g.previous=='fabrication')
 end
@@ -73,9 +73,9 @@ function UI.AppButtons(app)
         return {id=id,label=label,x=x,y=y,w=w,h=h,enabled=enabled~=false}
     end
     if app.screen=='menu' then return {
-        button('career','CAREER MODE  1',-8,2,16,2),button('endless','ENDLESS MODE  2',-8,-1,16,2)} end
+        button('career','Career mode / 1',-8,2,16,2),button('endless','Endless mode / 2',-8,-1,16,2)} end
     if app.screen=='slots' then
-        local buttons={button('menu','MAIN MENU  M',-17,-10.5,8,1.2)}
+        local buttons={button('menu','Main menu / M',-17,-10.5,8,1.2)}
         for i=1,3 do
             local y=3-(i-1)*5
             buttons[#buttons+1]=button('slot'..i,app.profile[i] and 'CONTINUE  '..i or 'NEW CAREER  '..i,-16,y,11,1.2)
@@ -83,26 +83,44 @@ function UI.AppButtons(app)
         end
         return buttons
     end
-    if app.screen=='save-error' then return {button('save-retry','RETRY SAVE  ENTER',-8,-3,16,1.5)} end
-    if app.screen=='profile-error' then return {button('menu','MAIN MENU  M',-8,-3,16,1.5)} end
-    if app.screen=='briefing' then return {button('play','START ASSIGNMENT  ENTER',-8,-10,16,1.5),button('menu','MENU  M',10,-10,7,1.5)} end
+    if app.screen=='save-error' then return {button('save-retry','Retry save / Enter',-8,-3,16,1.5)} end
+    if app.screen=='profile-error' then return {button('menu','Main menu / M',-8,-3,16,1.5)} end
+    if app.screen=='briefing' then return {button('play','Start assignment / Enter',-8,-10,16,1.5),button('menu','Menu / M',10,-10,7,1.5)} end
     if app.screen=='confirm' then return {
-        button('yes','CONFIRM  ENTER',-10,-2,9,1.6),button('no','CANCEL  Q',1,-2,9,1.6)} end
-    if app.screen=='report' then return {button('continue','CONTINUE  ENTER',-6,-9.5,12,1.5)} end
+        button('yes','Confirm / Enter',-10,-2,9,1.6),button('no','Cancel / Q',1,-2,9,1.6)} end
+    if app.screen=='report' then return {button('continue','Continue / Enter',-6,-9.5,12,1.5)} end
     if app.screen=='terminal' then
-        local result={button('menu','MAIN MENU  M',-17,-10.5,7,1.2),button('next','OTHER JOBS  N',-9,-10.5,8,1.2),button('reset','DELETE CAREER',9,-10.5,8,1.2)}
-        for i,order in ipairs(app.career:Offers()) do
-            result[#result+1]=button('accept'..i,app.career:CanAccept(order) and 'ACCEPT WORK ORDER' or ('NEEDS RESERVE '..order.RequiredReserve),
-                -16.5+(i-1)*11.5,-7.8,9.8,1.2,app.career:CanAccept(order))
+        local result={button('menu','Main menu / M',-17,-10.5,7,1.2),button('next','More jobs / N',-9,-10.5,8,1.2),button('reset','DELETE CAREER',9,-10.5,8,1.2)}
+        local offers=app.career:Offers()
+        for i,order in ipairs(offers) do
+            local row=button('select'..i,i..'. '..order.Name,-17,5-(i-1)*2.3,12,1.65)
+            row.selected=i==app.offer
+            result[#result+1]=row
         end
+        local affordable=app.career:CanAccept(offers[app.offer])
+        result[#result+1]=button('accept',affordable and 'Accept work order / Enter' or 'Insufficient reserve',
+            -2,-8.8,19,1.45,affordable)
         return result
     end
-    local result={button('menu','MENU  M',11.8,10.5,5.6,1)}
+    local result={button('menu','Menu / M',11.8,10.5,5.6,1)}
     if app.game and app.game.order then
-        result[#result+1]=button('overlay',app.overlay and 'OVERLAY ON  B' or 'OVERLAY OFF  B',6.6,4.2,10.2,0.9)
-        result[#result+1]=button('hint',app.hint and 'HIDE HINT  H' or 'SHOW HINT  H',-17,-10.9,10,0.8)
+        result[#result+1]=button('blueprint',app.fullBlueprint and 'Zoom / V' or 'Full / V',3,4.2,3.3,0.9)
+        result[#result+1]=button('overlay',app.overlay and 'Overlay on / B' or 'Overlay off / B',6.6,4.2,10.2,0.9)
+        result[#result+1]=button('hint',app.hint and 'Hide hint / H' or 'Show hint / H',-17,-10.9,10,0.8)
     end
     return result
+end
+function UI.Preview(width,height,x,y,size,maxWidth)
+    local step=math.min(size/math.max(width,height),(maxWidth or size)/width)
+    local w,h=width*step,height*step
+    local t=0.11
+    return step,UI.FrameRects(x,y,w,h,t)
+end
+function UI.FrameRects(x,y,w,h,t)
+    return {
+        {x=x-t,y=y-t,w=w+2*t,h=t}, {x=x-t,y=y+h,w=w+2*t,h=t},
+        {x=x-t,y=y,w=t,h=h}, {x=x+w,y=y,w=t,h=h}
+    }
 end
 function UI.HitApp(app,x,y)
     for _,b in ipairs(UI.AppButtons(app)) do if UI.Contains(b,x,y) then return b end end

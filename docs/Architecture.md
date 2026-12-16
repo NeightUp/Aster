@@ -818,3 +818,14 @@ versioned data-only career and profile records. Each acceptance checkpoint recor
 the settled career balance and active work order ID. Settlement and slot deletion
 replace the profile atomically. Interrupted assignments restart from acceptance.
 See Scripting.md and BlockForge.md for platform paths and recovery limits.
+
+
+## BlockForge Milestone 02C workstation
+
+BlockForge uses generated Noto Sans CJK SC ASCII glyph meshes and advance metrics
+for text and wrapping. The authoring generator compiles a small stb raster helper.
+The game draws glyphs through the existing pooled mesh entities and binds no new
+engine API. Preview grids and independent frames share world coordinates. The
+same layout rectangles drive control rendering and hit testing. Career offer
+selection lives in screen state, with acceptance and checkpointing remaining
+explicit actions. Existing save records require no migration.

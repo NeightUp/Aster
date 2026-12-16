@@ -3,7 +3,7 @@ local function pressed(key) return Aster.Input.WasKeyPressed(key) end
 local function down(key) return Aster.Input.IsKeyDown(key) end
 local function render()
     if app.screen~='game' then
-        view:RenderScreen(app)
+        view:RenderScreen(app,mouseX,mouseY)
         controller:SetName(string.format('BlockForge screen=%s credits=%d reserve=%d training=%d completed=%d failed=%d',
             app.screen,app.career.credits,app.career.reserve,app.career.training,app.career.completed,app.career.failed))
         return
@@ -54,6 +54,7 @@ end
 local function showGame(nextGame,mode,interrupted)
     game=nextGame; app.game=game; app.mode=mode; app.overlay=true; app.hint=false
     app.screen=mode=='career' and 'briefing' or 'game'
+    app.fullBlueprint=false
     app.interrupted=interrupted==true
     resetInput()
 end
@@ -95,14 +96,17 @@ local function appAction(name)
     elseif name=='endless' then showGame(Game.New(settings,initial),'endless')
     elseif name=='play' then app.screen='game'; app.interrupted=false
     elseif name=='next' then app.career.offerPage=(app.career.offerPage+1)%3; checkpoint()
-    elseif name:match('^accept%d$') then
-        local order=app.career:Offers()[tonumber(name:sub(-1))]
+    elseif name:match('^select[123]$') then
+        app.offer=tonumber(name:sub(-1))
+    elseif name=='accept' then
+        local order=app.career:Offers()[app.offer]
         if order and app.career:Start(order,false) then showGame(app.career.active.Game,'career'); checkpoint() end
     elseif name=='continue' then
         if app.afterReport=='menu' then app.screen='menu'
         elseif not app.career.trainingComplete then
             assert(app.career:StartTraining()); showGame(app.career.active.Game,'career'); checkpoint()
         else app.screen='terminal' end
+    elseif name=='blueprint' then app.fullBlueprint=not app.fullBlueprint
     elseif name=='overlay' then app.overlay=not app.overlay
     elseif name=='hint' then app.hint=not app.hint
     elseif name=='reset' then app.deleteSlot=app.slot; ask('delete','DELETE CAREER SLOT '..app.slot)
@@ -148,7 +152,7 @@ return {
         end
         settings=configuration(overrides)
         Game.ValidateInitial(settings,initial)
-        app={screen='menu',career=Career.New(settings),overlay=true,hint=false}
+        app={screen='menu',offer=1,career=Career.New(settings),overlay=true,hint=false}
         local data,reason=Aster.ReadSave('profile')
         app.profile={}
         app.transient=reason=='disabled'
@@ -184,16 +188,29 @@ return {
             elseif app.screen=='report' then if pressed('Enter') then selectedAction='continue' end
             elseif app.screen=='terminal' then
                 if pressed('M') then selectedAction='menu' elseif pressed('N') then selectedAction='next' elseif pressed('R') then selectedAction='reset' end
-                for i=1,3 do if pressed(tostring(i)) then selectedAction='accept'..i end end
+                if pressed('Enter') then selectedAction='accept'
+                elseif pressed('Up') then selectedAction='select'..((app.offer+1)%3+1)
+                elseif pressed('Down') then selectedAction='select'..(app.offer%3+1) end
+                for i=1,3 do if pressed(tostring(i)) then selectedAction='select'..i end end
             end
             if Aster.Input.WasMousePressed('Left') then
                 local x,y=point('Left'); local b=UI.HitApp(app,x,y)
                 if b and b.enabled then selectedAction=b.id end
             end
-            if selectedAction then appAction(selectedAction); render() end
+            local px,py=point()
+            local hovered=UI.HitApp(app,px,py)
+            local hoverId=hovered and hovered.id
+            local mouseDown=Aster.Input.IsMouseDown('Left')
+            local hoverChanged=app.hover~=hoverId or app.mouseDown~=mouseDown
+            app.mouseDown=mouseDown
+            app.hover=hoverId
+            mouseX,mouseY=px,py
+            if selectedAction then appAction(selectedAction); render()
+            elseif hoverChanged then render() end
             return
         end
         if pressed('M') then appAction('menu'); render(); return end
+        if game.order and pressed('V') then appAction('blueprint'); render(); return end
         if game.order and pressed('B') then appAction('overlay'); render(); return end
         if game.order and pressed('H') then appAction('hint'); render(); return end
         if Aster.Input.WasMousePressed('Left') then
@@ -221,7 +238,9 @@ return {
             if repeatTime>=interval then dx=direction; repeatTime=repeatTime-interval; repeating=true end
         end
         local px,py=point()
-        local changed=px~=mouseX or py~=mouseY
+        local mouseDown=Aster.Input.IsMouseDown('Left')
+        local changed=px~=mouseX or py~=mouseY or app.mouseDown~=mouseDown
+        app.mouseDown=mouseDown
         if changed then keyboardMode=false end
         mouseX,mouseY=px,py
         if game.phase=='fabrication' then

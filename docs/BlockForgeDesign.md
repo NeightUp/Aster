@@ -14,7 +14,7 @@ one-time settlement and reports. Reference replays use real fabrication, deliver
 movement, settling and clearing. Training is tested across all batch permutations;
 ordinary jobs have documented tested seeds. The game guide records the actual
 economic rules and limits. Milestone 02B adds standalone profile and career checkpoints.
-There is no equipment shop, reputation system or disk save implementation.
+Equipment purchasing and reputation remain future systems.
 
 ## Career progression: planned
 
@@ -197,3 +197,12 @@ as budget puzzles without recurring story mail. Independent careers and optional
 Career+ benefits could coexist with completed saves. The global profile would retain
 discovered endings and unlocked benefits. Custom orders, certified community
 challenges and creative construction remain planned.
+
+## Workstation expansion after Milestone 02C
+
+The equipment panel can host installed modules and precision charge indicators.
+The lower-right inventory can expose logistics and cores as their mechanics arrive.
+Equipment purchasing and employee records belong alongside work order inspection in
+the career terminal. A future correspondence view and personal archive can sit at
+the terminal level. The bounded gameplay footer can later display fictional module
+installation messages and incidental clues. These locations are design intentions.

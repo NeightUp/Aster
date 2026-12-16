@@ -241,4 +241,23 @@ precision:Add({{0,0}}); precision:Add({{0,0}}); precision:Begin()
 assert(not UI.IsFabrication(precision) and UI.Controls(precision):find('SPACE DROP'))
 assert(#UI.Controls(precision)*0.48*0.68<=22.4)
 assert(UI.Economy(precision):find('REFILL') and UI.Economy(precision):find('UNSPENT'))
+local step,frame=UI.Preview(10,20,3,-5,10)
+assert(step==0.5 and #frame==4)
+assert(frame[1].y+frame[1].h<=-5 and frame[2].y==5)
+assert(frame[3].x+frame[3].w<=3 and frame[4].x==8)
+assert(Font.Width('WWW',1)>Font.Width('iii',1))
+assert(math.abs(Font.Width('Hello, world!',2)-2*Font.Width('Hello, world!',1))<0.00001)
+local wrapped=Font.Wrap('Wide words wrap correctly',6,1)
+assert(#wrapped>1 and table.concat(wrapped,' ')=='Wide words wrap correctly')
+for _,line in ipairs(wrapped) do assert(Font.Width(line,1)<=6) end
+local career=Career.New(configuration())
+career.trainingComplete=true
+local app={screen='terminal',career=career,offer=3}
+for i,button in ipairs(UI.AppButtons(app)) do
+    assert(button.x>=-18 and button.x+button.w<=18 and button.y>=-11.5 and button.y+button.h<=11.5)
+    assert(UI.HitApp(app,button.x+button.w/2,button.y+button.h/2).id==button.id)
+    if button.id=='select3' then assert(button.selected and button.enabled) end
+    if button.id=='accept' then assert(not button.enabled) end
+end
+assert(not career.active)
 return {OnCreate=function(self) self:SetName('BlockForge simulation passed') end}

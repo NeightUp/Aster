@@ -49,11 +49,12 @@ are discarded. Force quitting can intentionally roll back those changes. Explici
 abandonment still settles actual losses. Use one running copy per storage namespace.
 
 Career starts with three briefings/training jobs. Enter or Start Assignment enters
-the workstation. After training, use the three-card job terminal to choose a job.
-The first card is always a zero-reserve reclamation job; Other Jobs (N) pages the
-remaining handcrafted library. Each card shows starting/target previews, category,
-difficulty, company allocation, pay and required reserve. Unaffordable jobs cannot
-be accepted. Confirmed abandonment settles losses before returning to the menu or
+the workstation. After training, click an offer or use 1–3 or the arrow keys
+to inspect it. The first offer is always a zero-reserve reclamation job. More Jobs
+(N) pages the handcrafted library. The inspection panel shows both chambers,
+affordability, compensation and reference net material. Use Accept Work Order or
+Enter to accept the inspected offer. Selection alone leaves the reserve untouched.
+Confirmed abandonment settles losses before returning to the menu or
 terminal. Cancel confirmation with Q. Terminal Delete Career requires confirmation and clears only the selected slot.
 
 ## Workstation controls
@@ -74,6 +75,7 @@ terminal. Cancel confirmation with Q. Terminal Delete Career requires confirmati
 | Down / S | Soft drop |
 | Up / X; Z | Clockwise; counterclockwise rotation |
 | Space | Hard drop (toggle keyboard builder cell during Fabrication) |
+| V / Full or Zoom button | Switch the target preview between full height and the marked lower rows |
 | B / Overlay button | Toggle target outlines on the chamber in Career |
 | H / Hint button | Optional reference-solution hint; freezes gameplay while open |
 | P | Pause/resume, retaining the prior phase |
@@ -218,9 +220,9 @@ failure condition. Career and Endless never share liquid material accounts.
 
 ## Modules, definitions and developer tools
 
-The sandbox-safe generator concatenates thirteen lexical modules into
+The sandbox-safe generator concatenates fourteen lexical modules into
 `Examples/Scripts/BlockForge.lua`: Config, Geometry, Economy, Objectives, WorkOrders,
-Simulation, Reference, Career, Saves, Layout, Presentation, Screens and Main. No runtime
+Simulation, Reference, Career, Saves, Font, Layout, Presentation, Screens and Main. No runtime
 loader, filesystem API or new dependency is added. Simulation is shared by both
 modes; Reference uses its real actions. Career and work order state are plain data
 without scene handles, ready for a future deliberate save/solver interface.
@@ -234,7 +236,7 @@ basic cell-conservation violations. Full **starting** rows are legal and clear o
 normal settling. Conservation alone is not a solvability certificate; shipped
 references are replayed in tests. Reinforced/anchored materials are not supported.
 
-Edit source modules, then run `py tools/GenerateBlockForge.py`; the generator replaces
+Edit source modules, then run `py tools/GenerateBlockForge.py`. The generator uses the bootstrapped Noto Sans CJK SC 2.004 font, pinned stb and a C++20 compiler. Set `CXX` or `BLOCKFORGE_FONT` to select an equivalent toolchain or font source on another host. The generator replaces
 the default scene/project/export recipe, so keep custom authored scenes separately.
 The config defaults from Milestone 01 remain: board 10x20, builder 5x5, material 24,
 size 4, bounds 4x4, batch 3, capacity 12, cost 1, allowance 12, recovery 0.6, fall 0.8
@@ -276,7 +278,7 @@ pay/efficiency report and -12 reserve change. Return to the terminal, try confir
 and cancelled abandonment, then return to menu and play Endless independently.
 Try both standalone and an enlarged editor viewport. Report configuration, work
 order ID, seed, inputs and controller status for bugs. Very small views remain
-limited by the interim uppercase geometric font and physical pixel count.
+limited by available pixels. Use 1280x720 or larger for comfortable standalone play and enlarge the editor viewport as needed.
 
 For a persistence playtest, start Career 1 in a packaged run, complete Basic
 Fabrication, then close and relaunch. Career 1 should show Training 2. Continue
@@ -285,3 +287,21 @@ interruption notice should appear, and starting the assignment should restore
 all 12 issued material and an empty inventory. Create Career 2 from the slot
 picker and confirm Career 1 still shows Training 2. Cancel a Delete prompt and
 verify the slot is still playable.
+
+## Workstation presentation
+
+The chamber keeps its position during fabrication and processing. The header shows
+phase, material, credits and navigation. The equipment panel shows the fabricator
+or the current and next component. The right side contains objective inspection
+above the inventory or processing readout. The terminal footer shows controls,
+recovery and the latest gameplay message.
+
+Preview frames use four strips outside the grid. Amber marks starting waste, teal
+marks target cells, and steel marks ordinary material. The inspection panel labels
+cropped rows from the chamber floor. Press V to inspect the full height. Briefing
+and job-detail previews use the same full-board scale for start and target.
+
+The generated ASCII glyph meshes use Noto Sans CJK SC with its actual advance
+metrics. The game distribution includes the SIL Open Font License under
+notices/licenses/NotoSansCJK.txt. The mesh is generated from a 48-pixel em and
+retains one pooled entity per visible glyph.

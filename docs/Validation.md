@@ -3152,3 +3152,47 @@ BlockForge, and their packaged Vulkan smoke tests.
 The Windows Debug configure/build and GPU-enabled suite passed 119/119 checks
 in 275.30 seconds (build/blockforge-02b-debug-final.log). Working and staged
 git diff --check passed.
+
+## BlockForge Milestone 02C
+
+### Debug validation
+
+Windows Debug configure, build and GPU-enabled CTest passed 119/119 checks in
+321.22 seconds (build/blockforge-02c-debug.log). After visual adjustments, all
+three focused BlockForge checks passed in 90.90 seconds
+(build/blockforge-02c-debug-deliver.log).
+
+### Release validation
+
+Windows Release configure, build and GPU-enabled CTest passed 119/119 checks in
+153.44 seconds (build/blockforge-02c-release.log). Final focused BlockForge checks
+passed 3/3 in 22.88 seconds (build/blockforge-02c-release-deliver.log).
+
+The focused checks cover outside-frame geometry, measured text widths and wrapping,
+layout bounds, button hits, inspect-before-accept behavior, disabled acceptance,
+existing save round trips, reference solutions, career settlement and standalone
+export. Both full suites included the existing BlockFall checks.
+
+### Graphical checks and export
+
+The native 1280x720 content window showed the main menu, slots, briefing,
+fabrication, Processing, pause, job terminal and work order report. Disposable
+fixtures advanced real reference work orders to reach later screens. The corrected
+terminal was also checked maximized on the 1920x1080 desktop, with normal Windows
+chrome and taskbar reducing the actual client height. An unaffordable order
+remained inspectable and Enter left it unaccepted. Confirmation distinguished
+the destructive action. The docked editor Play viewport showed menu, slots,
+briefing and fabrication. Input capture and the full-board toggle worked.
+An interim mesh-name collision faulted the editor briefing and was corrected.
+The editor briefing and gameplay were rechecked after the fix.
+
+Visual inspection corrected title/count spacing, adjacent preview labels and the
+empty target label. The verified 32-file Windows archive at build/BlockForge-M02C.zip
+includes the exact final bundle and the Noto Sans CJK license. The copied runtime
+presented eight Vulkan frames. The packaged game also continued a copied 02B save
+in isolated storage and showed the interrupted assignment at its original briefing.
+Working and staged git diff --check passed.
+
+Very small viewports still limit readable text and grid detail. The glyph set covers
+printable ASCII. Linux, macOS and the sanitizer preset were not run on this Windows
+host.
